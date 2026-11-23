@@ -1060,6 +1060,8 @@ const P = {
   asaichi: ['Mercado matutino Miyagawa', 36.1445, 137.2585, 'Miyagawa Morning Market Takayama'],
   nagoya: ['Nagoya Station', 35.1709, 136.8815, 'Nagoya Station'],
   tokyost: ['Tokyo Station', 35.6812, 139.7671, 'Tokyo Station'],
+  skytree: ['Tokyo Skytree', 35.7101, 139.8107, 'Tokyo Skytree'],
+  marunouchi: ['Marunouchi · Naka-dōri', 35.6795, 139.7640, 'Marunouchi Naka-dori Tokyo'],
   ameyoko: ['Ameyoko', 35.7100, 139.7748, 'Ameyoko Shopping Street'],
   takeya: ['Takeya (Okachimachi)', 35.7060, 139.7755, 'Takeya Okachimachi'],
   donki: ['Don Quijote Ueno', 35.7085, 139.7745, 'Don Quijote Ueno']
@@ -1140,17 +1142,20 @@ const DAYS = [
 
  { n: 4, date: '2026-11-23', city: 'TK', base: 'tokyo1', title: 'Día Pokémon', wx: [15, 7], sun: '16:29',
    items: [
-    { t: '09:30', e: '12:00', h: 'Pokémon Center MEGA TOKYO (Sunshine City)', d: 'Tienda Pokémon más grande de Tokio. Pikachu Sweets opcional en el mismo complejo.', p: ['sunshine'], r: 'Objetivo: compras Pokémon sin presión. Guardar energía para la noche.' },
-    { t: '12:00', e: '13:15', h: 'Comida ligera y descanso', f: 'Food court de Sunshine City.', p: ['sunshine'], r: 'Evitar comprar demasiado volumen todavía.' },
-    { t: '13:45', e: '16:45', h: 'Nihombashi: Pokémon Center TOKYO DX', d: 'Mismo edificio que el Pokémon Café. Si sobra tiempo: Tokyo Character Street (Tokyo Station, B1).', p: ['pokecafe', 'charst'] },
-    { t: '17:00', e: '18:40', h: 'Pausa y llegada con margen', d: 'Estar en Nihombashi Takashimaya S.C. East Building, 5.º piso, a las 18:45 a más tardar.', p: ['pokecafe'] },
-    { t: '19:00', e: '20:30', h: 'Pokémon Café TOKYO · RESERVA CONFIRMADA', d: '3 personas, asiento tipo A, 90 min. Llevar el correo de reserva y recoger los productos apartados.', p: ['pokecafe'], k: 'res', r: 'Llegar al menos 15 min antes.' },
+    { t: '10:00', e: '11:45', h: 'Pokémon Center MEGA TOKYO y actividades especiales', d: 'Tienda Pokémon más grande de Tokio, en Sunshine City. Revisen las actividades especiales del día; Pikachu Sweets opcional en el mismo complejo.', p: ['sunshine'], r: 'Hoy es feriado: habrá más gente. Compras sin presión y guarden energía para la noche.' },
+    { t: '11:45', e: '12:45', h: 'Comida en Sunshine City', f: 'Food court o restaurantes de Sunshine City.', p: ['sunshine'] },
+    { t: '14:00', e: '16:00', h: 'Subir a Tokyo Skytree', d: 'Mirador Tembo Deck (350 m) y, si hay energía, la Tembo Galleria (450 m). Al bajar, Solamachi tiene tiendas y otra tienda Pokémon.', p: ['skytree'], r: 'Boletos en la taquilla del 4.º piso o en línea; con el feriado puede haber fila. Si hay mucha espera, el boleto rápido (Fast Skytree) cuesta más pero entra luego.' },
+    { t: '17:00', e: '18:10', h: 'Tokyo Station y luces navideñas de Marunouchi', d: 'Fotos de la fachada de ladrillo de Tokyo Station (lado Marunouchi) y paseo por Naka-dōri con los árboles iluminados. Las luces están encendidas desde las 16:00 y son gratis; hay decoración navideña de Harry Potter en la zona.', p: ['tokyost', 'marunouchi'] },
+    { t: '18:15', e: '18:40', h: 'Visita breve al Pokémon Center TOKYO DX', d: 'Mismo edificio que el Pokémon Café (Nihombashi Takashimaya S.C. East, 5.º piso).', p: ['pokecafe'], r: 'Estén en la entrada del café a las 18:45.' },
+    { t: '19:00', e: '20:30', h: 'Pokémon Café TOKYO · RESERVA CONFIRMADA', d: '3 personas, asiento tipo A, 90 min. Llevar el correo de reserva y recoger los productos apartados.', p: ['pokecafe'], k: 'res', r: 'Llegar a las 18:45 (15 min antes).' },
     { t: '20:30', e: '21:30', h: 'Regreso a Motoasakusa', p: ['b:tokyo1'] },
     { t: '21:30', e: '21:45', h: 'Konbini: desayuno para mañana', d: 'Mañana salen temprano a teamLab (07:40). Compren en el konbini más cercano al Airbnb lo del desayuno para comer allí antes de salir: onigiri, sándwiches, yogur, fruta, pan y jugos o leche.', p: ['b:tokyo1'] }
    ],
    legs: [
     { o: 'b:tokyo1', d: 'sunshine', steps: [W(6, 'A Inaricho'), T('ginza', 'Inaricho (G17) → Ueno (G16)', 2), T('yamanote', 'Ueno → Ikebukuro (vía Nippori)', 17), W(10, 'Salida Este, por Sunshine 60-dōri')] },
-    { o: 'sunshine', d: 'pokecafe', steps: [W(10, 'Regresar a Ikebukuro'), T('marunouchi', 'Ikebukuro → Ōtemachi', 17), T('tozai', 'Ōtemachi → Nihombashi (1 parada)', 2), W(3, 'Takashimaya está conectado a la estación', 'El café y el Center DX están en el Edificio Este (S.C. East), 5F.')] },
+    { o: 'sunshine', d: 'skytree', steps: [W(10, 'Regresar a Ikebukuro'), T('yamanote', 'Ikebukuro → Ueno', 17), T('ginza', 'Ueno (G16) → Asakusa (G19)', 5), T('tobu', 'Asakusa → Tokyo Skytree (1 parada)', 3), W(5, 'Al acceso del mirador, 4.º piso')] },
+    { o: 'skytree', d: 'tokyost', steps: [T('tobu', 'Tokyo Skytree → Asakusa', 3), T('ginza', 'Asakusa (G19) → Nihombashi (G11)', 18), W(12, 'A Tokyo Station, lado Marunouchi'), X(25, 'O taxi directo (los 3 juntos)', '≈ ¥3,500–4,500', true)] },
+    { o: 'marunouchi', d: 'pokecafe', steps: [W(12, 'Cruzar Tokyo Station hacia Yaesu y seguir a Nihombashi Takashimaya')] },
     { o: 'pokecafe', d: 'b:tokyo1', steps: [T('ginza', 'Nihombashi (G11) → Inaricho (G17)', 12), W(6, 'Inaricho → Airbnb')] }
    ],
    tips: ['23 nov es feriado en Japón (Día de Acción de Gracias por el Trabajo): Sunshine City estará más lleno. Llegar a la apertura.', 'PokéPark KANTO no está incluido: no hay boleto para esa fecha.'] },
