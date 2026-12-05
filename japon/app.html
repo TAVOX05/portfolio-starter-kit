@@ -1343,19 +1343,25 @@ const DAYS = [
 
  { n: 16, date: '2026-12-05', city: 'KZ', base: 'kanazawa', title: 'Jardín y samuráis', wx: [11, 4], sun: '16:41',
    items: [
-    { t: '09:00', e: '11:30', h: 'Kenroku-en + Castillo de Kanazawa', d: 'Jardín top del viaje. En diciembre los pinos tienen sus «yukitsuri» (cuerdas contra la nieve).', f: 'Café o snacks.', p: ['kenrokuen', 'castle'], r: 'Ir temprano para evitar multitudes.' },
-    { t: '12:00', e: '14:00', h: 'Comida en Ōmichō o Kōrinbō', d: 'Regreso opcional al alojamiento para descanso corto.', f: 'Sushi, mariscos o curry de Kanazawa.', p: ['omicho', 'korinbo'] },
-    { t: '14:30', e: '17:30', h: 'Nagamachi (samuráis) + Museo Siglo XXI', d: 'Casa Nomura y muros de barro. En el museo, la «piscina» de Leandro Erlich.', f: 'Cena en Kōrinbō o la estación.', p: ['nagamachi', 'museum21'], r: 'Día cultural sin templos de relleno.' }
+    { t: '09:15', e: '11:30', h: 'Castillo de Kanazawa + Kenroku-en', d: 'Están pegados: háganlos juntos. Primero el parque del castillo y luego Kenroku-en (¥320 adulto), con los pinos con sus yukitsuri (cuerdas contra la nieve).', f: 'Café o snack en el camino.', p: ['castle', 'kenrokuen'] },
+    { t: '12:00', e: '13:30', h: 'Comida en Ōmichō', f: 'Sushi o curry de Kanazawa.', p: ['omicho'] },
+    { t: '13:45', e: '14:30', h: 'Nagamachi + Casa Nomura', d: 'Calles de los samuráis con muros de barro y la Casa Nomura (¥550) con su jardín.', p: ['nagamachi'], r: 'Entren a la Casa Nomura antes de las 14:45 para salir a tiempo: al museo son unos 15 min a pie.' },
+    { t: '14:45', e: '15:00', h: 'Llegada al Museo Siglo XXI', d: 'Compren el boleto de exposiciones en la taquilla (¥1,200 adulto).', p: ['museum21'] },
+    { t: '15:00', e: '15:55', h: 'Piscina de Leandro Erlich · RESERVADO', d: 'Cuando los llamen, vayan a la Sala 6: tienen menos de 20 min para llegar. Adentro están 5 min.', p: ['museum21'], k: 'res', r: 'El código de la reserva está en su correo: ténganlo a la mano.' },
+    { t: '16:00', e: '17:30', h: 'Museo Siglo XXI: zona libre y exposiciones', d: 'Recorran la zona gratuita y las exposiciones. Los sábados cierra a las 20:00.', p: ['museum21'] },
+    { t: '18:00', e: '19:30', h: 'Cena en Kōrinbō o la estación', f: 'Kōrinbō está a 5 min del museo; en la estación de Kanazawa hay muchos restaurantes.', p: ['korinbo'], r: 'Lleven paraguas: la lluvia llega en la noche.' },
+    { t: '19:30', e: '20:00', h: 'Imprimir los boletos del bus de mañana', d: 'En la multicopiadora de un konbini (7-Eleven, Lawson o FamilyMart) cerca del departamento: los 2 boletos de Japan Bus Online del 6 dic (Kanazawa → Shirakawa-gō y Shirakawa-gō → Takayama). El conductor los pide impresos.', p: ['b:kanazawa'] }
    ],
    legs: [
-    { o: 'b:kanazawa', d: 'kenrokuen', steps: [W(20, 'Por Hyakumangoku-dōri'), T('bus', 'O bus (Loop / shuttle Kenroku-en) desde Musashigatsuji', 10, null, true)] },
-    { o: 'kenrokuen', d: 'castle', steps: [W(5, 'Puerta Ishikawa-mon')] },
-    { o: 'castle', d: 'omicho', steps: [W(12, 'Salida Kuromon / Ōte-mon')] },
-    { o: 'korinbo', d: 'nagamachi', steps: [W(5, 'Callejones de Nagamachi')] },
+    { o: 'b:kanazawa', d: 'castle', steps: [W(15, 'Al parque del castillo por la puerta Kuromon')] },
+    { o: 'castle', d: 'kenrokuen', steps: [W(5, 'Por la puerta Ishikawa-mon')] },
+    { o: 'kenrokuen', d: 'omicho', steps: [W(20, 'Por Hyakumangoku-dōri'), T('bus', 'O bus a Musashigatsuji', 10, null, true)] },
+    { o: 'omicho', d: 'nagamachi', steps: [W(15, 'Por Musashigatsuji hacia Nagamachi')] },
     { o: 'nagamachi', d: 'museum21', steps: [W(15, 'Por Kōrinbō')] },
-    { o: 'museum21', d: 'b:kanazawa', steps: [W(20, 'De regreso'), T('bus', 'O bus a Musashigatsuji', 10, null, true)] }
+    { o: 'museum21', d: 'korinbo', steps: [W(5, 'A Kōrinbō')] },
+    { o: 'korinbo', d: 'b:kanazawa', steps: [W(15, 'De regreso'), T('bus', 'O bus a Musashigatsuji', 10, null, true)] }
    ],
-   tips: ['Dicho de Kanazawa: «弁当忘れても傘忘れるな» — olvida el almuerzo, pero nunca el paraguas. Llueve mucho en diciembre.', 'Museo Siglo XXI: la zona gratuita se recorre sin boleto; la piscina por dentro requiere entrada a exposiciones.'] },
+   tips: ['Hoy: día seco de unos 18°; la lluvia llega en la noche. Lleven paraguas para la tarde-noche.', 'Dicho de Kanazawa: «弁当忘れても傘忘れるな» — olvida el almuerzo, pero nunca el paraguas.', 'Museo Siglo XXI: la zona gratuita se recorre sin boleto; la piscina por dentro requiere entrada a exposiciones.'] },
 
  { n: 17, date: '2026-12-06', city: 'HD', base: 'takayama', title: 'Shirakawa-gō y Takayama', wx: [7, -1], sun: '16:41',
    items: [
@@ -2417,7 +2423,7 @@ const MORNING = {
   13: { wake: '06:15', leave: '07:30', note: 'Lleguen antes de la apertura con los 6 boletos a la mano (3 Studio Pass y 3 Express). Desayuno de konbini antes de salir.' },
   14: { wake: '05:40', leave: '07:10', note: 'Trayecto largo (~1 h 20 min): desayunen antes o compren algo en Namba.' },
   15: { wake: '07:15', leave: '08:45', note: 'Check-out y a la estación Osaka (Umeda), no Shin-Osaka: el Thunderbird 13 sale a las 09:41 y el Tsurugi 14 llega a Kanazawa a las 12:02. Lleven los boletos físicos ya recogidos.' },
-  16: { wake: '07:05', leave: '08:35', note: 'Kenroku-en abre temprano: a esta hora hay poca gente.' },
+  16: { wake: '07:30', leave: '09:00', note: 'Castillo y Kenroku-en temprano: hay poca gente.' },
   17: { wake: '06:10', leave: '07:40', note: 'Taxi a la salida OESTE de la estación de Kanazawa, andén 4: el bus a Shirakawa-gō sale a las 08:10 y no espera. Lleven los boletos impresos.' },
   18: { wake: '06:45', leave: '08:15', note: 'Mercado de la mañana y check-out antes de las 11:00. El Hida 8 sale a las 11:35: estén en la estación a las 11:10 con los boletos físicos ya recogidos.' },
   19: { wake: '07:15', leave: '08:45', note: 'Último día completo: empiecen con calma.' },
