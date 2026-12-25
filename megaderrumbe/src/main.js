@@ -17,7 +17,7 @@ const money = (n) => '$' + Math.round(n).toLocaleString('es-MX');
 const mobile = matchMedia('(pointer:coarse)').matches;
 // ───────────── Progreso ─────────────
 const KEY = 'megaderrumbe-v1';
-const save = Object.assign({ cash: 0, stars: {}, own: { dozer: 1 }, up: { motor: 0, impact: 0, armor: 0, c4: 0 }, rush: 0, last: 'dozer', q: mobile ? 'media' : 'alta', snd: true, mus: true, slow: true, vib: true, sens: 1, seen: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
+const save = Object.assign({ cash: 0, stars: {}, own: { dozer: 1 }, up: { motor: 0, impact: 0, armor: 0, c4: 0 }, rush: 0, last: 'dozer', q: 'alta', snd: true, mus: true, slow: true, vib: true, sens: 1, seen: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* sin almacenamiento */ } };
 const snd = new Audio(); snd.on = save.snd; snd.music = save.mus;
 const vib = (n) => { if (save.vib && navigator.vibrate) try { navigator.vibrate(n); } catch { /* */ } };
@@ -37,7 +37,7 @@ function wire() {
   sim.on('boom', (x, y, z, R) => { view.boom(x, y, z, R); snd.play('boom'); vib(90); });
   sim.on('creak', (x, y, z) => { snd.play('creak', near(x, z)); view.dust(x, y, z, 1, 1.4, 1, 0xbdb3a4, 0.35); });
   sim.on('collapse', (b, ch) => {
-    const big = Math.min(1, ch.mass / 300000); snd.rumble(0.35 + big * 0.65); view.addShake(0.35 + big * 0.5, b.x, b.z); vib([40, 40, 60 + big * 160]);
+    const big = Math.min(1, ch.mass / 300000); snd.rumble(0.35 + big * 0.65); view.stain(b.x, b.z, b.rad * (1.3 + big), 0.3); view.stain(b.x, b.z, b.rad * 2.2, 0.16); view.addShake(0.35 + big * 0.5, b.x, b.z); vib([40, 40, 60 + big * 160]);
     const n = view.q.parts > 300 ? 5 : 3; for (let i = 0; i < 10 + big * 14; i++) sim.after(0.5 + i * 0.16, () => { const a = Math.random() * 6.28; view.dust(b.x + Math.cos(a) * b.rad * 0.7, 0.8, b.z + Math.sin(a) * b.rad * 0.7, n > 3 ? 3 : 2, 3.4 + big * 2.6, 5 + big * 6, 0xb8ab97, 0.52, 4); });
     if (G && G.live && ch.mass > 45000) { if (save.slow && G.slowCd <= 0) { G.slow = 1.3; G.slowCd = 9; } toast(ch.mass > 250000 ? 'DERRUMBE TOTAL' : 'COLAPSO'); }
   });
@@ -114,7 +114,7 @@ function shop() {
 function opts() {
   const seg = (k, o) => `<div class="seg">${o.map(([v, t]) => `<button data-o="${k}" data-v='${JSON.stringify(v)}' class="${save[k] === v ? 'on' : ''}">${t}</button>`).join('')}</div>`, yn = [[true, 'Sí'], [false, 'No']];
   set(`<div class="scr dim"><div class="sheet" style="width:min(640px,100%)">${head('Ajustes')}<div class="body">
-  <div class="opt"><div><b>Calidad</b><small>Cambia sombras, resolución y cantidad de escombro</small></div>${seg('q', [['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta']])}</div>
+  <div class="opt"><div><b>Calidad</b><small>Cambia sombras, resolución y cantidad de escombro</small></div>${seg('q', [['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta'], ['ultra', 'Ultra']])}</div>
   <div class="opt"><b>Sonido</b>${seg('snd', yn)}</div><div class="opt"><b>Música</b>${seg('mus', yn)}</div><div class="opt"><b>Vibración</b>${seg('vib', yn)}</div>
   <div class="opt"><div><b>Cámara lenta</b><small>Se activa en los colapsos grandes</small></div>${seg('slow', yn)}</div><div class="opt"><b>Sensibilidad de cámara</b>${seg('sens', [[0.6, 'Baja'], [1, 'Media'], [1.6, 'Alta']])}</div></div></div></div>`);
   on('.back', home); on('[data-o]', (e) => { const k = e.dataset.o, v = JSON.parse(e.dataset.v); if (save[k] === v) return; save[k] = v; store(); snd.setOn(save.snd); snd.music = save.mus; if (k === 'q') { location.reload(); return; } opts(); });
@@ -191,7 +191,7 @@ let last = performance.now(), ft = 16, fc = 0;
 function step() { charges.step(DT); sim.step(); }
 function frame(now) {
   requestAnimationFrame(frame); let dt = Math.min(0.1, (now - last) / 1000); last = now; if (mode === 'boot' || !sim) return; tick(dt);
-  ft += (dt * 1000 - ft) * 0.05; if (++fc > 60 && mode === 'play') { fc = 0; const s = view.scale; if (ft > 24 && s > 0.55) view.scale = Math.max(0.55, s - 0.12); else if (ft < 17.5 && s < 1) view.scale = Math.min(1, s + 0.06); if (s !== view.scale) view.resize(); }
+  ft += (dt * 1000 - ft) * 0.05; if (++fc > 60 && mode === 'play') { fc = 0; const s = view.scale; if (ft > 24 && s > 0.6) view.scale = Math.max(0.6, s - 0.12); else if (ft > 27 && view.post) { view.post.free(); view.post = null; view.resize(); } else if (ft < 17.5 && s < 1) view.scale = Math.min(1, s + 0.06); if (s !== view.scale) view.resize(); }
 }
 function tick(dt) {
   let ts = 1; const run = mode === 'play' || mode === 'end' || mode === 'menu';
@@ -202,7 +202,7 @@ function tick(dt) {
 }
 function makeThumbs() { // retratos de las máquinas con el mismo render del juego
   const pr = view.r.getPixelRatio(); view.r.setPixelRatio(1); view.r.setSize(336, 210, false); const cam = new THREE.PerspectiveCamera(32, 1.6, 0.1, 200);
-  for (const k of Object.keys(SPEC)) { const s = new Sim(RAPIER), c = { targets: [], protect: [], paint: [] }; view.load(s, c, 'dia'); view.marks = []; const m = new Machine(s, k, 0, 0, 0, {}); m.input.yaw = 0; m.input.pitch = 0.5; view.setMachine(m); for (let i = 0; i < 90; i++) s.step(); view.mv.update(1); view.scene.fog = null; const cr = k === 'crane', ex = k === 'excavator'; cam.position.set(cr ? 24 : 9.5, cr ? 11 : 5, cr ? 22 : 12); if (ex) cam.position.set(15, 6, 13); cam.lookAt(0, cr ? 6.6 : ex ? 3 : 1.3, cr ? 3.5 : ex ? 3.4 : 0.6); view.sun.target.position.set(0, 0, 0); view.sun.position.copy(view.sdir).multiplyScalar(120); view.r.render(view.scene, cam); thumbs[k] = canvas.toDataURL('image/jpeg', 0.85); view.mv.dispose(); view.mv = null; s.world.free(); }
+  for (const k of Object.keys(SPEC)) { const s = new Sim(RAPIER), c = { targets: [], protect: [], paint: [] }; view.load(s, c, 'dia'); view.marks = []; const m = new Machine(s, k, 0, 0, 0, {}); m.input.yaw = 0; m.input.pitch = 0.5; view.u.uHole.value.w = 0; view.setMachine(m); for (let i = 0; i < 90; i++) s.step(); view.mv.update(1); view.scene.fog = null; const cr = k === 'crane', ex = k === 'excavator'; cam.position.set(cr ? 24 : 9.5, cr ? 11 : 5, cr ? 22 : 12); if (ex) cam.position.set(15, 6, 13); cam.lookAt(0, cr ? 6.6 : ex ? 3 : 1.3, cr ? 3.5 : ex ? 3.4 : 0.6); view.sun.target.position.set(0, 0, 0); view.sun.position.copy(view.sdir).multiplyScalar(120); view.u.uSunV.value.copy(view.sdir); view.r.render(view.scene, cam); thumbs[k] = canvas.toDataURL('image/jpeg', 0.85); view.mv.dispose(); view.mv = null; s.world.free(); }
   view.r.setPixelRatio(pr); view.resize();
 }
 (async () => {
