@@ -20,8 +20,7 @@ func _setup() -> void:
 	root.add_child(_view)
 	_view.bind(_shift)
 	Showcase.fill(_shift)
-	for c in _shift.customers:
-		(_view._seats[c] as Node3D).position = Vector3(Layout.SEATS[c.seat], 0, Layout.SEAT_Z)
+	_view.seat_all()
 
 func _process(_dt: float) -> bool:
 	_frames += 1

@@ -80,7 +80,7 @@ func _stage(id: String) -> void:
 		var p: Shift = main.shift
 		if p.customers.is_empty():
 			p.tick(1.5)
-			(main.view._seats[p.customers[0]] as Node3D).position = Vector3(Layout.SEATS[1], 0, Layout.SEAT_Z)
+			main.view.seat_all()
 		elif id == "tutorial2":
 			p.kitchen.drop_meat("suadero")
 			for i in 120:
@@ -94,8 +94,8 @@ func _stage(id: String) -> void:
 		main.shift.streak = 7
 		main.shift.tips = 186.0
 		for c in main.shift.customers:
-			(main.view._seats[c] as Node3D).position = Vector3(Layout.SEATS[c.seat], 0, Layout.SEAT_Z)
 			c.heard_ago = c.seat * 1.4
+		main.view.seat_all()
 	_clear()
 	var s: Shift = main.shift
 	match id:

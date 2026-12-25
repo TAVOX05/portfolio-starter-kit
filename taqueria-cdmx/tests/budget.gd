@@ -39,7 +39,7 @@ func _process(_dt: float) -> bool:
 		var tex := rs.get_rendering_info(rs.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576
 		var over := draws > MAX_DRAWS or tris > MAX_TRIS or tex > MAX_TEX
 		_bad = _bad or over
-		print("PRESUPUESTO %s: %d dibujos (%d de sombra) + %d de interfaz, %d triángulos, %d MB%s" % ["toma %d" % _i if _i < Cinema.SHOTS.size() else "turno", draws, shadow, canvas, tris, tex, "  << SE PASA" if over else ""])
+		print("PRESUPUESTO %s: %d dibujos (%d de sombra) + %d de interfaz, %d triángulos, %d MB%s" % ["toma %d" % _i if _i < Cinema.SHOTS.size() else ("turno" if _i == Cinema.SHOTS.size() else "cambio de gente"), draws, shadow, canvas, tris, tex, "  << SE PASA" if over else ""])
 	_i += 1
 	_wait = 0
 	if _i < Cinema.SHOTS.size():
@@ -52,9 +52,17 @@ func _process(_dt: float) -> bool:
 		main._start_shift({"tortilla": 0})
 		main.shift.kitchen.stock = {"suadero": 14, "longaniza": 12, "tripa": 10, "pastor": 20, "cabeza": 8, "lengua": 4, "tortilla": 60, "refresco": 12}
 		Showcase.fill(main.shift)
-		for c in main.shift.customers:
-			(main.view._seats[c] as Node3D).position = Vector3(Layout.SEATS[c.seat], 0, Layout.SEAT_Z)
+		main.view.seat_all()
 		main.running = false
+		return false
+	if _i == Cinema.SHOTS.size() + 1:        # dos se van mientras llegan otros dos
+		var who: Array = main.shift.customers.duplicate()
+		for k in 2:
+			main.view._on_left(who[k], k == 0)
+			main.view._on_arrived(who[k])
+		for n in main.view.get_children():
+			if n is Person and n.mode == Person.Mode.WALK:
+				n._s = 1.6
 		return false
 	print("presupuesto: ", "SE PASA" if _bad else "todo bien")
 	OS.kill(OS.get_process_id())

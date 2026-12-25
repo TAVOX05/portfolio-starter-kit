@@ -9,6 +9,7 @@ from mathutils.bvhtree import BVHTree
 from PIL import Image, ImageDraw, ImageFilter
 A = sys.argv[sys.argv.index("--") + 1:]; D = A[0]; ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 MOD, TEX = f"{ROOT}/assets/models", f"{ROOT}/assets/textures/gente"; FPS = 30
+STEP, CYCLE = .29, 28 / 30        # medio paso (m) y ciclo (s): view/person.gd usa la misma velocidad, 2·STEP / (0.6·CYCLE)
 BASE = np.load(f"{D}/3dobjs/base.npz"); TG = np.load(f"{D}/targets.npz")
 RIG = json.load(open(f"{D}/rigs/game_engine.mhskel")); DEF = json.load(open(f"{D}/rigs/default.mhskel")); WE = json.load(open(f"{D}/rigs/default_weights.mhw"))["weights"]
 
@@ -195,7 +196,7 @@ def build(who):
         if len(l) > 1: bpy.ops.object.join()
         l[0].name = {"piel": "Piel", "ropa": "Ropa", "pelo": "Pelo", "mandil": "Mandil"}.get(mat.split("_")[-1], mat); final.append(l[0])
     if who == "taquero": final.append(machete(arm))
-    else: final.append(taco(arm))
+    else: final += [taco(arm), billete(arm)]
     for o in final: o.data.transform(Matrix.Translation((0, 0, -floor))); o.parent = arm; o.modifiers.new("a", "ARMATURE").object = arm
     bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode="EDIT")
     for e in arm.data.edit_bones: e.head.z -= floor; e.tail.z -= floor
@@ -296,6 +297,15 @@ def taco(arm):
     for q in rl.data.polygons: q.use_smooth = False
     bpy.ops.object.select_all(action="DESELECT"); rl.select_set(True); t.select_set(True); bpy.context.view_layer.objects.active = t; bpy.ops.object.join(); return t
 
+def billete(arm):
+    """Billete entre los dedos, para pagar."""
+    o, d, n = hand_frame(arm, "r"); side = d.cross(n).normalized(); c = o + d * .165 + n * .030; K = 7; co = []
+    for i in range(K):
+        a = i / (K - 1); 
+        for b in (-1, 1): co.append(tuple(c + d * (.134 * (a - .35)) + side * (.033 * b) + n * (.010 * math.sin(a * 4) - .012 * a * a)))
+    F = [[2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2] for i in range(K - 1)]
+    return rigid("Billete", co, F, [[((j // 2) / (K - 1), j % 2) for j in f] for f in F], "M_billete", arm, "hand_r")
+
 def machete(arm):
     """Hacha taquera: mango en el puño, filo hacia abajo."""
     o, d, n = hand_frame(arm, "r"); side = d.cross(n).normalized()
@@ -314,6 +324,8 @@ def machete(arm):
 
 # ------------------------------------------------------------------ animación: IK de brazos, luego se hornea
 def animate(who, arm, lips):
+    for o in bpy.data.objects:
+        for m in o.modifiers: m.show_viewport = False      # sin deformar mallas en cada cuadro es mucho más rápido
     pb = arm.pose.bones; rest = {b.name: b.bone.matrix_local.copy() for b in pb}; em = {}
     for s in "lr":
         for k in ("mano", "codo"): e = bpy.data.objects.new(k + s, None); bpy.context.collection.objects.link(e); em[k + s] = e
@@ -334,15 +346,78 @@ def animate(who, arm, lips):
         for k, q in ((1, .5), (2, .7), (3, .9)): turn(f"thumb_0{k}_{s}", tx, thumb * q)
     X, Z, Y = Vector((1, 0, 0)), Vector((0, 0, 1)), Vector((0, 1, 0)); lerp = lambda a, b, t: Vector(a).lerp(Vector(b), t); ease = lambda t: t * t * (3 - 2 * t); si = math.sin; T2 = 2 * math.pi
     ph = {"godin": .1, "taxista": .35, "antrero": .6, "vecina": .8, "antrera": .45}.get(who, 0); slim = .92 if WHO[who]["sex"] == "female" else 1.0
+    q_ = lambda s: -1 if s == "r" else 1
+    leg0 = {s: [rest[f"{b}_{s}"].translation.copy() for b in ("thigh", "calf", "foot")] for s in "lr"}; FWD = Vector((0, -1, 0)); swag = {"antrera": 1.5, "vecina": 1.25, "antrero": 1.15, "taxista": .8}.get(who, 1.0)
+    def aim(a, b, a0, b0): f = lambda u, w: (lambda x, y: Matrix((x, y, x.cross(y))).transposed())(u.normalized(), (w - u.normalized() * w.dot(u.normalized())).normalized()); return f(a, b) @ f(a0, b0).inverted()
+    def hips(x=0, y=0, z=0): pb["pelvis"].location = rest["pelvis"].to_3x3().inverted() @ Vector((x, y, z))
+    def leg(s, at, pitch=0, yaw=0):
+        """Dos huesos con solución exacta: el tobillo va a `at` y la rodilla mira al frente."""
+        H0, K0, A0 = leg0[s]; fw = Matrix.Rotation(math.radians(yaw), 3, "Z") @ FWD; a, b = (K0 - H0).length, (A0 - K0).length; H = pb[f"thigh_{s}"].matrix.translation.copy(); u = Vector(at) - H; L = min(u.length, (a + b) * .9985); u.normalize()
+        k = (a * a - b * b + L * L) / (2 * L); pr = (fw - u * fw.dot(u)).normalized(); K = H + u * k + pr * math.sqrt(max(0, a * a - k * k)); E = H + u * L
+        for bone, at_, m in ((f"thigh_{s}", H, aim(K - H, fw, K0 - H0, FWD)), (f"calf_{s}", K, aim(E - K, fw, A0 - K0, FWD)), (f"foot_{s}", E, Matrix.Rotation(math.radians(yaw), 3, "Z") @ Matrix.Rotation(math.radians(pitch), 3, "X"))):
+            pb[bone].matrix = Matrix.Translation(at_) @ (m @ rest[bone].to_3x3()).to_4x4(); bpy.context.view_layer.update()
+        if pitch > 0: turn(f"ball_{s}", X, -pitch * .85)
+    def stand(w, sway=.026, tap=0):
+        """Pies plantados; el peso pasa de una pierna a la otra (w de -1 a 1)."""
+        hips(sway * w, .012, -.003 - .006 * abs(w)); turn("pelvis", Y, 2.6 * w * swag); turn("spine_01", Y, -2.2 * w * swag); bpy.context.view_layer.update()
+        for s in "lr": g = leg0[s][2]; tp = tap if s == "r" else 0; leg(s, g + Vector((-g.x * .34, .030 if (s == "l") == (ph > .5) else -.040, .004 * tp)), -13 * tp, q_(s) * 9)
+    soft = lambda x: math.tanh(2.4 * x) / math.tanh(2.4)
     def bar(s, t):          # mano descansando en la barra
-        q = -1 if s == "r" else 1; return (q * (.150 + .02 * si(ph * 20)), -.262 + .004 * si(T2 * t + ph * 9), 1.112), (-q * .42, -.9, -.10), (0, 0, -1), (q * .52, .12, .85)
+        q = q_(s); return (q * (.150 + .02 * si(ph * 20)), -.262 + .004 * si(T2 * t + ph * 9), 1.112), (-q * .42, -.9, -.10), (0, 0, -1), (q * .52, .12, .85)
+    def down(s, deg=0.0, bend=0.0):   # brazo colgando, `deg` hacia el frente
+        q = q_(s); h = pb[f"upperarm_{s}"].matrix.translation; L = (rest[f"lowerarm_{s}"].translation - rest[f"upperarm_{s}"].translation).length + (rest[f"hand_{s}"].translation - rest[f"lowerarm_{s}"].translation).length; a = math.radians(deg); e = L * (.965 - .10 * bend); b = a * .75 + math.radians(9 + 26 * bend)
+        return h + Vector((q * (.050 + .02 * WHO[who]["wei"]), -math.sin(a + .10 * bend) * e, -math.cos(a) * e + .02 * bend)), (-q * .06, -math.sin(b), -math.cos(b)), (-q, .25, 0), tuple(h + Vector((q * .16, .80, -.35)))
+    def mix(a, b, k): return tuple(lerp(x, y, k) for x, y in zip(a, b))
+    bump = lambda t, a, b, w: ease(min(1, max(0, (t - a) / w))) - ease(min(1, max(0, (t - b) / w)))
     def espera(t):
-        a = si(T2 * (t + ph)); b = si(2 * T2 * (t + ph * .7))
-        turn("spine_01", X, 3 + .8 * a); turn("spine_02", Z, 2.5 * a); turn("spine_03", X, 2 + .5 * b); look = si(T2 * (t + ph)) ** 3
-        turn("neck_01", X, 6); turn("head", X, 7 + 3 * b); turn("head", Z, 20 * look)
+        a = si(T2 * (t + ph)); b = si(2 * T2 * (t + ph * .7)); stand(soft(si(T2 * (t + ph * .5))))
+        turn("spine_01", X, 3 + .8 * a); turn("spine_02", Z, 2.5 * a); turn("spine_03", X, 2 + .9 * si(3 * T2 * t)); look = si(T2 * (t + ph)) ** 3
+        turn("neck_01", X, 6); turn("head", X, 7 + 3 * b); turn("head", Z, 20 * look); turn("head", Y, 3 * a)
         for s in "lr": hand(s, *bar(s, t)); curl(s, 12 + 3 * si(T2 * t + ph * 8 + (2 if s == "l" else 0)), 14)
+    def mira(t):            # ve qué se le antoja, con la mano en la barbilla, y voltea a la calle
+        chin = bump(t, .10, .52, .09); back = bump(t, .62, .88, .09); stand(soft(si(T2 * t + .6)), .030)
+        turn("spine_01", X, 3 - 3 * back); turn("spine_02", Z, 9 * chin - 22 * back); turn("spine_03", X, 2 + .9 * si(3 * T2 * t)); turn("neck_01", X, 6 - 4 * back); turn("neck_01", Z, -16 * back)
+        turn("head", X, 8 + 4 * chin - 8 * back); turn("head", Z, 12 * chin * si(T2 * t * 2) - 30 * back); turn("head", Y, 5 * chin); bpy.context.view_layer.update(); lip = pb["head"].matrix @ rest["head"].inverted() @ lips
+        c = (lip + Vector((-.055, -.045, -.150)), (.30, .10, .95), (.45, .85, 0), (-.40, -.10, .95)); hand("r", *mix(bar("r", t), c, chin)); curl("r", 14 + 34 * chin, 14 + 10 * chin); hand("l", *bar("l", t)); curl("l", 14, 14)
+    def apura(t):           # levanta la mano, tamborilea, zapatea y se asoma
+        up = bump(t, .06, .40, .07); peek = bump(t, .50, .84, .08); wag = si(T2 * 11 * t) * up; tap = max(0, si(T2 * 12 * t)) * (1 - up); stand(-.6 + 1.3 * peek, .030, tap)
+        turn("spine_01", X, 3 + 5 * peek); turn("spine_02", Y, 5 * peek); turn("spine_03", X, 2 - 3 * up); turn("neck_01", X, 5 - 4 * up); turn("head", X, 5 - 6 * up + 5 * peek); turn("head", Z, 7 * si(T2 * 6 * t) * bump(t, .86, .97, .03) + 16 * peek); turn("head", Y, 6 * peek)
+        hand("r", *mix(bar("r", t), ((-.235 + .022 * wag, -.300, 1.500), (.12 * wag, -.22, 1), (.1, -1, -.2), (-.50, .05, 1.0)), up)); curl("r", 14 - 6 * up, 14); hand("l", *bar("l", t))
+        _, d0, n0 = fr["l"]; ax = d0.cross(n0).normalized()
+        curl("l", 16, 14)
+        for i, f in enumerate(("index", "middle", "ring", "pinky")): turn(f"{f}_01_l", ax, -16 * max(0, si(T2 * 15 * t - i * .8)) * (1 - up))
+    def paga(t):            # estira el billete hacia el taquero
+        k = si(T2 * t); sh = si(T2 * 5 * t) * bump(t, .35, .60, .05); stand(.5 + .2 * k); turn("spine_01", X, 8 + k); turn("spine_02", X, 4); turn("spine_02", Z, 9); turn("neck_01", X, 1); turn("head", X, 1 + 4 * sh); turn("head", Z, -6 + 4 * k)
+        hand("r", (-.10 + .008 * sh, -.450 - .008 * k, 1.265 + .014 * sh), (.10, -1, .16), (.92, .1, -.35), (-.42, .05, .90)); curl("r", 34, 44); hand("l", *bar("l", t)); curl("l", 14, 14)
+    def saluda(t):          # llega, levanta la cara y la mano, y se recarga
+        up = bump(t, .04, .42, .22); rest_ = ease(min(1, max(0, (t - .52) / .42))); nod = bump(t, .10, .28, .14); stand(.4 * rest_)
+        turn("spine_01", X, 1 + 2 * rest_); turn("neck_01", X, 2 - 5 * nod + 4 * rest_); turn("head", X, 1 - 10 * nod + 6 * rest_)
+        hi = ((-.265 + .02 * si(T2 * 2.5 * t), -.255, 1.365), (.10, -.25, 1), (.15, -1, -.1), (-.45, .15, .95))
+        hand("r", *mix(mix(down("r", 6), hi, up), bar("r", 0), rest_)); hand("l", *mix(down("l", 4), bar("l", 0), rest_))
+        for s in "lr": curl(s, 18 - 4 * rest_, 14)
+    def adios(t):           # gracias, provecho
+        up = bump(t, .02, .66, .24); nod = bump(t, .16, .36, .14); stand(.4 * (1 - t)); turn("spine_01", X, 2 + 4 * nod); turn("neck_01", X, 3 + 5 * nod); turn("head", X, 3 + 10 * nod); off = ease(min(1, t / .5))
+        hi = ((-.255 + .035 * si(T2 * 3 * t), -.24, 1.46), (.22 * si(T2 * 3 * t), -.2, 1), (.1, -1, -.1), (-.48, .12, 1.0))
+        hand("r", *mix(mix(bar("r", 0), down("r", 4), off), hi, up)); hand("l", *mix(bar("l", 0), down("l", 4), off)); curl("r", 18 - 10 * up, 14); curl("l", 18, 14)
+    def reniega(t):         # avienta la mano y niega con la cabeza
+        up = bump(t, .0, .30, .20); fling = bump(t, .30, .70, .13); no = si(T2 * 3.2 * t) * bump(t, .08, .86, .12); stand(-.5 * (1 - t)); turn("spine_01", X, 2 - 4 * fling); turn("spine_02", Z, -8 * fling); turn("neck_01", X, 4); turn("head", X, 6 - 3 * fling); turn("head", Z, 17 * no); off = ease(min(1, t / .4))
+        a = ((-.18, -.27, 1.38), (.35, -.45, .8), (.2, -.2, -1), (-.48, .1, 1.0)); b = ((-.36, -.36, 1.22), (-.35, -.9, -.15), (.1, .2, -1), (-.50, .15, .95))
+        hand("r", *mix(mix(mix(bar("r", 0), down("r", 4), off), a, up), b, fling)); hand("l", *mix(bar("l", 0), down("l", 4), off)); curl("r", 26 - 16 * fling, 18); curl("l", 24, 18)
+    def paso(t, a, lift, amp):
+        """Un ciclo de dos pasos; el pie de apoyo se va para atrás a velocidad pareja para que no patine."""
+        hips(.020 * swag * amp * math.cos(T2 * (t - .30)), 0, -.020 * (.3 + .7 * amp) - .017 * amp * math.cos(2 * T2 * (t - .05))); c = math.cos(T2 * t); turn("pelvis", Z, -6 * c * amp); turn("pelvis", Y, 2.4 * swag * amp * math.cos(T2 * (t - .30))); turn("spine_01", Y, -2.0 * swag * amp * math.cos(T2 * (t - .30)))
+        turn("spine_01", X, 3); turn("spine_01", Z, 6 * c * amp); turn("spine_03", Z, 5 * c * amp); turn("neck_01", X, 3); turn("neck_01", Z, -5 * c * amp); turn("head", X, 1.5 * amp * math.cos(2 * T2 * (t - .10))); bpy.context.view_layer.update()
+        for s in "lr":
+            p = (t + (0 if s == "l" else .5)) % 1; u = (p - .6) / .4
+            if p < .6: y = -a + 2 * a * p / .6; h = ease(max(0, (p - .38) / .22)); pitch = 34 * amp * h - 16 * amp * (1 - ease(min(1, p / .12))); z = .010 * amp * (1 - ease(min(1, p / .12)))
+            else: e = u * u * u * (u * (6 * u - 15) + 10); m = 2 * a * .4 / .6; y = a + m * u * (1 - u) ** 2 - 2 * a * e - m * (u - 1) * u * u * -1; pitch = amp * (34 * (1 - ease(min(1, u / .7))) - 16 * ease(max(0, (u - .45) / .55))); z = .010 * amp * u + lift * si(math.pi * u)
+            g = leg0[s][2]; toe = g - rest[f"ball_{s}"].translation; roll = Matrix.Rotation(math.radians(max(0, pitch)), 3, "X") @ toe - toe      # el talón se levanta girando sobre la punta
+            leg(s, (g.x * (.50 if amp > .5 else .62), g.y + y + roll.y, g.z + z + roll.z), pitch, q_(s) * 6)
+        for s in "lr": k = -c * q_(s); hand(s, *down(s, 3 + 20 * amp * k * (1.0 if k > 0 else .8), max(0, k) * amp * .5 + .10)); curl(s, 20, 14)
+    def camina(t): paso(t, STEP, .030, 1.0)
+    def pasitos(t): paso(t, .012, .050, .22)
     def come(t):
-        k = (t + ph) % 1; up = ease(min(1, max(0, (k - .10) / .17))) - ease(min(1, max(0, (k - .47) / .17))); bite = math.exp(-((k - .33) / .05) ** 2); chew = si(T2 * 9 * k) * (1 if .38 < k < .92 else 0)
+        k = (t + ph) % 1; up = ease(min(1, max(0, (k - .10) / .17))) - ease(min(1, max(0, (k - .47) / .17))); bite = math.exp(-((k - .33) / .05) ** 2); chew = si(T2 * 9 * k) * (1 if .38 < k < .92 else 0); stand(soft(si(T2 * t + ph * 5)), .018)
         turn("spine_01", X, 4 + 6 * up); turn("spine_02", Z, 1.5 * si(T2 * k)); turn("neck_01", X, 6 + 8 * up); turn("head", X, 8 + 5 * up + 5 * bite + 1.6 * chew); turn("head", Z, 14 * (1 - up) * si(T2 * (k + .3))); turn("head", Y, 6 * up)
         bpy.context.view_layer.update(); lip = pb["head"].matrix @ rest["head"].inverted() @ lips
         d = Vector(lerp((.72, -.62, -.12), (.80, .56, .10), up)).normalized(); n = Vector(lerp((-.05, .10, -1), (-.12, .34, -1), up)); n = (n - d * n.dot(d)).normalized()
@@ -359,22 +434,23 @@ def animate(who, arm, lips):
         sweep = .05 * si(T2 * k * 2)
         hand("r", (-.14 + sweep, -.27, 1.215 + .13 * hit), (.22, -.75, -.62 + .60 * hit), (.95, .22, .06), (-.50, .16, 1.02)); curl("r", 62, 60)
         hand("l", (.165 + .3 * sweep, -.360, 1.160 + .01 * look), (-.45, -.85, -.40), (-.25, .1, -1), (.52, .0, .95)); curl("l", 26, 20)
-    clips = {"pica": (pica, 6.0)} if who == "taquero" else {"espera": (espera, 7.0), "come": (come, 6.0)}; baked = {}
+    clips = {"pica": (pica, 6.0)} if who == "taquero" else {"espera": (espera, 7.0), "come": (come, 6.0), "mira": (mira, 8.0), "apura": (apura, 6.0), "paga": (paga, 4.0), "saluda": (saluda, 1.6), "adios": (adios, 1.5), "reniega": (reniega, 1.5), "camina": (camina, CYCLE), "pasitos": (pasitos, .8)}; baked = {}
     order = [b for b in arm.data.bones]
     for name, (fn, sec) in clips.items():
-        n = int(sec * FPS); step = 2; fr_l = []
+        n = round(sec * FPS); step = 1 if sec < 2 else 2; fr_l = []; once = name in ("saluda", "adios", "reniega")
         for f in range(0, n + 1, step):
-            for b in pb: b.rotation_mode = "QUATERNION"; b.rotation_quaternion = (1, 0, 0, 0)
-            fn((f / n) % 1.0 if f < n else 0.0); bpy.context.view_layer.update(); m = {b.name: b.matrix.copy() for b in pb}; q = {}
+            for b in pb: b.rotation_mode = "QUATERNION"; b.rotation_quaternion = (1, 0, 0, 0); b.location = (0, 0, 0)
+            fn(f / n if once or f < n else 0.0); bpy.context.view_layer.update(); m = {b.name: b.matrix.copy() for b in pb}; q = {}
             for b in order: pr = b.parent; loc = (rest[pr.name].inverted() @ rest[b.name]) if pr else rest[b.name]; q[b.name] = (loc.inverted() @ (m[pr.name].inverted() @ m[b.name] if pr else m[b.name])).to_quaternion()
-            fr_l.append((f, q))
+            fr_l.append((f, q, pb["pelvis"].location.copy()))
         baked[name] = fr_l
     for b in pb:
         for c in list(b.constraints): b.constraints.remove(c)
     arm.animation_data_create(); bpy.context.scene.render.fps = FPS
     for name, fr_l in baked.items():
         act = bpy.data.actions.new(name); act.use_fake_user = True; arm.animation_data.action = act; last = {}
-        for f, q in fr_l:
+        for f, q, at in fr_l:
+            pb["pelvis"].location = at; pb["pelvis"].keyframe_insert("location", frame=f)
             for b in pb:
                 r = q[b.name]
                 if b.name in last and last[b.name].dot(r) < 0: r = -r
@@ -384,6 +460,8 @@ def animate(who, arm, lips):
         tr = arm.animation_data.nla_tracks.new(); tr.name = name; tr.strips.new(name, 0, act)
     arm.animation_data.action = None
     for e in em.values(): bpy.data.objects.remove(e)
+    for o in bpy.data.objects:
+        for m in o.modifiers: m.show_viewport = True
 
 def pole_angle(up, lo):
     """Ángulo que deja el codo apuntando al polo sin torcer el brazo (fórmula usual del IK de Blender)."""

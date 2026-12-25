@@ -274,7 +274,7 @@ Curva de rugosidad: 0.22 en la manteca, 0.35 al dorar, 0.85 en carbón.
 - Lumbre naranja del trompo, que parpadea con ruido y baja con la perilla.
 - Una sonda de reflejos que se captura una vez. El renderer Mobile no tiene SSR: los charcos usan esa sonda más rugosidad.
 - La cámara es la del taquero. Encuadra manos y torso; las caras casi no se ven detrás de los pedidos. En las tomas del inicio sí salen, con desenfoque y luz cálida.
-- **Gente.** Un taquero y cinco clientes con esqueleto, ropa y animación: esperan recargados en la barra, comen con el taco en la mano y el taquero pica en el tronco. `tools/blender/build_people.py` los arma y `view/person.gd` los anima.
+- **Gente.** Un taquero y cinco clientes con esqueleto, ropa y animación: esperan recargados en la barra, comen con el taco en la mano y el taquero pica en el tronco. Los clientes llegan caminando por la banqueta (el pie de apoyo no patina), saludan, miran a la calle, se desesperan si te tardas, sacan el billete y, según cómo les fue, se despiden o reniegan antes de voltearse e irse; rodean al perro y ceden el paso. `tools/blender/build_people.py` los arma y `view/person.gd` los anima.
 
 ### Presupuesto
 
@@ -332,8 +332,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=6
-version/name="0.5.1"
+version/code=7
+version/name="0.5.2"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="La Última y Nos Vamos"
 package/signed=true

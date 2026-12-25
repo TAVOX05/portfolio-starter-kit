@@ -254,8 +254,9 @@ func _warm_up_steam() -> void:
 
 func bind(p_shift: Shift) -> void:
 	shift = p_shift
-	for c: Customer in _seats:
-		(_seats[c] as Node).queue_free()
+	for n in get_children():         # también los que ya se iban
+		if n is Person and n != _crew:
+			n.queue_free()
 	_seats.clear()
 	shift.customer_arrived.connect(_on_arrived)
 	shift.customer_left.connect(_on_left)
@@ -283,7 +284,7 @@ func _process(dt: float) -> void:
 	_machete(dt)
 	_lid(k, dt)
 	for c: Customer in _seats:
-		_animate_customer(c, _seats[c], dt)
+		(_seats[c] as Person).feel(_mood_of(c))
 	_t -= dt
 	if _t <= 0.0:
 		_t = REFRESH
@@ -530,31 +531,37 @@ func _lid(k: Kitchen, dt: float) -> void:
 # --- Clientes ------------------------------------------------------------------
 
 func _on_arrived(c: Customer) -> void:
-	var used: Array = _seats.values().map(func(q: Person) -> String: return q.who)
+	var used: Array = get_children().filter(func(q: Node) -> bool: return q is Person).map(func(q: Person) -> String: return q.who)
 	var pick: Array = Person.FOR_ARCH[c.archetype]
 	var free := pick.filter(func(w: String) -> bool: return w not in used)
 	if free.is_empty():      # antes que repetir ropa, que venga cualquiera de los demás
 		free = ["godin", "taxista", "antrero", "vecina", "antrera"].filter(func(w: String) -> bool: return w not in used)
 	var who := Person.create((free if not free.is_empty() else pick).pick_random())
-	who.position = Vector3(Layout.SEATS[c.seat], 0, Layout.SEAT_Z - 1.1)
-	who.rotation.y = (randf() - 0.5) * 0.35
 	add_child(who)
+	who.walk_in(_spot(c))
 	_seats[c] = who
 
-func _animate_customer(c: Customer, n: Node3D, dt: float) -> void:
-	var s := float(c.seat) * 1.7
-	var hurry := 1.0 - clampf(c.patience / c.patience_max, 0.0, 1.0)
-	var goal := Vector3(Layout.SEATS[c.seat] + 0.012 * sin(_clock * (0.8 + 2.6 * hurry) + s), 0.004 * sin(_clock * 1.7 + s), Layout.SEAT_Z + 0.02 * sin(_clock * 0.6 + s))
-	n.position = n.position.lerp(goal, minf(1.0, dt * 3.5))
-	(n as Person).act("come" if c.phase == Customer.Phase.EATING else "espera")
+func _spot(c: Customer) -> Vector3:
+	return Vector3(Layout.SEATS[c.seat], 0, Layout.SEAT_Z)
 
-func _on_left(c: Customer, _happy: bool) -> void:
-	var n: Node3D = _seats.get(c)
+## Todos ya en su lugar, sin ver la llegada.
+func seat_all() -> void:
+	for c: Customer in _seats:
+		(_seats[c] as Person).settle(_spot(c))
+
+func _mood_of(c: Customer) -> String:
+	match c.phase:
+		Customer.Phase.EATING:
+			return "come"
+		Customer.Phase.PAYING:
+			return "paga"
+	return "apura" if c.patience < c.patience_max * 0.42 else "espera"
+
+func _on_left(c: Customer, happy: bool) -> void:
+	var n: Person = _seats.get(c)
 	_seats.erase(c)
 	if n != null:
-		var tw := create_tween()
-		tw.tween_property(n, "position", n.position + Vector3(1.8 if c.seat > 1 else -1.8, 0, -1.6), 0.9)
-		tw.tween_callback(n.queue_free)
+		n.walk_out(happy)
 
 func customer_screen(c: Customer) -> Vector2:
 	return camera.unproject_position(Vector3(Layout.SEATS[c.seat], 1.40, Layout.SEAT_Z))

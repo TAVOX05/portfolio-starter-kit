@@ -58,6 +58,7 @@ static func _make(id: String) -> Material:
 			return m
 		"M_tela": return _pbr("tela", Color(0.16, 0.19, 0.26))
 		"M_machete": return _flat(Color(0.62, 0.64, 0.66), 0.30, 0.55)
+		"M_billete": return _flat(Color(0.50, 0.30, 0.56), 0.8, 0.0, true)
 		"M_mandil": return _pbr("tela", Color(1.25, 1.22, 1.15), 1.9)
 		"M_gorra": return _pbr("tela", Color(0.42, 0.03, 0.03), 1.5)
 		"M_bigote": return _flat(Color(0.022, 0.016, 0.013), 0.85)

@@ -96,6 +96,7 @@ func _show_backdrop() -> void:
 		_backdrop.kitchen.trompo.faces[i] = 0.58 + 0.10 * sin(i * 2.3)
 	for i in _backdrop.customers.size():        # unos ya comen, los demás esperan
 		_backdrop.customers[i].phase = Customer.Phase.EATING if i % 2 == 0 else Customer.Phase.WAITING
+	view.seat_all()
 
 func _open_title() -> void:
 	market.visible = false

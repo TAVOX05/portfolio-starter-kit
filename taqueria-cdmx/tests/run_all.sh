@@ -3,7 +3,7 @@
 # Cada una usa su propia carpeta de datos: ni se estorban ni tocan tu partida guardada.
 set -u; cd "$(dirname "$0")/.."; G=${GODOT:-godot}; rc=0; pids=(); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 run() { local n=$1; shift; XDG_DATA_HOME="$T/$n" timeout -s KILL 170 "$G" --headless --fixed-fps 60 --path . -s "tests/$n.gd" >"$T/$n.txt" 2>&1; local e=$?; cat "$T/$n.txt"; echo "== $n: salida $e"; return $e; }
-for n in unit touch guide menu; do run $n & pids+=($!); done
+for n in unit touch guide menu people; do run $n & pids+=($!); done
 DIA=6 run follow & pids+=($!)
 for p in "${pids[@]}"; do wait "$p" || rc=1; done
 exit $rc

@@ -240,6 +240,10 @@ func _on_arrived(c: Customer) -> void:
 	move_child(b, 1)
 	b.setup(c, float(shift.level["anillo"]), func() -> void: shift.say_sold_out(c))
 	_bubbles[c] = b
+	b.modulate.a = 0.0             # pide mientras se va arrimando
+	var tw := create_tween()
+	tw.tween_interval(0.7)
+	tw.tween_property(b, "modulate:a", 1.0, 0.4)
 	if int(shift.level["dia"]) > 1 and _hint_left <= 0.0 and not Coach.is_on(shift):
 		show_hint(GREET[randi() % GREET.size()])
 
