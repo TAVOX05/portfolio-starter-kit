@@ -1,0 +1,21 @@
+{
+  "name": "megaderrumbe",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Juego 3D de demolición urbana con física estructural",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --serve",
+    "test": "node build.mjs --test && node test/sim.mjs",
+    "apk": "npm run build && bash android/build-apk.sh"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-simd-compat": "^0.21.0",
+    "@fontsource/big-shoulders-display": "^5.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
