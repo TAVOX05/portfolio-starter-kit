@@ -10,6 +10,7 @@ import { Audio } from './audio.js';
 import { CHAPTERS, MISSIONS, FREE, RUSH, ENDLESS, UPS, upCost, MAXUP, PRICE } from './missions.js';
 import { Contract, variant, chText, goalText, conditions, tag, clock as fmt } from './rules.js';
 import { MAT } from './buildings.js';
+import { Levers } from './levers.js';
 import { clamp, angDiff } from './util.js';
 
 document.head.insertAdjacentHTML('beforeend', `<style>@font-face{font-family:"Big Shoulders Display";font-weight:900;src:url(${font}) format("woff2")}${css}</style>`);
@@ -18,13 +19,13 @@ const money = (n) => '$' + Math.round(n).toLocaleString('es-MX');
 const mobile = matchMedia('(pointer:coarse)').matches;
 // ───────────── Progreso ─────────────
 const KEY = 'megaderrumbe-v1';
-const save = Object.assign({ cash: 0, stars: {}, xp: {}, run: 0, hard: false, own: { dozer: 1 }, up: { motor: 0, impact: 0, armor: 0, c4: 0 }, rush: 0, last: 'dozer', q: 'alta', snd: true, mus: true, slow: true, vib: true, sens: 1, seen: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
+const save = Object.assign({ cash: 0, stars: {}, xp: {}, run: 0, hard: false, own: { dozer: 1 }, up: { motor: 0, impact: 0, armor: 0, c4: 0 }, rush: 0, last: 'dozer', q: 'alta', snd: true, mus: true, slow: true, vib: true, sens: 1, seen: false, cab: false, lev: true, direct: false, used: {} }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
 if (!save.v) { for (const k in save.stars) save.stars[k] = (1 << Math.min(3, save.stars[k])) - 1; save.v = 2; } // antes se guardaba el número de estrellas; ahora, cuáles
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* sin almacenamiento */ } };
 const snd = new Audio(); snd.on = save.snd; snd.music = save.mus;
 const vib = (n) => { if (save.vib && navigator.vibrate) try { navigator.vibrate(n); } catch { /* */ } };
 
-let view, sim, city, machine, charges, G = null, mode = 'menu', acc = 0, thumbs = {}, mission = null;
+let view, sim, city, machine, charges, G = null, mode = 'menu', acc = 0, thumbs = {}, mission = null, levers = null;
 const inp = { jx: 0, jy: 0, a: false, b: false, keys: {}, look: 9, moved: false };
 
 // ───────────── Mundo ─────────────
@@ -45,14 +46,20 @@ function wire() {
   sim.on('thud', (a, b, J) => { const o = a.t === 'el' ? a : b, big = Math.min(1, J / 160000); if (o.t !== 'el') { snd.play('thud', 0.25); return; } const p = sim.worldPos(o.e); snd.play('thud', (0.3 + big * 0.7) * near(p.x, p.z)); if (big > 0.2) view.addShake(big * 0.12, p.x, p.z); });
   sim.on('toolhit', () => { snd.play('thud', 0.6); view.addShake(0.13); vib(18); });
   sim.on('swing', (v) => snd.play('swing', v)); sim.on('winch', () => snd.play('winch')); sim.on('slam', (p) => { if (p.y < 1.6) { view.dust(p.x, 0.4, p.z, 3, 1.6, 4); snd.play('thud', 0.6); view.addShake(0.16); } });
-  sim.on('stick', () => snd.play('beep')); sim.on('hurt', (n, m) => { if (m.rival) return; if (G) G.red = Math.min(0.8, 0.25 + n * 0.05); snd.play('metal', 0.8); vib(40); });
+  sim.on('stick', () => snd.play('beep')); sim.on('hurt', (n, m) => { if (m.rival) return; if (view.cab) view.cab.crack(n * m.hurtK); if (G) G.red = Math.min(0.8, 0.25 + n * 0.05); snd.play('metal', 0.8); vib(40); });
   sim.on('dead', (p, m) => { if (m.rival) return; snd.play('fail'); if (G && (G.m.goal === 'free' || G.m.goal === 'rush')) { toast('MÁQUINA DESTRUIDA'); G.re = 2.6; } });
   sim.on('ram', (a, b, s) => { const p = a.pos(); snd.play('metal', 1); snd.play('thud', 0.8); view.spark(p.x, p.y + 0.6, p.z, 14); view.addShake(0.1 + Math.min(0.3, s * 0.03), p.x, p.z); });
   sim.on('propfree', (p) => { snd.play(p.type === 'tree' ? 'wood' : 'metal', 0.6); if (p.type === 'hydrant') { const { x, z } = p; view.emit.push({ t: 14, f: () => { for (let i = 0; i < 3; i++) view.parts.add({ x, y: 0.3, z, vx: (Math.random() - 0.5) * 2, vy: 9 + Math.random() * 3, vz: (Math.random() - 0.5) * 2, drag: 0.2, g: -11, s0: 0.5, s1: 1.5, a: 0.6, life: 1.5, r: 0.8, gg: 0.92, b: 1 }); } }); } });
   sim.on('propwreck', (p) => { const t = p.body.translation(); snd.play('metal', near(t.x, t.z)); snd.play('glass', 0.5); view.spark(t.x, t.y, t.z, 8); view.chip(t.x, t.y, t.z, 6, [0.6, 0.8, 0.85], { x: 0, y: 2, z: 0 }, 5, 0.14, 11); if (p.type === 'car' || p.type === 'bus') view.emit.push({ t: 10, f: () => { if (p.dead) return; const q = p.tr.b; view.dust(q[0], q[1] + 0.6, q[2], 1, 0.9, 0.5, 0x3a3734, 0.5, 2.4); } }); });
 }
-function loadWorld(m, seed) { sim = makeSim(); city = buildCity(sim, seed ? { ...m, seed } : m); view.load(sim, city, m.tod); wire(); machine = null; charges = new Charges(sim); }
-function spawn(type, at) { const s = at || city.spawn; machine = new Machine(sim, type, s.x, s.z, s.yaw, save.up, { hurt: G ? G.m.hurt : 1 }); view.setMachine(machine); view.orbit = false; view.cd = 14; }
+function loadWorld(m, seed) { levers = null; snd.setCab(false); sim = makeSim(); city = buildCity(sim, seed ? { ...m, seed } : m); view.load(sim, city, m.tod); view.resize(); wire(); machine = null; charges = new Charges(sim); }
+function spawn(type, at) { const s = at || city.spawn; machine = new Machine(sim, type, s.x, s.z, s.yaw, save.up, { hurt: G ? G.m.hurt : 1 }); view.setMachine(machine); view.orbit = false; view.cd = 14; seat(); }
+const byHand = () => !!levers && save.lev; // en cabina y con palancas
+function seat() { // sube o baja al operador de la cabina
+  levers = save.cab ? new Levers(machine.type) : null; machine.input.man = null; view.look = { yaw: 0, pitch: 0 }; view.free = !save.lev; view.yaw = machine.turret; view.pitch = levers ? 0.32 : 0.38; view.cd = 14; view.setCab(machine, levers); snd.setCab(!!levers); ptr.clear(); inp.jx = inp.jy = 0; inp.a = inp.b = false;
+  if (levers) for (let i = 0; i < (1 - machine.hp / machine.maxHp) * 7 - 0.5; i++) view.cab.crack(9);
+}
+function swap() { if (mode !== 'play' || machine.dead) return; save.cab = !save.cab; store(); snd.play('click'); seat(); hud(); }
 
 // ───────────── Partida ─────────────
 function start(m, type) {
@@ -91,6 +98,8 @@ function home() {
   <div class="two"><button data-k="rush">Contrarreloj</button><button data-k="free">Caos libre</button></div><div class="two"><button data-k="shop">Taller</button><button data-k="opts">Ajustes</button></div></div></div></div>`);
   on('[data-k]', (e) => ({ jobs, free: () => permit(FREE), rush: () => permit(RUSH), endless: () => permit(ENDLESS), shop, opts })[e.dataset.k]());
 }
+const seg = (k, o) => `<div class="seg">${o.map(([v, t]) => `<button data-o="${k}" data-v='${JSON.stringify(v)}' class="${save[k] === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+const viewOpts = () => `<div class="opt"><div><b>Vista</b><small>También se cambia durante la partida</small></div>${seg('cab', [[false, 'Exterior'], [true, 'Cabina']])}</div>${save.cab ? `<div class="opt"><div><b>Mandos en cabina</b><small>${save.lev ? 'Mueves cada palanca con el dedo' : 'Palanca virtual y botones, como en la vista exterior'}</small></div>${seg('lev', [[true, 'Palancas'], [false, 'Simples']])}</div>${save.lev ? `<div class="opt"><div><b>Pluma de la excavadora</b><small>${save.direct ? 'Empuja la palanca para subirla' : 'Jala la palanca para subirla, como en una real'}</small></div>${seg('direct', [[false, 'Real'], [true, 'Directa']])}</div>` : ''}` : ''}`;
 const head = (t) => `<header><button class="back">Volver</button><h2>${t}</h2><span class="wal n">${money(save.cash)}</span></header>`;
 function jobs() {
   const n = total();
@@ -118,24 +127,26 @@ function shop() {
   on('.back', home); on('[data-b]', (e) => { save.cash -= PRICE[e.dataset.b]; save.own[e.dataset.b] = 1; store(); snd.play('cash'); shop(); }); on('[data-u]', (e) => { const u = e.dataset.u; save.cash -= upCost(save.up[u]); save.up[u]++; store(); snd.play('cash'); shop(); });
 }
 function opts() {
-  const seg = (k, o) => `<div class="seg">${o.map(([v, t]) => `<button data-o="${k}" data-v='${JSON.stringify(v)}' class="${save[k] === v ? 'on' : ''}">${t}</button>`).join('')}</div>`, yn = [[true, 'Sí'], [false, 'No']];
+  const top = $('.body')?.scrollTop || 0, yn = [[true, 'Sí'], [false, 'No']];
   set(`<div class="scr dim"><div class="sheet" style="width:min(640px,100%)">${head('Ajustes')}<div class="body">
   <div class="opt"><div><b>Calidad</b><small>Cambia sombras, resolución y cantidad de escombro</small></div>${seg('q', [['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta'], ['ultra', 'Ultra']])}</div>
-  <div class="opt"><b>Sonido</b>${seg('snd', yn)}</div><div class="opt"><b>Música</b>${seg('mus', yn)}</div><div class="opt"><b>Vibración</b>${seg('vib', yn)}</div>
+  ${viewOpts()}<div class="opt"><b>Sonido</b>${seg('snd', yn)}</div><div class="opt"><b>Música</b>${seg('mus', yn)}</div><div class="opt"><b>Vibración</b>${seg('vib', yn)}</div>
   <div class="opt"><div><b>Cámara lenta</b><small>Se activa en los colapsos grandes</small></div>${seg('slow', yn)}</div><div class="opt"><b>Sensibilidad de cámara</b>${seg('sens', [[0.6, 'Baja'], [1, 'Media'], [1.6, 'Alta']])}</div></div></div></div>`);
-  on('.back', home); on('[data-o]', (e) => { const k = e.dataset.o, v = JSON.parse(e.dataset.v); if (save[k] === v) return; save[k] = v; store(); snd.setOn(save.snd); snd.music = save.mus; if (k === 'q') { location.reload(); return; } opts(); });
+  if (ui.querySelector('[data-o=q]')) $('.body').scrollTop = top; on('.back', home); on('[data-o]', (e) => { const k = e.dataset.o, v = JSON.parse(e.dataset.v); if (save[k] === v) return; save[k] = v; store(); snd.setOn(save.snd); snd.music = save.mus; if (k === 'q') { location.reload(); return; } opts(); });
 }
 let H = {};
 function hud() {
   const s = SPEC[G.type], m = G.m;
-  set(`<div class="hud"><div class="red"></div><div class="goal"><b>${m.goal === 'cash' ? 'Causar ' + money(m.cash) : m.name}</b><small></small>${['target', 'cash', 'race', 'chain'].includes(m.goal) ? '<div class="bar pr"><i></i></div>' : ''}<div class="bar hp"><i></i></div><div class="inf"></div></div>
-  <div class="mid"><div class="t n"></div><div class="c n"></div></div><div class="combo n"></div><button class="pau" aria-label="Pausa"></button><div class="arrow" hidden></div><div class="arrow foe" hidden></div><div class="toast"></div>
+  const T = levers && save.lev ? levers.rig : null, labs = T ? [['trk', T.trk], ...T.levers.filter((l) => !l.pair).map((l) => [l.id, l])] : [];
+  set(`<div class="hud ${levers ? 'cab' : ''} ${T ? 'lev' : ''}"><div class="red"></div>${labs.map(([k, l]) => `<div class="lab" data-l="${k}"><b>${l.name}</b>${['u', 'd', 'l', 'r'].map((q) => (l[q] ? `<i class="${q}">${l[q]}</i>` : '')).join('')}</div>`).join('')}<div class="goal"><b>${m.goal === 'cash' ? 'Causar ' + money(m.cash) : m.name}</b><small></small>${['target', 'cash', 'race', 'chain'].includes(m.goal) ? '<div class="bar pr"><i></i></div>' : ''}<div class="bar hp"><i></i></div><div class="inf"></div></div>
+  <div class="mid"><div class="t n"></div><div class="c n"></div></div><div class="combo n"></div><button class="pau" aria-label="Pausa"></button><button class="vis">${levers ? 'Exterior' : 'Cabina'}</button><div class="arrow" hidden></div><div class="arrow foe" hidden></div><div class="toast"></div>
   <button class="act a">${s.a}<svg viewBox="0 0 104 104"><circle cx="52" cy="52" r="49" stroke-dasharray="308"/></svg></button><button class="act b">${s.b}</button><button class="act c">C4<small class="n"></small></button><button class="act d" hidden>DETONAR</button><div class="joy" hidden><i></i></div>
-  ${save.seen ? '' : mobile ? '<div class="hint l">Arrastra aquí para conducir</div><div class="hint r">Arrastra para mirar</div>' : '<div class="hint l" style="width:60vw;left:20vw">WASD conduce · arrastra para mirar · Espacio, E: herramientas · Q: C4 · F: detonar</div>'}</div>`);
+  ${save.seen || T ? '' : mobile ? '<div class="hint l">Arrastra aquí para conducir</div><div class="hint r">Arrastra para mirar</div>' : '<div class="hint l" style="width:60vw;left:20vw">WASD conduce · arrastra para mirar · Espacio, E: herramientas · Q: C4 · F: detonar</div>'}</div>`);
   H = { small: $('.goal small'), pr: $('.pr i'), hp: $('.hp i'), hpb: $('.hp'), t: $('.mid .t'), c: $('.mid .c'), combo: $('.combo'), arrow: $('.arrow'), foe: $('.foe'), inf: $('.inf'), red: $('.red'), c4: $('.act.c small'), cb: $('.act.c'), det: $('.act.d'), ring: $('.act.a circle'), a: $('.act.a'), b: $('.act.b'), joy: $('.joy'), toast: $('.toast') };
   const hold = (el, k) => { const up = (e) => { if (e.pointerId !== el._p) return; el._p = undefined; inp[k] = false; el.classList.remove('dn'); }; el.onpointerdown = (e) => { e.preventDefault(); el._p = e.pointerId; try { el.setPointerCapture(e.pointerId); } catch { /* */ } inp[k] = true; el.classList.add('dn'); snd.init(); }; el.onpointerup = el.onpointercancel = up; };
-  hold(H.a, 'a'); hold(H.b, 'b'); H.cb.onpointerdown = (e) => { e.preventDefault(); throwC4(); }; H.det.onpointerdown = (e) => { e.preventDefault(); boom(); }; $('.pau').onclick = pause; H.cache = {}; view._scorched = 0;
+  hold(H.a, 'a'); hold(H.b, 'b'); H.cb.onpointerdown = (e) => { e.preventDefault(); throwC4(); }; H.det.onpointerdown = (e) => { e.preventDefault(); boom(); }; $('.pau').onclick = pause; $('.vis').onclick = swap; H.labs = [...ui.querySelectorAll('.lab')]; placeLabs(); H.cache = {}; view._scorched = 0;
 }
+function placeLabs() { if (!H.labs || !levers) return; for (const e of H.labs) { const k = e.dataset.l, L = levers.rig.levers, a = k === 'trk' ? L.filter((l) => l.pair) : L.filter((l) => l.id === k), nx = a.reduce((s, l) => s + l.nx, 0) / a.length; e.style.left = ((nx + 1) / 2) * innerWidth + 'px'; e.style.top = ((1 - a[0].ny) / 2) * innerHeight + 'px'; } }
 function throwC4() { if (mode !== 'play' || !G.live || machine.dead) return; if (G.c4 <= 0) { toast('SIN CARGAS'); return; } G.c4--; G.used++; charges.throw(machine, view.yaw, view.pitch); snd.play('swing', 0.6); }
 function boom() { if (mode === 'play' && charges.list.length) charges.detonate(1 + save.up.c4 * 0.08); }
 let tt = 0; function toast(s) { if (!H.toast) return; H.toast.textContent = s; H.toast.style.opacity = 1; tt = 1.5; }
@@ -151,14 +162,18 @@ function drawHud(dt) {
   put('n', H.c4, G.c4 === Infinity ? '∞' : G.c4, txt); put('d', H.det, charges.list.length > 0, (e, v) => (e.hidden = !v)); put('f', H.ring, Math.round(308 * (1 - (machine.type === 'dozer' ? machine.fuel : machine.type === 'crane' ? machine.charge : 0))), (e, v) => (e.style.strokeDashoffset = v));
   const F = (m.ch || []).find((c) => c[0] === 'fast'), L = G.info(); if (F && !G.win && G.time < F[1]) L.push([`★ por tiempo: ${fmt(F[1] - G.time)}`, F[1] - G.time < 10]);
   put('i', H.inf, L.map(([t, w]) => `<span class="${w ? 'w' : ''}">${t}</span>`).join(''), (e, v) => { e.innerHTML = v; const b = e.parentNode.getBoundingClientRect(); H.gr = b.right; H.gb = b.bottom; }); G.glow = Math.max(0, G.glow - dt * 1.4); put('g', H.hpb, G.glow > 0, (e, v) => e.classList.toggle('up', v));
+  if (byHand()) for (const e of H.labs) { const k = e.dataset.l, id = G.type + k, held = k === 'trk' ? levers.by.L.on || levers.by.R.on : levers.by[k].on; if (levers.used[k] && !save.used[id] && !held) { save.used[id] = 1; store(); } put('l' + k, e, (held || !save.used[id] ? 'on' : '') + (Math.abs(view.look.yaw) + Math.abs(view.look.pitch) > 0.12 ? ' off' : ''), (q, v) => (q.className = 'lab ' + v)); }
   G.red *= Math.exp(-dt * 3); put('r', H.red, +G.red.toFixed(2), (e, v) => (e.style.opacity = v));
   let best = null, bd = 1e9; const o = machine.tr.o; if (G.live && !G.win) for (const b of G.goals()) { const d = Math.hypot(b.x - o[0], b.z - o[2]); if (d < bd) { bd = d; best = b; } }
-  const point = (el, k, x0, y0, z0, s) => { V.set(x0, y0, z0).project(view.cam); let x = V.x, y = V.y; if (V.z > 1) { x = -x; y = -0.9; x = x < 0 ? -1 : 1; } x = clamp(x, -0.8, 0.8); y = clamp(y, -0.1, 0.3); const px = ((x + 1) / 2) * innerWidth; let py = ((1 - y) / 2) * innerHeight; if (px < H.gr + 56) py = Math.max(py, H.gb + 34); if (px > innerWidth - 270) py = Math.min(py, innerHeight - 192); el.style.transform = `translate(${px}px,${py}px) translate(-50%,-100%)`; put(k, el, s, txt); };
+  const point = (el, k, x0, y0, z0, s) => { V.set(x0, y0, z0).project(view.cam); let x = V.x, y = V.y; if (V.z > 1) { x = -x; y = -0.9; x = x < 0 ? -1 : 1; } x = clamp(x, levers ? -0.42 : -0.8, levers ? 0.5 : 0.8); y = clamp(y, levers ? 0.12 : -0.1, 0.3); const px = ((x + 1) / 2) * innerWidth; let py = ((1 - y) / 2) * innerHeight; if (px < H.gr + 56) py = Math.max(py, H.gb + 34); if (px > innerWidth - 270) py = Math.min(py, innerHeight - 192); el.style.transform = `translate(${px}px,${py}px) translate(-50%,-100%)`; put(k, el, s, txt); };
   H.arrow.hidden = !best; if (best) point(H.arrow, 'ar', best.x, Math.min(best.h + 2.5, 9), best.z, `${G.active() ? 'SIGUIENTE' : 'OBJETIVO'} ${Math.round(bd)} m`);
   let foe = null, fd = 60; if (m.rival && m.rival.hunt) for (const r of sim.rivals) if (!r.dead) { const q = r.tr.o, d = Math.hypot(q[0] - o[0], q[2] - o[2]); if (d < fd) { fd = d; foe = q; } } H.foe.hidden = !foe; if (foe) point(H.foe, 'fo', foe[0], foe[1] + 3.2, foe[2], `RIVAL ${Math.round(fd)} m`);
 }
 function pause() {
-  if (mode !== 'play') return; mode = 'pause'; inp.a = inp.b = false; inp.jx = inp.jy = 0; const d = document.createElement('div'); d.className = 'scr dim'; d.innerHTML = `<div class="sheet res"><header><h2>Pausa</h2></header><div class="body"><h3>${G.m.name}</h3>${G.m.ch ? stars3(G.m, book(G.m)[G.m.id] || 0) : `<p>${G.m.brief}</p>`}<div class="row"><button class="p" data-p="go">Continuar</button><button data-p="re">Reiniciar</button></div><div class="row" style="grid-template-columns:1fr"><button data-p="out">Salir al menú</button></div></div></div>`; ui.append(d);
+  if (mode !== 'play') return; mode = 'pause'; inp.a = inp.b = false; inp.jx = inp.jy = 0; levers?.free(); ptr.clear(); if (H.joy) H.joy.hidden = true; pauseUi(); }
+function pauseUi() {
+  ui.querySelector('.scr.dim')?.remove(); const d = document.createElement('div'); d.className = 'scr dim'; d.innerHTML = `<div class="sheet res"><header><h2>Pausa</h2></header><div class="body"><h3>${G.m.name}</h3>${G.m.ch ? stars3(G.m, book(G.m)[G.m.id] || 0) : `<p>${G.m.brief}</p>`}<div class="row tri"><button class="p" data-p="go">Continuar</button><button data-p="re">Reiniciar</button><button data-p="out">Salir</button></div>${viewOpts()}</div></div>`; ui.append(d);
+  on('[data-o]', (e) => { const k = e.dataset.o, v = JSON.parse(e.dataset.v); if (save[k] === v) return; save[k] = v; store(); if (!machine.dead) { seat(); hud(); view.sync(1, 0, charges, { marks: true }); view.render(); } pauseUi(); });
   on('[data-p]', (e) => { const k = e.dataset.p; if (k === 'go') resume(); else if (k === 're') loading(() => start(G.m, G.type)); else loading(() => { mode = 'x'; home(); }); });
 }
 function resume() { ui.querySelector('.scr.dim')?.remove(); mode = 'play'; last = performance.now(); }
@@ -176,26 +191,36 @@ function result(neu, pay) {
 const ptr = new Map();
 canvas.addEventListener('pointerdown', (e) => {
   snd.init(); if (mode !== 'play') return; try { canvas.setPointerCapture(e.pointerId); } catch { /* */ }
-  const joy = e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.42 && ![...ptr.values()].some((p) => p.joy); ptr.set(e.pointerId, { joy, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+  if (byHand() && levers.down(e.pointerId, e.clientX, e.clientY)) { vib(12); snd.play('lever'); return; }
+  const joy = !byHand() && e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.42 && ![...ptr.values()].some((p) => p.joy); ptr.set(e.pointerId, { joy, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
   if (joy) { H.joy.hidden = false; H.joy.style.left = e.clientX + 'px'; H.joy.style.top = e.clientY + 'px'; H.joy.firstChild.style.transform = ''; hint('l'); }
 });
 canvas.addEventListener('pointermove', (e) => {
+  if (byHand() && levers.move(e.pointerId, e.clientX, e.clientY)) return;
   const p = ptr.get(e.pointerId); if (!p || mode !== 'play') return;
   if (p.joy) { let x = e.clientX - p.x0, y = e.clientY - p.y0; const l = Math.hypot(x, y), R = 54; if (l > R) { x *= R / l; y *= R / l; } inp.jx = x / R; inp.jy = -y / R; H.joy.firstChild.style.transform = `translate(${x}px,${y}px)`; }
-  else { const k = (0.0052 * save.sens * 900) / Math.max(600, innerWidth); view.yaw -= (e.clientX - p.x) * k; view.pitch = clamp(view.pitch + (e.clientY - p.y) * k * 0.8, -0.06, 1.15); p.x = e.clientX; p.y = e.clientY; inp.look = 0; hint('r'); }
+  else { const k = (0.0052 * save.sens * 900) / Math.max(600, innerWidth), dx = (e.clientX - p.x) * k, dy = (e.clientY - p.y) * k * 0.8; if (byHand()) { view.look.yaw = clamp(view.look.yaw - dx, -2, 2); view.look.pitch = clamp(view.look.pitch - dy, -0.7, 1.1); } else { view.yaw -= dx; view.pitch = clamp(view.pitch + dy, levers ? -0.45 : -0.06, levers ? 0.95 : 1.15); } p.x = e.clientX; p.y = e.clientY; inp.look = 0; hint('r'); }
 });
-const end = (e) => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if (p.joy) { inp.jx = inp.jy = 0; if (H.joy) H.joy.hidden = true; } };
+const end = (e) => { if (levers && levers.up(e.pointerId)) return; const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if (p.joy) { inp.jx = inp.jy = 0; if (H.joy) H.joy.hidden = true; } };
 canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
 function hint(k) { const h = ui.querySelector('.hint.' + k); if (h) { h.style.opacity = 0; setTimeout(() => h.remove(), 500); if (ui.querySelectorAll('.hint').length < 2) { save.seen = true; store(); } } }
-addEventListener('keydown', (e) => { if (e.repeat) return; inp.keys[e.code] = 1; if (mode === 'play') { if (e.code === 'KeyQ') throwC4(); if (e.code === 'KeyF') boom(); if (e.code === 'Space') e.preventDefault(); hint('l'); } if (e.code === 'Escape' || e.code === 'KeyP') back(); });
-addEventListener('keyup', (e) => { delete inp.keys[e.code]; }); addEventListener('blur', () => { inp.keys = {}; });
+addEventListener('keydown', (e) => { if (e.repeat) return; inp.keys[e.code] = 1; if (mode === 'play') { if (e.code === 'KeyQ') throwC4(); if (e.code === 'KeyF') boom(); if (e.code === 'KeyV') swap(); if (e.code === 'Space') e.preventDefault(); hint('l'); } if (e.code === 'Escape' || e.code === 'KeyP') back(); });
+addEventListener('keyup', (e) => { delete inp.keys[e.code]; }); addEventListener('blur', () => { inp.keys = {}; levers?.free(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); snd.ctx?.suspend(); } else snd.ctx?.resume(); }); addEventListener('contextmenu', (e) => e.preventDefault());
-addEventListener('resize', () => view && view.resize());
+addEventListener('resize', () => { if (!view) return; view.resize(); placeLabs(); });
 function back() { if (mode === 'play') { pause(); return true; } if (mode === 'pause') { resume(); return true; } const b = ui.querySelector('.back'); if (b) { b.click(); return true; } return false; }
 window.__back = back;
 function drive(dt) {
-  const K = inp.keys, I = machine.input; let x = inp.jx + ((K.KeyD || K.ArrowRight) ? 1 : 0) - ((K.KeyA || K.ArrowLeft) ? 1 : 0), y = inp.jy + ((K.KeyW || K.ArrowUp) ? 1 : 0) - ((K.KeyS || K.ArrowDown) ? 1 : 0); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+  const K = inp.keys, I = machine.input;
+  if (byHand()) {
+    levers.direct = save.direct; levers.keys(K); if (machine.fuelLock && levers.by.turbo && !levers.by.turbo.on && !K.Space) levers.by.turbo.ty = 0; levers.step(dt); I.man = levers.out(); I.x = I.z = 0; I.a = I.b = false;
+    const L = view.look; if (!ptr.size) { const k = Math.exp(-dt * 5); L.yaw *= k; L.pitch *= k; } view.yaw = view.gaze ?? machine.turret; view.pitch = 0.32 - (L.pitch + (view.cab ? view.cab.follow : 0)) * 0.9; I.yaw = machine.turret; return;
+  }
+  I.man = null; let x = inp.jx + ((K.KeyD || K.ArrowRight) ? 1 : 0) - ((K.KeyA || K.ArrowLeft) ? 1 : 0), y = inp.jy + ((K.KeyW || K.ArrowUp) ? 1 : 0) - ((K.KeyS || K.ArrowDown) ? 1 : 0); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
   const s = Math.sin(view.yaw), c = Math.cos(view.yaw); I.x = s * y - c * x; I.z = c * y + s * x; I.yaw = view.yaw; I.pitch = view.pitch; I.a = inp.a || !!K.Space; I.b = inp.b || !!K.KeyE; inp.look += dt;
+  if (levers) { // mandos simples dentro de la cabina: las palancas se mueven solas
+    const B = levers.by, m = machine, w = m.body.angvel().y * 0.45, v = m.speed / m.spec.v; view.look.yaw = view.yaw; view.look.pitch = (0.32 - view.pitch) / 0.9; B.L.ty = clamp(v - w, -1, 1); B.R.ty = clamp(v + w, -1, 1); if (B.turbo) B.turbo.ty = m.turbo ? 1 : 0; if (B.blade) B.blade.ty = -m.bladeUp / 1.5; if (B.ball) B.ball.ty = I.a ? -1 : 0; if (B.left) B.left.tx = clamp(angDiff(m.turretP, m.turret) * 25, -1, 1); if (B.right) B.right.ty = clamp((m.boomP - m.boom) * 18, -1, 1); levers.step(dt);
+  }
   if (machine.type === 'dozer' && inp.look > 1.1 && Math.abs(machine.speed) > 1.5 && machine.speed > 0) view.yaw += angDiff(machine.turret, view.yaw) * (1 - Math.exp(-dt * 1.5));
 }
 // ───────────── Bucle ─────────────
@@ -209,7 +234,7 @@ function tick(dt) {
   let ts = 1; const run = mode === 'play' || mode === 'end' || mode === 'menu';
   if (G && mode === 'play') { drive(dt); G.slowCd -= dt; if (G.slow > 0) { G.slow -= dt; ts = G.slow > 0.35 ? 0.32 : 0.32 + (0.35 - G.slow) * 1.9; } G.tick(dt * ts); rules(dt * ts); }
   if (run && mode !== 'menu') { acc += dt * ts; let n = 0; const t0 = performance.now(); while (acc >= DT && n < 4) { step(); acc -= DT; n++; if (performance.now() - t0 > 22) break; } if (acc > DT) acc = DT; }
-  if (mode !== 'pause') view.sync(mode === 'menu' ? 1 : clamp(acc / DT, 0, 1), dt * ts, charges, { marks: mode === 'play' });
+  if (G && levers) view.st = G.m.time ? fmt(G.t) : ''; if (mode !== 'pause') view.sync(mode === 'menu' ? 1 : clamp(acc / DT, 0, 1), dt * ts, charges, { marks: mode === 'play' });
   if (G && mode === 'play') drawHud(dt); snd.tick(dt, mode === 'play' && machine && !machine.dead, machine ? machine.throttle || 0 : 0, machine && machine.turbo); view.render();
 }
 function makeThumbs() { // retratos de las máquinas con el mismo render del juego
@@ -220,7 +245,7 @@ function makeThumbs() { // retratos de las máquinas con el mismo render del jue
 (async () => {
   try {
     await RAPIER.init(); await document.fonts.load('900 20px "Big Shoulders Display"').catch(() => {}); view = new View(canvas, save.q); makeThumbs(); mode = 'x'; home();
-    window.__game = { get sim() { return sim; }, get machine() { return machine; }, get view() { return view; }, get G() { return G; }, get city() { return city; }, get mode() { return mode; }, inp, save, start, step, tick, MISSIONS, CHAPTERS, FREE, RUSH, ENDLESS, variant, permit, jobs, result, finish, home, throwC4, boom };
+    window.__game = { get sim() { return sim; }, get machine() { return machine; }, get view() { return view; }, get G() { return G; }, get city() { return city; }, get mode() { return mode; }, get levers() { return levers; }, seat, hud, swap, inp, save, start, step, tick, MISSIONS, CHAPTERS, FREE, RUSH, ENDLESS, variant, permit, jobs, result, finish, home, throwC4, boom };
     const b = $('#boot'); b.style.opacity = 0; setTimeout(() => b.remove(), 500); requestAnimationFrame(frame);
   } catch (e) { console.error(e); $('#boot').innerHTML = `<b>No arrancó</b><i>Este dispositivo necesita WebGL 2 y WebAssembly. Detalle: ${String(e.message || e)}</i>`; }
 })();

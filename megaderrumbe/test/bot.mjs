@@ -1,7 +1,7 @@
 // Jugador automático con las reglas reales: mide tiempo, blindaje, racha y daños de cada contrato.
-// uso: node test/bot.mjs <dozer|excavator|crane> [m1,n4…] [experto] [verbose]
+// uso: node test/bot.mjs <dozer|excavator|crane> [m1,n4…] [experto] [c4] [palancas]
 import { RAPIER, Sim, Machine, Charges, buildCity, MISSIONS, CHAPTERS, ENDLESS, Contract, variant, CH, DT } from '../dist/test.mjs';
-await RAPIER.init(); const type = process.argv[2], only = (process.argv[3] || '').split(',').filter(Boolean), expert = process.argv.includes('experto');
+await RAPIER.init(); const type = process.argv[2], only = (process.argv[3] || '').split(',').filter(Boolean), expert = process.argv.includes('experto'), hand = process.argv.includes('palancas');
 const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 for (const m0 of [...MISSIONS, ENDLESS]) {
   if (only.length ? !only.includes(m0.id) : m0.id === 'endless') continue; if (m0.only && m0.only !== type) continue;
@@ -33,6 +33,11 @@ for (const m0 of [...MISSIONS, ENDLESS]) {
         if (g.c4 > 0 && !domino && !m.notank && i > boomAt + 420 && d < R + 14 && process.argv.includes('c4')) { boomAt = i; g.c4--; g.used++; C.throw(M, Math.atan2(dx, dz), 0.6); s.after(1.6, () => C.detonate()); }
       }
       I.x = tx * go; I.z = tz * go;
+    }
+    if (hand && !M.dead) { // los mismos movimientos, pero con palancas: orugas independientes y brazo a mano
+      const q = M.body.rotation(), yaw = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)), mag = Math.min(1, Math.hypot(I.x, I.z)), cl = (v) => Math.max(-1, Math.min(1, v)); let e = ang(Math.atan2(I.x, I.z) - yaw), f = 1; if (Math.abs(e) > 2.1) { f = -1; e = ang(e - Math.PI); } if (mag < 0.1) e = 0;
+      const t = cl(e * 1.6), v = mag * f * (1 - Math.abs(t) * 0.6), l = cl(v - t), r = cl(v + t), sw = cl(-ang(I.yaw - M.turret) * 2.5), j = i % 62; I.man = { l: M.rev ? -r : l, r: M.rev ? -l : r };
+      if (type === 'dozer') Object.assign(I.man, { turbo: I.a, blade: i % 80 < 20 ? 1 : 0 }); else if (type === 'excavator') { const w = i % 240 > 120; Object.assign(I.man, w ? { swing: cl(-ang(I.yaw + (i % 60 < 30 ? 0.75 : -0.75) - M.turret) * 4), stick: 1, curl: 0, boom: cl((0.12 - M.boom) * 4) } : { swing: sw, stick: 1, curl: 0, boom: j < 36 ? 1 : -1 }); } else Object.assign(I.man, { swing: sw, hoist: 0, drag: i % 170 < 50 ? 1 : 0 });
     }
     C.step(DT); const a = performance.now(); s.step(); const w = performance.now() - a; pk = Math.max(pk, w); sum += w; g.tick(DT); g.step(DT);
   }

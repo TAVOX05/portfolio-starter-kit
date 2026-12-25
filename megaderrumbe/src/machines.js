@@ -19,7 +19,7 @@ export class Machine {
     this.up = Object.assign({ motor: 0, impact: 0, armor: 0 }, up);
     this.power = 1 + this.up.impact * 0.16;
     this.maxHp = S.hp * (1 + this.up.armor * 0.22); this.hp = this.maxHp; this.mass = S.mass;
-    this.input = { x: 0, z: 0, yaw, pitch: 0.35, a: false, b: false };
+    this.input = { x: 0, z: 0, yaw, pitch: 0.35, a: false, b: false, man: null }; this.sv = 0; this.bv = 0; this.ext = 1; this.curl = 0; this.rev = false; this.low = true; // man: órdenes directas de las palancas
     this.body = sim.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(x, 1.6, z).setRotation(qYaw(yaw)).setCanSleep(false).setAngularDamping(1.6).setCcdEnabled(true));
     this.v = { x: 0, y: 0, z: 0 }; this.w = { x: 0, y: 0, z: 0 }; this.absorb = 0; this.restore = false; this.drag = 2.6; // los impactos le cuestan más inercia que a la bola
     sim.movers.add(this);
@@ -97,12 +97,17 @@ export class Machine {
     }
     const g = this.ground = hits / 6;
     // tracción
-    let mag = Math.min(1, Math.hypot(I.x, I.z)); if (this.dead) mag = 0;
-    const turbo = this.type === 'dozer' && I.a && this.fuel > 0.02 && !this.dead && !this.fuelLock;
-    if (this.type === 'dozer') { this.fuel = clamp(this.fuel + (turbo ? -dt / 2.6 : dt / 4.5), 0, 1); if (this.fuel < 0.03) this.fuelLock = true; if (this.fuel > 0.3 || !I.a) this.fuelLock = false; }
+    const N = I.man; let tl = 0, tr = 0;
+    if (N && !this.dead) { // cada palanca mueve su oruga; si la cabina mira hacia atrás, «avanzar» sigue siendo hacia el frente del operador
+      const c = Math.cos(angDiff(this.turret, yaw)); if (c < -0.25) this.rev = true; else if (c > 0.25) this.rev = false; tl = this.rev ? -N.r : N.l; tr = this.rev ? -N.l : N.r;
+    }
+    let mag = N ? Math.max(Math.abs(tl), Math.abs(tr)) : Math.min(1, Math.hypot(I.x, I.z)); if (this.dead) mag = 0;
+    const turbo = this.type === 'dozer' && (N ? N.turbo && tl + tr > 0.5 : I.a) && this.fuel > 0.02 && !this.dead && !this.fuelLock;
+    if (this.type === 'dozer') { this.fuel = clamp(this.fuel + (turbo ? -dt / 2.6 : dt / 4.5), 0, 1); if (this.fuel < 0.03) this.fuelLock = true; if (this.fuel > 0.3 || !(N ? N.turbo : I.a)) this.fuelLock = false; }
     this.turbo = turbo; this.ref.power = this.power * (turbo ? 1.6 : 1);
     const mot = 1 + this.up.motor * 0.1; let thr = mag, turn = 0;
-    if (mag > 0.12) {
+    if (N) { const m = (tl + tr) / 2; thr = m < 0 ? m * 0.7 : m; turn = clamp((tr - tl) * 0.6, -1, 1) * S.turn * mot; }
+    else if (mag > 0.12) {
       let d = angDiff(Math.atan2(I.x, I.z), yaw);
       if (Math.abs(d) > 2.1) { thr = -mag * 0.7; d = angDiff(d, Math.PI); }
       else thr = mag * clamp(1.25 - Math.abs(d) * 0.9, 0, 1);
@@ -123,7 +128,13 @@ export class Machine {
   }
 
   dozer(dt, p, q, f, yaw) {
-    this.turret = yaw; this.cool -= dt;
+    this.turret = yaw; this.cool -= dt; const N = this.input.man;
+    if (N) { // la hoja sigue a la palanca; un jalón rápido desde abajo levanta lo que haya enfrente
+      const want = N.blade > 0 ? N.blade * 1.5 : N.blade * 0.22, r = clamp((want - this.bladeUp) / dt, -5, 7.5); this.bladeUp += r * dt; if (this.bladeUp < 0.2) this.low = true;
+      if (r > 4 && this.low && this.bladeUp > 0.2 && this.cool <= 0) { this.low = false; this.cool = 0.6; this.strike({ x: p.x + f.x * 4, y: p.y + 0.5, z: p.z + f.z * 4 }, q, [2.2, 1.3, 1.2], { x: f.x * 7, y: r * 1.75, z: f.z * 7 }, 24000 * Math.min(1, r / 7)); this.sim.emit('swing', 0.7); }
+      this.phase = null; this.blade.setTranslationWrtParent({ x: 0, y: -0.1 + this.bladeUp, z: 3.15 }); return;
+    }
+    if (!this.phase && this.bladeUp) { this.bladeUp = 0; this.blade.setTranslationWrtParent({ x: 0, y: -0.1, z: 3.15 }); }
     if (this.input.b && this.cool <= 0) {
       this.cool = 0.75; this.phase = 'lift'; this.pt = 0;
       const v = { x: f.x * 7, y: 13, z: f.z * 7 };
@@ -133,32 +144,44 @@ export class Machine {
   }
 
   toolPos(p) {
-    const s = Math.sin(this.turret), c = Math.cos(this.turret), r = this.reach * (0.82 + 0.18 * Math.cos(this.boom)), h = Math.cos(this.boom) * r + 1.2;
+    const s = Math.sin(this.turret), c = Math.cos(this.turret), r = this.reach * (0.82 + 0.18 * Math.cos(this.boom)) * this.ext, h = Math.cos(this.boom) * r + 1.2;
     return { x: p.x + s * h, y: Math.max(0.75, p.y + 0.9 + Math.sin(this.boom) * r), z: p.z + c * h };
   }
   excavator(dt, p) {
-    const I = this.input, idle = clamp(1.05 - I.pitch * 1.55, -0.1, 1.12);
+    const I = this.input, N = I.man, idle = clamp(1.05 - I.pitch * 1.55, -0.1, 1.12); let dig = 0;
     this.cool -= dt;
-    if (!this.phase && this.cool <= 0) { if (I.a) { this.phase = 'raise'; this.pt = 0; this.swung = new Set(); this.b0 = this.boom; } else if (I.b) { this.phase = 'sweep'; this.pt = 0; this.swung = new Set(); this.dir = this.dir === 1 ? -1 : 1; this.b0 = this.boom; this.y0 = this.turret; } }
-    let J = 0; this.pt += dt;
+    if (N) { // cuatro movimientos hidráulicos independientes, con inercia
+      this.phase = null; this.sv += clamp(-N.swing * 2.4 - this.sv, -12 * dt, 12 * dt); this.turret += this.sv * dt;
+      const bt = N.boom > 0 ? N.boom * 2.7 : N.boom * 4.4; this.bv += clamp(bt - this.bv, -26 * dt, 26 * dt); const b0 = this.boom; this.boom = clamp(this.boom + this.bv * dt, -0.24, 1.25); if (this.boom === b0 && Math.abs(this.bv) > 0.5) this.bv = 0;
+      this.ext = clamp(this.ext + N.stick * 0.75 * dt, 0.5, 1); const c0 = this.curl; this.curl = clamp(this.curl + N.curl * 2.8 * dt, -0.7, 1.3); dig = Math.abs(this.curl - c0) / dt;
+    } else { this.ext += (1 - this.ext) * Math.min(1, dt * 4); this.curl -= this.curl * Math.min(1, dt * 6); this.bv = this.sv = 0; }
+    if (!N && !this.phase && this.cool <= 0) { if (I.a) { this.phase = 'raise'; this.pt = 0; this.swung = new Set(); this.b0 = this.boom; } else if (I.b) { this.phase = 'sweep'; this.pt = 0; this.swung = new Set(); this.dir = this.dir === 1 ? -1 : 1; this.b0 = this.boom; this.y0 = this.turret; } }
+    let J = N ? 1 : 0; this.pt += dt;
     const ease = (t) => t * t * (3 - 2 * t);
-    if (this.phase === 'raise') { const t = clamp(this.pt / 0.22, 0, 1); this.boom = lerp(this.b0, Math.min(1.25, idle + 0.75), ease(t)); if (t >= 1) { this.phase = 'slam'; this.pt = 0; this.b0 = this.boom; this.sim.emit('swing', 1); } }
+    if (N) { /* ya se movió */ }
+    else if (this.phase === 'raise') { const t = clamp(this.pt / 0.22, 0, 1); this.boom = lerp(this.b0, Math.min(1.25, idle + 0.75), ease(t)); if (t >= 1) { this.phase = 'slam'; this.pt = 0; this.b0 = this.boom; this.sim.emit('swing', 1); } }
     else if (this.phase === 'slam') { const t = clamp(this.pt / 0.26, 0, 1); this.boom = lerp(this.b0, Math.max(-0.22, idle - 0.75), t * t); J = 9000; if (t >= 1) { this.phase = null; this.cool = 0.12; this.sim.emit('slam', this.toolPos(p)); } }
     else if (this.phase === 'sweep') { const t = clamp(this.pt / 0.62, 0, 1), k = t < 0.28 ? -ease(t / 0.28) * 0.9 : lerp(-0.9, 1.1, ease((t - 0.28) / 0.72)); this.turret = this.y0 + k * this.dir; this.boom = lerp(this.boom, idle, 0.2); if (t > 0.28) J = 6800; if (t > 0.28 && !this.sw) { this.sw = true; this.sim.emit('swing', 1); } if (t >= 1) { this.phase = null; this.sw = false; this.cool = 0.1; } }
     else { this.turret += clamp(angDiff(I.yaw, this.turret) * 6, -2.8, 2.8) * dt; this.boom += clamp((idle - this.boom) * 6, -1.8, 1.8) * dt; J = 2700; }
     const t = this.toolPos(p), o = this.tp || t; this.tp = t;
-    const v = { x: (t.x - o.x) / dt, y: (t.y - o.y) / dt, z: (t.z - o.z) / dt }, q = qMul(qYaw(this.turret), qAxis(1, 0, 0, -this.boom * 0.6));
+    const v = { x: (t.x - o.x) / dt, y: (t.y - o.y) / dt, z: (t.z - o.z) / dt }, q = qMul(qYaw(this.turret), qAxis(1, 0, 0, -this.boom * 0.6 + this.curl));
+    if (N) { // pega según la velocidad real del cucharón; cerrarlo contra un muro lo arranca
+      const sp = Math.hypot(v.x, v.y, v.z), T = this.sim.time; J = Math.max(clamp(sp * 620, 2900, 15000), dig > 1 ? 6200 : 0); if (J > 3000 && T - (this.bs || 0) > 0.35) { this.swung = new Set(); this.bs = T; }
+      if (sp > 13 && !this.fast) { this.fast = true; this.sim.emit('swing', 1); } else if (sp < 6) this.fast = false; if (t.y < 0.8 && v.y < -9) this.sim.emit('slam', t);
+    }
     this.tool.setNextKinematicTranslation(t); this.tool.setNextKinematicRotation(q); this.sim._track({ body: this.tool, tr: this.toolTr, awake: true });
-    this.strike(t, q, [0.85, 0.75, 0.85], v, J, 4, this.phase && J > 3000 ? this.swung : null);
+    this.strike(t, q, [0.85, 0.75, 0.85], v, J, 4, (this.phase || N) && J > 3000 ? (this.swung ||= new Set()) : null);
   }
 
   crane(dt, p) {
-    const I = this.input, B = this.ball.body;
-    const tv = clamp(angDiff(I.yaw, this.turret) * 3, -1.5, 1.5); this.turretV += clamp(tv - this.turretV, -3.2 * dt, 3.2 * dt); this.turret += this.turretV * dt;
-    if (I.b && !this.bWas) { this.ropeI = (this.ropeI + 1) % this.ropes.length; this.sim.emit('winch'); } this.bWas = I.b;
-    const tl = this.ropes[this.ropeI]; this.rope += clamp(tl - this.rope, -5 * dt, 5 * dt);
+    const I = this.input, N = I.man, B = this.ball.body;
+    const tv = N ? -N.swing * 1.5 : clamp(angDiff(I.yaw, this.turret) * 3, -1.5, 1.5); this.turretV += clamp(tv - this.turretV, -3.2 * dt, 3.2 * dt); this.turret += this.turretV * dt;
+    if (N) { this.rope = clamp(this.rope + N.hoist * 4.5 * dt, 5, 13.4); if (Math.abs(N.hoist) > 0.2 && !this.wn) this.sim.emit('winch'); this.wn = Math.abs(N.hoist) > 0.2; }
+    else if (I.b && !this.bWas) { this.ropeI = (this.ropeI + 1) % this.ropes.length; this.sim.emit('winch'); } this.bWas = I.b;
+    const tl = this.ropes[this.ropeI]; if (!N) this.rope += clamp(tl - this.rope, -5 * dt, 5 * dt);
     const s = Math.sin(this.turret), c = Math.cos(this.turret), v = B.linvel(), bp = B.translation(), t = this.tip();
-    if (I.a) { this.charge = Math.min(1, this.charge + dt / 0.75); const k = 20 * dt; v.x -= s * k; v.z -= c * k; }
+    const pull = N ? (N.drag > 0.12 ? N.drag : 0) : I.a ? 1 : 0;
+    if (pull) { this.charge = Math.min(1, this.charge + (dt / 0.75) * pull); const k = 20 * pull * dt; v.x -= s * k; v.z -= c * k; }
     else if (this.charge > 0) { const k = (8 + 16 * this.charge) * (1 + this.up.impact * 0.06); v.x += s * k; v.z += c * k; this.charge = 0; this.sim.emit('swing', 1.4); }
     // cable inextensible: solo trabaja a tensión
     const o = this.pt0, tvx = (t.x - o.x) / dt, tvy = (t.y - o.y) / dt, tvz = (t.z - o.z) / dt; this.pt0 = t;

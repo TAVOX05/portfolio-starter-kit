@@ -3,6 +3,7 @@ import { cityMaterial, propMaterial, groundMaterial, noiseTexture, boxGeo, piece
 import { bakeMaterials } from './textures.js';
 import { Post } from './post.js';
 import { propGeos, leafTexture, MachineView } from './models.js';
+import { CabView } from './cab.js';
 import { PIECES } from './patterns.js';
 import { STYLE, MAT } from './buildings.js';
 import { PITCH, BLOCK, STREET } from './city.js';
@@ -65,7 +66,7 @@ export class View {
     if (this.q.post) this.post = new Post(this.r, this.q.post, this.q.ao);
     this.cam = new THREE.PerspectiveCamera(58, 1, 0.3, 700); this.scale = 1; this.shake = 0; this.tgt = new THREE.Vector3(); this.yaw = 0; this.pitch = 0.38; this.dist = 15; this.cd = 15; this.resize();
   }
-  resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, this.q.px) * this.scale); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 75 : 58; this.cam.updateProjectionMatrix(); }
+  resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, this.q.px) * this.scale); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = this.cab ? (w < h ? 80 : 68) : w < h ? 75 : 58; this.cam.near = this.cab ? 0.05 : 0.3; this.cam.updateProjectionMatrix(); }
   load(sim, city, tod) {
     if (this.scene) { this.scene.traverse((o) => { if (o.isInstancedMesh) { o.geometry.dispose(); o.dispose(); } }); this.sky?.material.dispose(); this.env?.dispose(); this.groundTex?.dispose(); }
     const S = (this.scene = new THREE.Scene()), T = (this.tod = TOD[tod]); this.sim = sim; this.u.uNight.value = T.night; this.r.toneMappingExposure = T.ex;
@@ -88,7 +89,7 @@ export class View {
     this.pp = {}; const cnt = {}; sim.props.forEach((p, i) => { p.gk = p.type === 'car' && i % 5 < 2 ? 'car2' : p.type; cnt[p.gk] = (cnt[p.gk] || 0) + 1; }); for (const k in cnt) this.pp[k] = new Pool(this.pgeo[k], k === 'tree' ? this.lmat : this.prmat, cnt[k], S);
     this.fades = []; this.chips = []; this.chipPool = new Pool(this.cgeo ||= chipGeo(), this.mat, this.q.chips, S, false); this.parts = new Particles(this.q.parts, S, this.noise);
     this.parts.u.uFog.value.set(T.fog); this.parts.u.uFar.value = T.far; this.parts.u.uSun.value.set(T.sc).multiplyScalar(T.si * 0.26); this.parts.u.uAmb.value.set(T.hs).multiplyScalar(T.night > 0.5 ? 0.16 : 0.5);
-    this.rings = []; this.scorch = []; this.c4 = []; this.emit = []; this.mv = null; this.rv = new Map();
+    this.rings = []; this.scorch = []; this.c4 = []; this.emit = []; this.mv = null; this.cab = null; this.rv = new Map();
     // baliza de objetivos
     this.marks = [...city.targets.map((b) => [b, 0xffc400]), ...city.protect.map((b) => [b, 0x3fd0ff]), ...(city.rival || []).map((b) => [b, 0xff4a3a])].map(([b, c]) => {
       const o = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 4, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color(c) }, t: { value: 0 }, f: { value: 1 } }, vertexShader: 'varying float y; void main(){ y=position.y+.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform vec3 c; uniform float t,f; varying float y; void main(){ float a=f*pow(1.-y,2.)*.42*(.75+.25*sin(t*3.-y*16.)); gl_FragColor=vec4(c,a); }' }));
@@ -111,7 +112,8 @@ export class View {
     for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) { const x = (i + 0.5) * 1.5625 - 100, z = (j + 0.5) * 1.5625 - 100; let s = 0; for (const p of L) { const q = ((x - p.lx) ** 2 + (z - p.lz) ** 2) / 22; if (q < 14) s += 1 / (1 + q) ** 2; } d[j * 128 + i] = Math.min(255, s * 215); } this.lampTex.needsUpdate = true;
   }
   stain(x, z, r, a) { const k = 128 / 200, cx = (x + 100) * k, cz = (z + 100) * k, R = r * k; for (let j = Math.max(0, Math.floor(cz - R)); j <= Math.min(127, cz + R); j++) for (let i = Math.max(0, Math.floor(cx - R)); i <= Math.min(127, cx + R); i++) { const d = Math.hypot(i - cx, j - cz) / R; if (d < 1) this.stainData[j * 128 + i] = Math.min(255, this.stainData[j * 128 + i] + a * (1 - d) * 255); } this.stainDirty = true; }
-  setMachine(m) { if (this.mv) this.mv.dispose(); this.mv = new MachineView(m, this.scene, this.pmat, this.tmat); this.yaw = m.turret; const p = m.pos(); this.tgt.set(p.x, p.y + 2, p.z); }
+  setCab(m, levers) { if (this.cab) { this.cab.dispose(); this.cab = null; } if (levers) { this.cab = {}; this.resize(); this.cab = new CabView(m, this.mv, levers, this); } else this.resize(); } // primera persona
+  setMachine(m) { if (this.cab) this.setCab(null); if (this.mv) this.mv.dispose(); this.mv = new MachineView(m, this.scene, this.pmat, this.tmat); this.yaw = m.turret; const p = m.pos(); this.tgt.set(p.x, p.y + 2, p.z); }
   _sky(T) {
     const g = new THREE.SphereGeometry(500, 24, 16), mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new THREE.Color(T.top) }, b: { value: new THREE.Color(T.hor) }, s: { value: this.sdir }, sc: { value: new THREE.Color(T.sc) }, n: { value: this.noise }, k: { value: T.night }, cv: { value: T.cl } },
       vertexShader: 'varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -196,6 +198,7 @@ export class View {
   camera(dt, t) {
     const c = this.cam, S = this.sim;
     if (this.orbit) { this.oa = (this.oa || 0) + dt * 0.06; const h = 34, r = 62; c.position.set(Math.sin(this.oa) * r, h, Math.cos(this.oa) * r); c.lookAt(0, 8, 0); this.tgt.set(0, 0, 0); }
+    else if (S.machine && this.cab) { this.gaze = this.cab.update(dt, t, this.look, this.free, this.st || ''); const o = S.machine.tr.o, k = 1 - Math.exp(-dt * 11); this.tgt.x += (o[0] - this.tgt.x) * k; this.tgt.y += (o[1] + 2.6 - this.tgt.y) * k; this.tgt.z += (o[2] - this.tgt.z) * k; }
     else if (S.machine) {
       const o = S.machine.tr.o, type = S.machine.type, up = type === 'crane' ? 5.2 : type === 'excavator' ? 4 : 2.6, D = type === 'crane' ? 20 : type === 'excavator' ? 16 : 14.5, side = type === 'dozer' ? 0 : 2.6; const k = 1 - Math.exp(-dt * 11);
       this.tgt.x += (o[0] - Math.cos(this.yaw) * side - this.tgt.x) * k; this.tgt.y += (o[1] + up - this.tgt.y) * k * 0.6; this.tgt.z += (o[2] + Math.sin(this.yaw) * side - this.tgt.z) * k;
@@ -205,9 +208,9 @@ export class View {
       const lift = (D - this.cd) * 0.35; c.position.set(this.tgt.x + dir.x * this.cd, Math.max(0.8, this.tgt.y + dir.y * this.cd + lift), this.tgt.z + dir.z * this.cd);
       c.lookAt(this.tgt.x + Math.sin(this.yaw) * 3, this.tgt.y + 0.8, this.tgt.z + Math.cos(this.yaw) * 3);
     }
-    if (this.shake > 0.002) { const s = this.shake * this.shake, T = performance.now() * 0.045; c.position.x += Math.sin(T * 1.3) * s * 0.55; c.position.y += Math.sin(T * 1.7 + 1) * s * 0.55; c.rotation.z += Math.sin(T) * s * 0.022; this.shake *= Math.exp(-dt * 3.4); }
+    if (this.shake > 0.002) { const s = this.shake * this.shake * (this.cab ? 0.06 : 1), T = performance.now() * 0.045; c.position.x += Math.sin(T * 1.3) * s * 0.55; c.position.y += Math.sin(T * 1.7 + 1) * s * 0.55; c.rotateZ(Math.sin(T) * s * (this.cab ? 0.35 : 0.022)); if (this.cab) c.rotateX(Math.sin(T * 1.4 + 2) * s * 0.3); this.shake *= Math.exp(-dt * 3.4); }
     const H = this.u.uHole.value; H.w = 0;
-    if (S.machine && !this.orbit) { c.updateMatrixWorld(); const o = S.machine.tr.o, v = (this.hv ||= new THREE.Vector3()).set(o[0], o[1] + 0.6, o[2]).applyMatrix4(c.matrixWorldInverse), z = -v.z, W = this.r.domElement.width, K = this.r.domElement.height; v.applyMatrix4(c.projectionMatrix); H.set((v.x * 0.5 + 0.5) * W, (v.y * 0.5 + 0.5) * K, z - 3.4, K * 0.3); }
+    if (this.cab) H.set(-1e4, -1e4, -1, 0); else if (S.machine && !this.orbit) { c.updateMatrixWorld(); const o = S.machine.tr.o, v = (this.hv ||= new THREE.Vector3()).set(o[0], o[1] + 0.6, o[2]).applyMatrix4(c.matrixWorldInverse), z = -v.z, W = this.r.domElement.width, K = this.r.domElement.height; v.applyMatrix4(c.projectionMatrix); H.set((v.x * 0.5 + 0.5) * W, (v.y * 0.5 + 0.5) * K, z - 3.4, K * 0.3); }
     this.sky.position.copy(c.position); const T = this.sun.target.position, snap = 116 / (this.q.shadow || 1024) * 8; T.set(Math.round((this.tgt.x + Math.sin(this.yaw) * 22) / snap) * snap, 0, Math.round((this.tgt.z + Math.cos(this.yaw) * 22) / snap) * snap); this.sun.position.copy(T).addScaledVector(this.sdir, 120);
     c.updateMatrixWorld(); this.u.uSunV.value.copy(this.sdir).transformDirection(c.matrixWorldInverse); this.parts.u.uSV.value.copy(this.u.uSunV.value);
     this.parts.u.uK.value = (this.r.domElement.height * 0.5) / Math.tan((c.fov * Math.PI) / 360);

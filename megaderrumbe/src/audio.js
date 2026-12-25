@@ -4,12 +4,13 @@ export class Audio {
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = (this.ctx = new C());
-    this.out = c.createGain(); this.out.gain.value = this.on ? 0.8 : 0; const k = c.createDynamicsCompressor(); k.threshold.value = -16; k.ratio.value = 6; this.out.connect(k); k.connect(c.destination);
+    this.out = c.createGain(); this.out.gain.value = this.on ? 0.8 : 0; const k = c.createDynamicsCompressor(); k.threshold.value = -16; k.ratio.value = 6; const lp = (this.lp = c.createBiquadFilter()); lp.type = 'lowpass'; lp.Q.value = 0.4; lp.frequency.value = this.cab ? 2400 : 20000; this.out.connect(lp); lp.connect(k); k.connect(c.destination);
     const n = c.sampleRate * 2, b = (this.nz = c.createBuffer(1, n, c.sampleRate)), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     this.eg = c.createGain(); this.eg.gain.value = 0; const f = (this.ef = c.createBiquadFilter()); f.type = 'lowpass'; f.frequency.value = 240; this.eo = [1, 0.503, 1.51].map((r, i) => { const o = c.createOscillator(); o.type = i === 2 ? 'square' : 'sawtooth'; o.r = r; const g = c.createGain(); g.gain.value = [0.5, 0.6, 0.16][i]; o.connect(g); g.connect(f); o.start(); return o; }); f.connect(this.eg); this.eg.connect(this.out);
     const rs = c.createBufferSource(); rs.buffer = b; rs.loop = true; const rf = c.createBiquadFilter(); rf.type = 'lowpass'; rf.frequency.value = 110; this.rg = c.createGain(); this.rg.gain.value = 0; rs.connect(rf); rf.connect(this.rg); this.rg.connect(this.out); rs.start(); this.rum = 0;
     this.mg = c.createGain(); this.mg.gain.value = 0.16; this.mg.connect(this.out); this.beat = 0; this.nb = c.currentTime + 0.1;
   }
+  setCab(v) { this.cab = v; if (this.lp) this.lp.frequency.setTargetAtTime(v ? 2400 : 20000, this.ctx.currentTime, 0.08); } // dentro de la cabina todo suena apagado
   setOn(v) { this.on = v; if (this.out) this.out.gain.value = v ? 0.8 : 0; }
   gate(k, t) { const n = this.ctx.currentTime; if (n - (this.last[k] ?? -9) < t) return false; this.last[k] = n; return true; }
   noise(v, dur, type, f0, f1, q = 0.8, to, when = 0) { const c = this.ctx, t = c.currentTime + when, s = c.createBufferSource(); s.buffer = this.nz; const f = c.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); const g = c.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); s.connect(f); f.connect(g); g.connect(to || this.out); s.start(t, Math.random()); s.stop(t + dur); }
@@ -28,6 +29,7 @@ export class Audio {
       case 'swing': this.noise(0.26 * v, 0.35, 'bandpass', 260, 1000, 1.2); break;
       case 'winch': this.tone(0.1, 0.6, 'sawtooth', 210, 330); break;
       case 'beep': this.tone(0.09, 0.1, 'square', 1250, 1250); break;
+      case 'lever': this.noise(0.18, 0.05, 'bandpass', 1500, 700, 2); this.tone(0.14, 0.07, 'triangle', 190, 110); break;
       case 'click': this.tone(0.16, 0.06, 'triangle', 660, 420); break;
       case 'stamp': this.tone(0.9, 0.24, 'sine', 120, 38); this.noise(0.5, 0.12, 'lowpass', 1900, 200); break;
       case 'cash': this.tone(0.12, 0.1, 'triangle', 980, 990); this.tone(0.12, 0.2, 'triangle', 1470, 1480, null, 0.08); break;
