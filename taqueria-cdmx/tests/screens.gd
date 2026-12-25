@@ -1,6 +1,6 @@
 extends SceneTree
 ## Captura las pantallas del juego con estado preparado.
-##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [bienvenida,tutorial,tutorial2,mercado,turno,cobro,evento,ultima,corte]
+##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,bienvenida,pausa,tutorial,tutorial2,mercado,turno,cobro,evento,ultima,corte]
 var main: Node
 var _dir := "."
 var _todo: Array = ["mercado", "turno", "cobro", "evento", "ultima", "corte"]
@@ -38,15 +38,28 @@ func _process(_dt: float) -> bool:
 	_stage(_now)
 	return false
 
+func _clear() -> void:
+	main.title.visible = false
+	if main._card != null:
+		main._card.visible = false
+
 func _stage(id: String) -> void:
 	if id == "mercado":
-		main._card.visible = false
+		_clear()
 		main.market.open(main.career)
 		return
+	if id == "inicio":
+		return
 	if id == "bienvenida":
+		main._play()
+		return
+	if id == "pausa":
+		_clear()
+		main._start_practice() if main.shift == null else null
+		main._set_paused(true)
 		return
 	if id.begins_with("tutorial"):
-		main._card.visible = false
+		_clear()
 		if main.shift == null:
 			main._start_practice()
 		var p: Shift = main.shift
@@ -61,14 +74,14 @@ func _stage(id: String) -> void:
 	if main.shift == null or main.shift is Practice:
 		main.career.day = 2 if "turno" in OS.get_cmdline_user_args()[0] else 6
 		main._start_shift({"tortilla": 0})
-		main.shift.kitchen.stock = {"suadero": 14, "longaniza": 12, "tripa": 10, "pastor": 20, "cabeza": 8, "lengua": 4, "tortilla": 60}
+		main.shift.kitchen.stock = {"suadero": 14, "longaniza": 12, "tripa": 10, "pastor": 20, "cabeza": 8, "lengua": 4, "tortilla": 60, "refresco": 12}
 		Showcase.fill(main.shift)
 		main.shift.streak = 7
 		main.shift.tips = 186.0
 		for c in main.shift.customers:
 			(main.view._seats[c] as Node3D).position = Vector3(Layout.SEATS[c.seat], 0, Layout.SEAT_Z)
 			c.heard_ago = c.seat * 1.4
-	main._card.visible = false
+	_clear()
 	var s: Shift = main.shift
 	match id:
 		"arrastre":

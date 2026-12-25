@@ -9,7 +9,7 @@ signal sound(id: String)
 
 const FRY := ["suadero", "longaniza", "tripa"]
 const TORTILLA_WARM := 2.2
-const TORTILLA_BURN := 11.0
+const TORTILLA_BURN := 16.0
 const COMAL_SLOTS := 6
 const PINA_CATCH := Vector2(0.62, 0.88)   ## ventana para cachar, en segundos de vuelo
 
@@ -168,6 +168,10 @@ func can_still_make(meat: String) -> bool:
 		return true
 	return pieces.any(func(p: MeatPiece) -> bool: return p.meat == meat)
 
+## Ya no hay con qué hacer otra tortilla de este tipo ni viene una en el comal.
+func out_of_tortillas(copia: bool) -> bool:
+	return int(stock.get("tortilla", 0)) < (2 if copia else 1) and not comal.any(func(t: Tortilla) -> bool: return t.copia == copia and t.t < TORTILLA_BURN)
+
 func _in_piles(kind: String) -> bool:
 	return piles.any(func(p: ChopPile) -> bool: return p.kind() == kind)
 
@@ -199,6 +203,23 @@ func serve_pile(pile_i: int, taco: Taco = null) -> bool:
 	taco.age = 45.0 if pile.is_cold() else 0.0
 	pile.take_one()
 	return true
+
+## Revuelve un montón con otro: así nace el campechano.
+func merge_piles(from: int, to: int) -> bool:
+	var a := piles[from]
+	var b := piles[to]
+	if from == to or a.is_empty() or b.is_empty() or a.is_mixed() or not b.accepts(a.kind()):
+		return false
+	b.add(a.kind(), a.left, a.state)
+	a.clear()
+	return true
+
+## Quita del plato lo que nadie pidió: tortillas peladas y tacos del que ya se fue.
+func drop_unwanted(plate_i: int, keep: Array) -> void:
+	for t: Taco in plates[plate_i].tacos.duplicate():
+		if t not in keep:
+			plates[plate_i].tacos.erase(t)
+			wasted.emit(t.meat if t.is_filled() else "tortilla", t.cost(), "Sobró en el plato")
 
 func chop_bonus() -> int:
 	return int(fx.get("golpes_menos", 0))
@@ -248,9 +269,28 @@ func add_topping(plate_i: int, taco_i: int, topping: String) -> bool:
 		return false
 	return pl.tacos[taco_i].add_topping(topping)
 
-func add_extra(plate_i: int, extra: String) -> void:
-	if extra not in plates[plate_i].extras:
-		plates[plate_i].extras.append(extra)
+## El refresco sale del hielo; tocarlo otra vez lo regresa.
+func add_extra(plate_i: int, extra: String) -> bool:
+	var on := plates[plate_i].extras
+	if extra in Db.DRINKS:
+		if extra in on:
+			on.erase(extra)
+			stock["refresco"] = int(stock.get("refresco", 0)) + 1
+			return true
+		if int(stock.get("refresco", 0)) <= 0:
+			said.emit("Ya no hay refrescos.")
+			return false
+		stock["refresco"] -= 1
+		sound.emit("bottle")
+	if extra not in on:
+		on.append(extra)
+	return true
+
+## Los refrescos que nadie pidió vuelven al hielo: están cerrados.
+func return_drinks(plate_i: int, keep: Array = []) -> void:
+	for x: String in plates[plate_i].extras.duplicate():
+		if x in Db.DRINKS and x not in keep:
+			add_extra(plate_i, x)
 
 func trash_plate(plate_i: int) -> void:
 	var pl := plates[plate_i]
@@ -259,6 +299,7 @@ func trash_plate(plate_i: int) -> void:
 		c += t.cost()
 	if c > 0.0:
 		wasted.emit("plato", c, "Plato tirado")
+	return_drinks(plate_i)
 	pl.clear()
 
 # --- Trompo ----------------------------------------------------------------
@@ -269,10 +310,7 @@ func slice_trompo(straightness: float, seconds: float, taco: Taco = null) -> Dic
 	if taco == null:
 		# Sin tortilla en la mano solo tiene sentido un tajo: limpiar lo quemado.
 		if trompo.portions > 0 and trompo.front_state() == "quemada":
-			trompo.slice(1.0, 0.2)
-			stock["pastor"] = trompo.portions
-			wasted.emit("pastor", float(Db.meats["pastor"]["costo"]), "Pellejo quemado del trompo")
-			sound.emit("slice")
+			clean_trompo()
 			return {"ok": true, "state": "quemada", "used": 1, "quality": 1.0}
 		said.emit("Falta tortilla en la mano.")
 		return {"ok": false}
@@ -289,6 +327,13 @@ func slice_trompo(straightness: float, seconds: float, taco: Taco = null) -> Dic
 	taco.age = 0.0
 	sound.emit("slice")
 	return r
+
+## Un tajo para quitar la cara quemada; esa carne no se sirve.
+func clean_trompo() -> void:
+	trompo.slice(1.0, 0.2)
+	stock["pastor"] = trompo.portions
+	wasted.emit("pastor", float(Db.meats["pastor"]["costo"]), "Pellejo quemado del trompo")
+	sound.emit("slice")
 
 ## Avienta la piña hacia el último taco al pastor servido en el plato activo.
 func flick_pina() -> bool:

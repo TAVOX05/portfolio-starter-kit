@@ -5,6 +5,7 @@ extends PanelContainer
 
 signal opened(basket: Dictionary)
 signal tutorial
+signal back
 
 var career: Career
 var level: Dictionary
@@ -51,8 +52,10 @@ func _left() -> Control:
 	(v.get_child(2) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var before: Array = Db.level(career.day - 1)["carnes"] if career.day > 1 else []
 	var fresh: Array = (level["carnes"] as Array).filter(func(m: String) -> bool: return m not in before)
+	if career.day == Db.DRINKS_FROM_DAY:
+		fresh.append("refrescos")
 	if career.day > 1 and not fresh.is_empty():
-		var n := Ui.label("Nuevo hoy: %s. Te digo cómo en cuanto lo pidan." % ", ".join(fresh), 24, Ui.VERDE)
+		var n := Ui.label("Nuevo hoy: %s. Te digo cómo en cuanto lo pidan." % " y ".join(fresh), 24, Ui.VERDE)
 		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		n.custom_minimum_size = Vector2(330, 0)
 		v.add_child(n)
@@ -60,8 +63,15 @@ func _left() -> Control:
 	air.custom_minimum_size = Vector2(0, 14)
 	v.add_child(air)
 	var again := Ui.button("Practicar (tutorial)", func() -> void: tutorial.emit(), 24, Ui.PAPEL, Vector2(230, 56))
+	var home := Ui.button("Inicio", func() -> void: back.emit(), 24, Ui.PAPEL, Vector2(110, 56))
 	again.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	v.add_child(again)
+	var row := Ui.hbox(10)
+	row.add_child(home)
+	row.add_child(again)
+	v.add_child(row)
+	var help := Ui.button("Puntos de ayuda: %s" % ("sí" if career.help else "no"), func() -> void: career.help = not career.help; rebuild(), 24, Ui.FOSFO if career.help else Ui.PAPEL, Vector2(230, 56))
+	help.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	v.add_child(help)
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(gap)
@@ -97,11 +107,11 @@ func _shopping() -> Control:
 
 func _row(m: String) -> Control:
 	var h := Ui.hbox(8)
-	var unit := Db.COST_TORTILLA if m == "tortilla" else float(Db.meats[m]["costo"])
-	var name_l := Ui.label("Tortilla" if m == "tortilla" else Db.meats[m]["nombre"], 28)
+	var unit := Db.unit_cost(m)
+	var name_l := Ui.label(Db.item_name(m), 28)
 	name_l.custom_minimum_size = Vector2(118, 0)
 	h.add_child(name_l)
-	var info := Ui.label("$%.2f c/u%s" % [unit, "" if m == "tortilla" else ", se vende a $%d" % int(Db.meats[m]["precio"])], 21, Color(Ui.PAPEL, 0.7))
+	var info := Ui.label("$%.2f c/u%s" % [unit, "" if m == "tortilla" else ", se vende a $%d" % Db.price(m)], 21, Color(Ui.PAPEL, 0.7))
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(info)
 	var kept := int(career.carry.get(m, 0))

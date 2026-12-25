@@ -1,0 +1,92 @@
+extends "res://tests/touch.gd"
+## Inicio, música, mercado, pausa y regreso al inicio, todo con toques.
+##   godot --headless --fixed-fps 60 --path . -s tests/menu.gd
+var _step := 0
+var _basket_money := 0.0
+var _clock_at := 0.0
+
+func _process(dt: float) -> bool:
+	_t += dt
+	if _t > 90.0:
+		return _bad("se atoró en el paso %d" % _step)
+	if not _q.is_empty():
+		_wait += dt
+		if _wait >= float(_q[0][0]):
+			_wait = 0.0
+			var g: Array = _q.pop_front()
+			_send(g[1], g[2])
+		return false
+	_wait += dt
+	if _wait < 0.5:
+		return false
+	_wait = 0.0
+	var sfx: Node = root.get_node("Sfx")
+	match _step:
+		0:
+			if main.title.visible and sfx._music.playing and press("Música: sí"):
+				_step = 1
+		1:
+			if sfx._music.playing or sfx.music_on:
+				return _bad("la música no se apaga")
+			press("Música: no")
+			_step = 2
+		2:
+			if not sfx._music.playing:
+				return _bad("la música no regresa")
+			press("Abrir el changarro")
+			_step = 3
+		3:
+			press("Ya sé, al mercado")
+			_step = 4
+		4:
+			if press("Abrir el puesto"):
+				_step = 5
+		5:
+			if main.running and main.shift.time > 3.0:
+				if "cumbia" not in sfx._song:
+					return _bad("no suena la cumbia")
+				_basket_money = main.career.money
+				tap((main.hud.get_node("Pausa") as Control).get_global_rect().get_center())
+				_step = 6
+		6:
+			if not paused or not main._pause.visible:
+				return _bad("el botón no pausa")
+			_clock_at = main.shift.time
+			_step = 7
+		7:
+			if main.shift.time != _clock_at or not sfx._music.playing:
+				return _bad("en pausa corre el reloj o se calla la música")
+			press("Puntos de ayuda: sí")
+			_step = 8
+		8:
+			if main.career.help:
+				return _bad("la ayuda no se apaga")
+			press("Seguir vendiendo")
+			_step = 9
+		9:
+			if paused or main.shift.time <= _clock_at:
+				return _bad("no se reanuda")
+			main.shift.kitchen.drop_meat("suadero")
+			tap((main.hud.get_node("Pausa") as Control).get_global_rect().get_center())
+			_step = 10
+		10:
+			press("Salir al inicio")
+			_step = 11
+		11:
+			if paused or main.running or not main.title.visible or main.hud.visible:
+				return _bad("no regresa al inicio")
+			if main.career.money != _basket_money or int(main.career.carry.get("suadero", 0)) < 10 or main.career.help:
+				return _bad("se perdió el mandado o el ajuste: %s" % main.career.carry)
+			press("Abrir el changarro")
+			_step = 12
+		12:
+			if main.market.visible or main._card.visible:
+				print("menú: todo bien")
+				quit(0)
+				return true
+	return false
+
+func _bad(why: String) -> bool:
+	printerr("FALLA: ", why)
+	quit(1)
+	return true

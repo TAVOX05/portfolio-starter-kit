@@ -76,7 +76,8 @@ func _process(dt: float) -> bool:
 			elif main.market.visible:
 				press("Abrir el puesto")
 			else:
-				press("Ya sé, al mercado")
+				if not press("Abrir el changarro"):
+					press("Ya sé, al mercado")
 		"turno":
 			if main.running:
 				_cook()
@@ -95,7 +96,7 @@ func _process(dt: float) -> bool:
 func _too_far() -> String:
 	var v: PuestoView = main.view
 	var spots := {"montón de tortillas": Layout.STACK, "comal": Layout.comal_slot(0), "trompo": Layout.TROMPO + Vector3(0, 0.6, 0), "tapa": Layout.LID_OPEN, "vaporera": Layout.STEAMER}
-	for group: Dictionary in [Layout.TRAYS, Layout.BOWLS, Layout.EXTRAS]:
+	for group: Dictionary in [Layout.TRAYS, Layout.BOWLS, Layout.EXTRAS, Layout.DRINKS]:
 		spots.merge(group)
 	for i in 3:
 		spots["plato %d" % i] = Layout.PLATES[i]
@@ -183,8 +184,7 @@ func _cook() -> void:
 				return
 		for x in c.order.extras:
 			if x not in pl.extras:
-				var from: Vector3 = Layout.EXTRAS[x]
-				drag([v.screen(from + Vector3(0, 0.05, 0)), v.screen(Layout.PLATES[0] + Vector3(0, 0.05, 0))])
+				drag([v.screen(Layout.extra_at(x)), v.screen(Layout.PLATES[0] + Vector3(0, 0.05, 0))])
 				return
 		drag([v.screen(Layout.PLATES[0] + Vector3(0, 0.05, 0)), v.customer_screen(c)])
 		return

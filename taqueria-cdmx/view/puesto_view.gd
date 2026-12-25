@@ -4,6 +4,7 @@ extends Node3D
 
 const FOV_H := 90.0
 const TOP_EDGE := deg_to_rad(-13.0)
+const DRINK_TINT := {"refresco_cola": Color(0.10, 0.025, 0.012), "refresco_toronja": Color(0.90, 0.26, 0.18), "refresco_manzana": Color(0.80, 0.40, 0.03)}
 const BITS := 26            ## pedacitos por ración
 const REFRESH := 0.08       ## el shader anima cada cuadro; la geometría se rehace a ~12 Hz
 
@@ -27,6 +28,7 @@ var _chop_at := 0
 var _noise_flicker := FastNoiseLite.new()
 var _customers: PackedScene = preload("res://assets/models/clientes.glb")
 var _cloth := {}
+var _glass := {}
 var _pina_mesh: Mesh
 
 func _ready() -> void:
@@ -86,13 +88,13 @@ func _tinted(id: String, tint: Color) -> StandardMaterial3D:
 func _place_props() -> void:
 	var at := {"Trompo": Layout.TROMPO, "TrompoBase": Layout.TROMPO, "Pina": Layout.TROMPO + Vector3(0, 0.545, 0), "QuemadorTrompo": Layout.TROMPO + Vector3(0, 0, -0.27),
 		"Vaporera": Layout.STEAMER, "Tapa": Layout.STEAMER + Vector3(0, 0.162, 0), "Tronco": Layout.BLOCK, "Comal": Layout.COMAL,
-		"Servilletero": Vector3(-0.62, 1.074, -0.80), "Refresco": Vector3(1.26, 1.074, -0.82), "Tanque": Vector3(1.75, 0, -0.2),
+		"Servilletero": Vector3(-0.62, 1.074, -0.80), "Tanque": Vector3(1.75, 0, -0.2),
 		"Foco": Vector3(0.10, 1.98, -0.36), "Perro": Vector3(-1.75, 0, -1.9), "Taxi": Vector3(0.6, -0.14, -5.2)}
 	for id: String in at:
 		(_nodes[id] as Node3D).position = at[id]
 	(_nodes["Comal"] as Node3D).scale.x = Layout.COMAL_SCALE
 	($Luces/LumbreTrompo as Node3D).position.x = Layout.TROMPO.x
-	for id: String in ["Charola", "Plato", "Bolsa", "Bote", "SalseraContenido", "Tortilla"]:
+	for id: String in ["Charola", "Plato", "Bolsa", "Bote", "SalseraContenido", "Tortilla", "Refresco"]:
 		(_nodes[id] as Node3D).visible = false
 	for m: String in Layout.TRAYS:
 		_clone("Charola", Layout.TRAYS[m])
@@ -108,8 +110,18 @@ func _place_props() -> void:
 	for pair: Array in [["salsa_verde", Color(0.21, 0.30, 0.035)], ["salsa_roja", Color(0.42, 0.055, 0.018)], ["salsa_arbol", Color(0.50, 0.12, 0.012)]]:
 		var s := _clone("SalseraContenido", Layout.EXTRAS[pair[0]] + Vector3(0, 0.05, 0))
 		s.material_override = _tinted("M_salsa", pair[1])
-	for i in 2:
-		_clone("Refresco", Vector3(1.05 + 0.08 * i, 1.074, -0.80 - 0.05 * i))
+	for x: String in Layout.DRINKS:
+		var glass := ShaderMaterial.new()
+		glass.shader = preload("res://shaders/refresco.gdshader")
+		glass.set_shader_parameter("tinte", DRINK_TINT[x])
+		for i in 2:
+			var b := _clone("Refresco", Layout.DRINKS[x] + Vector3(0.035 * i, 0, -0.075 * i))
+			b.material_override = glass
+			_nodes["%s_%d" % [x, i]] = b
+		_glass[x] = glass
+	for i in 3:
+		_nodes["bottle%d" % i] = _clone("Refresco", Layout.PLATES[i])
+		(_nodes["bottle%d" % i] as Node3D).visible = false
 	_s["Tortilla"] = Swarm.create(_mesh("Tortilla"), 80, MaterialLib.get_mat("M_tortilla"), false)
 	add_child(_s["Tortilla"])
 	(_nodes["Machete"] as Node3D).position = Layout.BLOCK + Vector3(-0.02, 0.128, 0.19)
@@ -205,6 +217,7 @@ func _refresh(k: Kitchen) -> void:
 	_piles(k)
 	_tortillas(k)
 	_plates(k)
+	_bottles(k)
 	_bowls()
 	for id: String in _s:
 		(_s[id] as Swarm).commit()
@@ -356,6 +369,23 @@ func _sprinkle(t: Taco, at: Vector3, yaw: Basis, s: int) -> void:
 		for i in 16:
 			var n := s + i * 5 + (400 if top == "cebolla" else 900)
 			sw.put(yaw * _rot(n, 2.6), at + yaw * Vector3((_h(n) - 0.5) * 0.034, 0.008 * _h(n + 2), (_h(n + 1) - 0.5) * 0.086))
+
+## Botellas en la barra mientras haya, y la que ya va en cada plato.
+func _bottles(k: Kitchen) -> void:
+	var left := int(k.stock.get("refresco", 0))
+	for x: String in Layout.DRINKS:
+		for i in 2:
+			(_nodes["%s_%d" % [x, i]] as Node3D).visible = left > i * 3
+	for pi in 3:
+		var b := _nodes["bottle%d" % pi] as MeshInstance3D
+		b.visible = false
+		if pi >= k.plates.size():
+			continue
+		for x in k.plates[pi].extras:
+			if x in Db.DRINKS:
+				b.visible = true
+				b.material_override = _glass[x]
+				b.position = plate_pos(pi) + Vector3(0.150, 0.004, 0.085)
 
 func _bowls() -> void:
 	for top: String in ["cebolla", "cilantro"]:

@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scenes/main.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/puesto.tscn" id="2"]
@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://ui/market_screen.gd" id="5"]
 [ext_resource type="Script" path="res://ui/result_screen.gd" id="6"]
 [ext_resource type="FontFile" path="res://assets/fonts/PassionOne-Bold.woff2" id="7"]
+
+[ext_resource type="Script" path="res://ui/title_screen.gd" id="8"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1")
@@ -26,6 +28,9 @@ script = ExtResource("5")
 
 [node name="Resultado" type="PanelContainer" parent="Capa"]
 script = ExtResource("6")
+
+[node name="Inicio" type="Control" parent="Capa"]
+script = ExtResource("8")
 
 [node name="Cortina" type="ColorRect" parent="Capa"]
 anchors_preset = 15

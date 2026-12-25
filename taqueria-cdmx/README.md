@@ -34,7 +34,7 @@ Abre `project.godot` con Godot 4.7.2 y presiona F5. El ratón hace de dedo.
 ## Pruebas
 
 ```bash
-GODOT=godot tests/run_all.sh            # reglas, un día completo con toques y el tutorial siguiendo solo el dedo
+GODOT=godot tests/run_all.sh            # reglas, un día con toques, tutorial, menús y un día siguiendo solo los puntos
 GODOT=godot tests/run_balance.sh 20 12  # dificultad: tres bots, 20 carreras de 12 días
 godot --path . --rendering-method mobile --resolution 1600x720 -s tests/capture.gd -- salida.png   # presupuesto gráfico
 ```
@@ -46,6 +46,7 @@ python3 tools/textures/make_textures.py
 python3 tools/textures/import_scans.py carpeta_con_scans   # después del anterior: encima van los escaneos
 blender -b --python tools/blender/build_models.py -- "$PWD/assets/models"
 python3 tools/make_audio.py
+python3 tools/make_music.py   # necesita ffmpeg
 ```
 
-Modelos, texturas y sonidos se generan con esos scripts. El acero, el asfalto, la banqueta, la pared y la tela usan materiales de [ambientCG](https://ambientcg.com) con licencia CC0: Metal009, Asphalt031, Concrete034, PaintedPlaster015 y Fabric066 (versión 1K-JPG). Las fuentes Passion One y Barlow Condensed tienen licencia OFL.
+Modelos, texturas, sonidos y música (original) se generan con esos scripts. El acero, el asfalto, la banqueta, la pared y la tela usan materiales de [ambientCG](https://ambientcg.com) con licencia CC0: Metal009, Asphalt031, Concrete034, PaintedPlaster015 y Fabric066 (versión 1K-JPG). Las fuentes Passion One y Barlow Condensed tienen licencia OFL.

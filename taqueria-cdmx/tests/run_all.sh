@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Corre todas las pruebas sin pantalla. GODOT=/ruta/a/godot tests/run_all.sh
-set -u; cd "$(dirname "$0")/.."; G=${GODOT:-godot}; rc=0
-timeout -s KILL 60 "$G" --headless --path . -s tests/unit.gd || rc=1
-timeout -s KILL 110 "$G" --headless --fixed-fps 60 --path . -s tests/touch.gd || rc=1
-timeout -s KILL 110 "$G" --headless --fixed-fps 60 --path . -s tests/guide.gd || rc=1
+# Corre todas las pruebas sin pantalla, a la vez. GODOT=/ruta/a/godot tests/run_all.sh
+# Cada una usa su propia carpeta de datos: ni se estorban ni tocan tu partida guardada.
+set -u; cd "$(dirname "$0")/.."; G=${GODOT:-godot}; rc=0; pids=(); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+run() { local n=$1; shift; XDG_DATA_HOME="$T/$n" timeout -s KILL 170 "$G" --headless --fixed-fps 60 --path . -s "tests/$n.gd" >"$T/$n.txt" 2>&1; local e=$?; cat "$T/$n.txt"; echo "== $n: salida $e"; return $e; }
+for n in unit touch guide menu; do run $n & pids+=($!); done
+DIA=6 run follow & pids+=($!)
+for p in "${pids[@]}"; do wait "$p" || rc=1; done
 exit $rc

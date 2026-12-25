@@ -37,11 +37,14 @@ func refresh(s: Shift) -> void:
 
 ## [asiento, título, detalle, ¿ya va avanzado?]
 static func _text(r: Dictionary) -> Array:
-	var extras: Array = r["extras"].map(func(x: String) -> String: return EXTRA[x])
+	var extras: Array = r["extras"].filter(func(x: String) -> bool: return x not in Db.DRINKS).map(func(x: String) -> String: return EXTRA[x])
 	var plus := "" if extras.is_empty() else "+ " + ", ".join(extras)
+	for x: String in r["extras"]:
+		if x in Db.DRINKS:
+			plus += ("" if plus == "" else "\n") + "+ refresco de " + String(Db.DRINKS[x])
 	var seat: int = r["customer"].seat
 	if r["deliver"]:
-		return [seat, "¡Entrega!" if plus == "" else "Falta en el plato", "Lleva el plato" if plus == "" else plus, true]
+		return [seat, "¡Entrega!" if plus == "" else "Falta en el plato", "Toca su plato" if plus == "" else plus, true]
 	var it: Order.Item = r["item"]
 	if r["served"]:
 		return [seat, MEAT_NAME[it.meat], "Falta " + " y ".join(r["missing"].map(_veg_name)), true]

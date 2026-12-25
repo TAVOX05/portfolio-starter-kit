@@ -5,7 +5,7 @@ extends Shift
 
 const ORDERS := [
 	{"meat": "suadero", "tortilla": "sencilla", "toppings": ["cebolla", "cilantro"], "extras": [], "qty": 1},
-	{"meat": "longaniza", "tortilla": "con_copia", "toppings": ["cebolla"], "extras": ["limon"], "qty": 2},
+	{"meat": "longaniza", "tortilla": "con_copia", "toppings": ["cebolla"], "extras": ["limon", "refresco_cola"], "qty": 2},
 ]
 
 var _next := 0
@@ -14,7 +14,7 @@ var _pause_left := 1.0
 func _init(p_career: Career) -> void:
 	var lv: Dictionary = Db.level(1).duplicate(true)
 	lv["seg"] = 100000
-	super(p_career, lv, {"suadero": 20, "longaniza": 20, "tortilla": 60}, 7)
+	super(p_career, lv, {"suadero": 20, "longaniza": 20, "tortilla": 60, "refresco": 20}, 7)
 	arrivals_open = false
 
 func is_finished() -> bool:

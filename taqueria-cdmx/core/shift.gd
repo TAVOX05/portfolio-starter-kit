@@ -37,6 +37,7 @@ var fines := 0.0
 var waste_cost := 0.0
 var waste_log := {}
 var served := 0              ## tacos cobrados
+var drinks_sold := 0
 var lost := 0                ## clientes que se fueron enojados
 var perfects := 0
 var busy := 0.0              ## fuiste por cambio o guardaste el puesto: manos ocupadas
@@ -97,6 +98,8 @@ func tick(dt: float) -> void:
 	if encore_left > 0.0:
 		encore_left = maxf(0.0, encore_left - dt)
 	kitchen.tick(dt)
+	if kitchen.fx.has("chalan"):
+		_serve_drinks()
 	_tick_arrivals(dt)
 	_tick_event(dt)
 	for c: Customer in customers.duplicate():
@@ -135,11 +138,31 @@ func spawn_customer(burst := false) -> Customer:
 	while seat in taken:
 		seat += 1
 	var mult := float(level.get("paciencia", 1.0)) * (0.85 if encore > 0 else 1.0)
-	var c := Customer.new(arch, orders.make(level, Db.archetypes[arch], burst), seat, mult)
+	var c := Customer.new(arch, orders.make(level, Db.archetypes[arch], burst, _drinks_free()), seat, mult)
 	c.rain = _wet_left > 0.0
 	customers.append(c)
 	customer_arrived.emit(c)
 	return c
+
+## El chalán pone los refrescos en cuanto hay plato para ese cliente.
+func _serve_drinks() -> void:
+	TacoQueue.assign(self)
+	for c in TacoQueue.waiting(self):
+		var pi := TacoQueue.plate_of(self, c)
+		if pi >= 0 and not kitchen.plates[pi].tacos.is_empty():
+			for x in TacoQueue.extras_left(self, c):
+				if x in Db.DRINKS:
+					kitchen.add_extra(pi, x)
+
+## Refrescos que no están apalabrados: nadie pide uno que ya no hay.
+func _drinks_free() -> int:
+	var n := int(kitchen.stock.get("refresco", 0))
+	for pl in kitchen.plates:
+		n += pl.extras.filter(func(x: String) -> bool: return x in Db.DRINKS).size()
+	for c in customers:
+		if c.phase == Customer.Phase.WAITING:
+			n -= c.order.extras.filter(func(x: String) -> bool: return x in Db.DRINKS).size()
+	return n
 
 # --- Entrega ---------------------------------------------------------------
 
@@ -155,6 +178,14 @@ func deliver(plate_i: int, c: Customer) -> Dictionary:
 		c.eaten += 1
 	for t: Taco in (res["rejected"] as Array) + (res["unasked"] as Array):
 		_on_wasted(t.meat if t.is_filled() else "tortilla", t.cost(), "Taco devuelto")
+	# Lo que ya se le dio no se vuelve a pedir; el refresco se cobra al entregarlo.
+	kitchen.return_drinks(plate_i, c.order.extras)
+	for x in plate.extras:
+		if x in c.order.extras:
+			c.order.extras.erase(x)
+			if x in Db.DRINKS:
+				c.drinks += 1
+				c.due += Db.DRINK_PRICE
 	c.tip_mult *= res["tip_mult"]
 	reputation += int(res["reputation"])
 	if res["complete"] and not res["perfect"] and (res["rejected"] as Array).is_empty():
@@ -183,10 +214,24 @@ func ask_repeat(c: Customer) -> void:
 
 ## «Ya no hay, joven»: quita del pedido lo que de plano se acabó. Duele poco si
 ## lo dices pronto; callártelo termina en cliente perdido.
+func is_missing_stock(c: Customer) -> bool:
+	return c.phase == Customer.Phase.WAITING and c.order.pending.any(func(u: Order.Item) -> bool: return _is_gone(c, u))
+
+## Se acabó esa carne, o la tortilla para servirla.
+func _is_gone(c: Customer, u: Order.Item) -> bool:
+	if _on_plate(c, u):
+		return false
+	var pi := TacoQueue.plate_of(self, c)
+	var bare := pi >= 0 and kitchen.plates[pi].first_unfilled() != null
+	return not kitchen.can_still_make(u.meat) or not bare and kitchen.out_of_tortillas(u.tortilla == "con_copia")
+
+func _on_plate(c: Customer, u: Order.Item) -> bool:
+	return kitchen.plates.any(func(p: Plate) -> bool: return u in TacoQueue.matched(c, p).values())
+
 func say_sold_out(c: Customer) -> int:
 	if c.phase != Customer.Phase.WAITING:
 		return 0
-	var gone := c.order.pending.filter(func(u: Order.Item) -> bool: return not kitchen.can_still_make(u.meat))
+	var gone := c.order.pending.filter(func(u: Order.Item) -> bool: return _is_gone(c, u))
 	if gone.is_empty():
 		return 0
 	for u: Order.Item in gone:
@@ -263,6 +308,7 @@ func fetch_change() -> void:
 
 func _finish_payment(c: Customer) -> void:
 	served += c.eaten
+	drinks_sold += c.drinks
 	var tip := roundf(c.due * float(c.data["propina"]) * c.tip_mult * streak_mult())
 	tips += tip
 	if c.flawless and c.data["vip"]:
@@ -399,7 +445,11 @@ func _change_order() -> bool:
 	for c in customers:
 		if c.phase != Customer.Phase.WAITING or c.order.pending.is_empty() or c.heard_ago < 3.0:
 			continue
-		var it: Order.Item = c.order.pending[rng.randi() % c.order.pending.size()]
+		# Solo cambia lo que todavía no le sirves: lo ya armado se respeta.
+		var open := c.order.pending.filter(func(u: Order.Item) -> bool: return not _on_plate(c, u))
+		if open.is_empty():
+			continue
+		var it: Order.Item = open[rng.randi() % open.size()]
 		var text := ""
 		if it.meat == "tripa":
 			it.state = "suave" if it.state == "bien_dorada" else "bien_dorada"
@@ -441,11 +491,11 @@ func close() -> Dictionary:
 		if m == "tortilla":
 			continue
 		var left := int(kitchen.stock[m])
-		var keep := floori(left * float(Db.meats[m]["conserva"]))
+		var keep := left if m == "refresco" else floori(left * float(Db.meats[m]["conserva"]))
 		if keep > 0:
 			kept[m] = keep
 		if left > keep:
-			_on_wasted(m, (left - keep) * float(Db.meats[m]["costo"]), "Sobró y no aguanta a mañana")
+			_on_wasted(m, (left - keep) * Db.unit_cost(m), "Sobró y no aguanta a mañana")
 	return {
 		"dia": level["dia"], "ventas": float(cash.total() - _float),
 		"propinas": 0.0 if jar_broken else tips * float(ENCORE_MULT[encore]),

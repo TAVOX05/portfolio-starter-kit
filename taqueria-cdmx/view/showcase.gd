@@ -6,7 +6,7 @@ extends RefCounted
 static func make_shift() -> Shift:
 	var career := Career.new()
 	career.dog_meals = 9
-	var s := Shift.new(career, Db.level(6), {"suadero": 14, "longaniza": 12, "tripa": 10, "pastor": 20, "cabeza": 8, "lengua": 4, "tortilla": 60}, 11)
+	var s := Shift.new(career, Db.level(6), {"suadero": 14, "longaniza": 12, "tripa": 10, "pastor": 20, "cabeza": 8, "lengua": 4, "tortilla": 60, "refresco": 12}, 11)
 	return s
 
 static func fill(s: Shift) -> void:
@@ -46,5 +46,6 @@ static func fill(s: Shift) -> void:
 			t.suadero_ratio = 0.5
 			k.plates[pi].tacos.append(t)
 	k.add_extra(0, "limon")
+	k.add_extra(1, "refresco_toronja")
 	k.heat = 1.0
 	k.trompo.faces = PackedFloat32Array([0.9, 0.8, 0.7, 0.2, 0.12, 0.3, 0.5, 0.7, 0.85, 1.0, 0.95, 0.9])

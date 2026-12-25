@@ -5,11 +5,13 @@ extends RefCounted
 const CAPACITY := 8
 
 var tacos: Array[Taco] = []
-var extras: Array[String] = []   ## limon, salsa_verde, salsa_roja, salsa_arbol
+var extras: Array[String] = []   ## limon, salsas y refrescos (Db.DRINKS)
+var owner: Customer              ## para quién es; lo reparte TacoQueue.assign
 
 func clear() -> void:
 	tacos.clear()
 	extras.clear()
+	owner = null
 
 func first_unfilled() -> Taco:
 	for t in tacos:

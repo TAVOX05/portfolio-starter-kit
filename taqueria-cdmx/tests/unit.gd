@@ -102,6 +102,31 @@ func _init() -> void:
 	ok(TacoQueue.build(q)[0]["served"] and TacoQueue.build(q)[0]["missing"] == ["cebolla"], "con carne pero sin cebolla sigue en la lista")
 	q.kitchen.plates[0].tacos[2].add_topping("cebolla")
 	ok(TacoQueue.build(q)[0]["deliver"] and TacoQueue.build(q)[0]["extras"] == ["limon"], "todo listo: faltan los limones y entregar")
+	# Refrescos: se cobran al entregar, lo que nadie pidió vuelve al hielo y nadie pide lo que no hay.
+	var r := Shift.new(Career.new(), Db.level(6), {"refresco": 2}, 2)
+	r.spawn_customer().order = order([item("suadero", "jugoso_sellado", [])], ["refresco_cola"])
+	r.kitchen.plates[0].tacos.assign([taco("suadero", "jugoso_sellado", [])])
+	TacoQueue.assign(r)
+	ok(not TacoQueue.is_ready(r, 0) and TacoQueue.plate_for_extra(r, "refresco_cola") == 0, "falta el refresco")
+	r.kitchen.add_extra(0, "refresco_cola")
+	r.kitchen.add_extra(0, "refresco_manzana")
+	ok(int(r.kitchen.stock["refresco"]) == 0 and TacoQueue.is_ready(r, 0), "dos botellas fuera del hielo")
+	ok(r.deliver(0, r.customers[0])["perfect"] and r.customers[0].due == Order.price_of("suadero", "con_copia") + Db.DRINK_PRICE and int(r.kitchen.stock["refresco"]) == 1, "cobra uno y regresa el que sobró")
+	var dry := OrderGenerator.new(RandomNumberGenerator.new())
+	ok(range(60).all(func(_i: int) -> bool: return dry.make(Db.level(6), Db.archetypes["godin"], false, 0).extras.all(func(x: String) -> bool: return x not in Db.DRINKS)), "sin refrescos nadie los pide")
+	# Suadero solo y campechano en el mismo pedido no se revuelven antes de tiempo.
+	var mix := Shift.new(Career.new(), Db.level(6), {"suadero": 9, "longaniza": 9, "tortilla": 9}, 2)
+	mix.spawn_customer().order = order([item("campechano", "jugoso_sellado", []), item("suadero", "jugoso_sellado", [])], [])
+	ok(TacoQueue.to_start(mix, 9).get("longaniza", 0) == 0 and TacoQueue.to_start(mix, 9)["suadero"] == 1, "primero el que se pidió solo")
+	mix.customers[0].order.pending.pop_back()
+	mix.kitchen.piles[0].add("suadero", 1, "jugoso_sellado")
+	ok(TacoQueue.pile_for(mix, "longaniza", "jugoso_sellado") == 0, "luego la longaniza cae sobre el suadero")
+	# Se acabaron las tortillas dobles: se sirve en la sencilla que haya, y sin ninguna se avisa.
+	mix.kitchen.stock["tortilla"] = 0
+	mix.customers[0].order.pending.assign([item("suadero", "jugoso_sellado", [])])
+	ok(mix.is_missing_stock(mix.customers[0]), "sin tortillas hay que avisar")
+	mix.kitchen.plates[0].tacos.assign([taco("", "", [], "sencilla")])
+	ok(not mix.is_missing_stock(mix.customers[0]) and TacoQueue.wanted_taco(mix, "suadero", "jugoso_sellado") != null, "la sencilla saca del apuro")
 	# Compras y banca.
 	ok(career.purchase({"lengua": 999}).is_empty() and career.money == Career.START_MONEY, "sin dinero no hay mandado")
 	var st := career.purchase({"suadero": 10, "tortilla": 20})

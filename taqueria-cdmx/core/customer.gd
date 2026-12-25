@@ -17,6 +17,7 @@ var eat_left := 0.0
 var seat := 0
 var due := 0               ## lo que se comió, en pesos
 var eaten := 0
+var drinks := 0
 var tip_mult := 1.0
 var flawless := true
 var bill := 0

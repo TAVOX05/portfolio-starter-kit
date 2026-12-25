@@ -3,7 +3,7 @@ extends RefCounted
 ## Montón de carne sobre el tronco. El machete exige ritmo: ni aporrear ni dormirse.
 
 const RHYTHM_MIN := 0.15   ## más rápido que esto, el golpe rebota y no corta
-const RHYTHM_MAX := 0.48
+const RHYTHM_MAX := 0.9
 const PUREE_EXTRA := 5     ## golpes de más antes de volverlo puré
 const COLD_AFTER := 38.0
 const GOOD_STATES := ["jugoso_sellado", "suave", "bien_dorada", "al_vapor"]
@@ -42,6 +42,9 @@ func add(meat: String, n: int, p_state: String) -> void:
 		state = p_state
 	elif state in GOOD_STATES and state != p_state:
 		state = "a_medias"
+	# La proporción cuenta lo que hay ahorita, no lo que ya se sirvió.
+	if portions.size() == 1:
+		portions[portions.keys()[0]] = left
 	portions[meat] = int(portions.get(meat, 0)) + n
 	left += n
 	_served = false
@@ -99,6 +102,10 @@ func tick(dt: float) -> void:
 	clock += dt
 	if not is_empty():
 		age += dt
+
+## Se puede servir: buen término y todavía caliente.
+func is_good() -> bool:
+	return not is_empty() and state in GOOD_STATES and not is_cold()
 
 func is_cold() -> bool:
 	return age > COLD_AFTER

@@ -1,5 +1,5 @@
 extends Node
-## Flujo: cortina (precompila shaders) -> tutorial la primera vez -> mercado -> turno -> la última -> corte.
+## Flujo: cortina (precompila shaders) -> inicio -> tutorial la primera vez -> mercado -> turno -> la última -> corte.
 
 const SAVE := "user://partida.json"
 const WARMUP_MIN := 4.0   # el contador de pipelines sube al pedirlos, no al terminarlos
@@ -10,6 +10,7 @@ const WARMUP_MAX := 25.0
 @onready var hud: Hud = $Capa/Hud
 @onready var market: MarketScreen = $Capa/Mercado
 @onready var result: ResultScreen = $Capa/Resultado
+@onready var title: TitleScreen = $Capa/Inicio
 @onready var curtain: ColorRect = $Capa/Cortina
 
 var career := Career.new()
@@ -17,6 +18,9 @@ var shift: Shift
 var running := false
 var _pause: PanelContainer
 var _card: PanelContainer
+var _help_button: Button
+var _music_button: Button
+var _backdrop: Shift             ## el puesto lleno que se ve detrás del inicio
 var _warm := 0.0
 var _calm := 0.0
 var _last_pipes := -1
@@ -27,6 +31,13 @@ func _ready() -> void:
 	hud.visible = false
 	market.visible = false
 	result.visible = false
+	title.visible = false
+	title.play.connect(_play)
+	title.practice.connect(_start_practice)
+	title.leave.connect(func() -> void: get_tree().quit())
+	title.restart.connect(func() -> void: _reset_career(); title.open(career))
+	market.back.connect(_open_title)
+	hud.pause_pressed.connect(_set_paused.bind(true))
 	market.opened.connect(_start_shift)
 	market.tutorial.connect(_start_practice)
 	hud.skip_practice.connect(_end_practice)
@@ -36,13 +47,13 @@ func _ready() -> void:
 	_build_pause()
 	_load_game()
 	# Un puesto lleno detrás de la cortina obliga a compilar cada pipeline una vez.
-	var demo := Showcase.make_shift()
-	view.bind(demo)
-	Showcase.fill(demo)
+	_show_backdrop()
 
 func _process(dt: float) -> void:
 	if curtain.visible:
 		_warm_up(dt)
+	if title.visible:
+		_backdrop.kitchen.trompo.tick(dt, 0.0, false)      # el trompo gira, nada se quema
 	if not running:
 		return
 	shift.tick(minf(dt, 0.1))
@@ -60,13 +71,30 @@ func _warm_up(dt: float) -> void:
 	if (_warm > WARMUP_MIN and _calm > 0.7) or _warm > WARMUP_MAX:
 		curtain.visible = false
 		add_child(Ritmo.new())   # hasta aquí: compilar shaders no cuenta como lentitud
-		if career.day == 1 and "tutorial" not in career.learned:
-			_show_card("Bienvenido al puesto", ["Tu compadre te enseña con dos clientes tranquilos.", "Sin reloj y sin dinero de por medio: aquí nada se quema."],
-				[["Enséñame", _start_practice], ["Ya sé, al mercado", _skip_tutorial]])
-		else:
-			_open_market()
+		_open_title()
+
+func _show_backdrop() -> void:
+	_backdrop = Showcase.make_shift()
+	view.bind(_backdrop)
+	Showcase.fill(_backdrop)
+
+func _open_title() -> void:
+	market.visible = false
+	hud.visible = false
+	Sfx.music("organillo", -12.0)
+	title.open(career)
+
+func _play() -> void:
+	title.visible = false
+	if career.day == 1 and "tutorial" not in career.learned:
+		_show_card("Bienvenido al puesto", ["Tu compadre te enseña con dos clientes tranquilos.", "Sin reloj y sin dinero de por medio: aquí nada se quema."],
+			[["Enséñame", _start_practice], ["Ya sé, al mercado", _skip_tutorial]])
+	else:
+		_open_market()
 
 func _open_market() -> void:
+	title.visible = false
+	Sfx.music("organillo", -18.0)
 	market.open(career)
 
 func _start_shift(basket: Dictionary) -> void:
@@ -80,6 +108,8 @@ func _start_shift(basket: Dictionary) -> void:
 
 func _run(p_shift: Shift) -> void:
 	market.visible = false
+	title.visible = false
+	Sfx.music("cumbia_2" if p_shift.level["turno"] == "antro" or int(p_shift.level["dia"]) % 2 == 0 else "cumbia_1")
 	shift = p_shift
 	view.bind(shift)
 	touch.cancel_all()
@@ -112,7 +142,7 @@ func _end_practice() -> void:
 	career.learn("tutorial")
 	_save_game()
 	_show_card("¡Ya la hiciste, joven!", ["Ahora sí va en serio: los clientes se cansan y la carne se quema.",
-		"Si se te olvida un pedido, toca al cliente y te lo repite.", "Cuando llegue una carne nueva, te digo cómo se prepara."],
+		"Sigue los puntos: el 1 es lo que toca ahorita; el 2 y el 3, lo que viene.", "Si quieres jugar sin ayuda, apágalos en el mercado o en la pausa."],
 		[["Al mercado", _open_market], ["Otra vez", _start_practice]])
 
 func _shift_over() -> void:
@@ -145,11 +175,16 @@ func _close_shift() -> void:
 	result.show_report(report, career.over)
 
 func _restart() -> void:
+	_reset_career()
+	_open_market()
+
+func _reset_career() -> void:
 	var known := career.learned
+	var helped := career.help
 	career = Career.new()
 	career.learned = known
+	career.help = helped
 	_save_game()
-	_open_market()
 
 func _notification(what: int) -> void:
 	match what:
@@ -158,6 +193,10 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			if running and not get_tree().paused:
 				_set_paused(true)
+			elif get_tree().paused:
+				_set_paused(false)
+			elif market.visible:
+				_open_title()
 			else:
 				get_tree().quit()
 		NOTIFICATION_APPLICATION_PAUSED:
@@ -190,12 +229,41 @@ func _build_pause() -> void:
 	var v := Ui.vbox(12)
 	v.add_child(Ui.label("Puesto en pausa", 48, Ui.FOSFO, true))
 	v.add_child(Ui.button("Seguir vendiendo", _set_paused.bind(false), 32, Ui.FOSFO, Vector2(320, 70)))
-	v.add_child(Ui.button("Salir (pierdes el turno, no el mandado)", func() -> void: get_tree().quit(), 24, Ui.PAPEL, Vector2(320, 60)))
+	_help_button = Ui.button("", _toggle_help, 28, Ui.PAPEL, Vector2(320, 64))
+	v.add_child(_help_button)
+	_music_button = Ui.button("", func() -> void: Sfx.set_music(not Sfx.music_on); _music_button.text = TitleScreen.music_text(), 28, Ui.PAPEL, Vector2(320, 64))
+	v.add_child(_music_button)
+	v.add_child(Ui.button("Salir al inicio", _quit_to_title, 28, Ui.PAPEL, Vector2(320, 64)))
+	v.add_child(Ui.label("Si sales pierdes el turno, pero no el mandado.", 22, Color(Ui.PAPEL, 0.75)))
 	_pause.add_child(v)
 	_pause.visible = false
 	$Capa.add_child(_pause)
 
+func _toggle_help() -> void:
+	career.help = not career.help
+	_help_button.text = "Puntos de ayuda: %s" % ("sí" if career.help else "no")
+
+## Deja el turno a medias: se vuelve a lo guardado al abrir, con el mandado completo.
+func _quit_to_title() -> void:
+	var practice := shift is Practice
+	_set_paused(false)
+	running = false
+	touch.enabled = false
+	touch.cancel_all()
+	touch.shift = null
+	Sfx.stop_ambience()
+	if not practice:
+		var known := career.learned
+		var helped := career.help
+		_load_game()
+		career.learned = known
+		career.help = helped
+	_show_backdrop()
+	_open_title()
+
 func _set_paused(on: bool) -> void:
+	_music_button.text = TitleScreen.music_text()
+	_help_button.text = "Puntos de ayuda: %s" % ("sí" if career.help else "no")
 	get_tree().paused = on
 	touch.cancel_all()
 	_pause.visible = on

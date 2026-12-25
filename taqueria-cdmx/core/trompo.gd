@@ -8,7 +8,7 @@ const SPIN := TAU / 14.0      ## una vuelta cada 14 s
 const FLAME_ANGLE := PI       ## la lumbre queda atrás, el cuchillo adelante
 const BASE_RATE := 0.13
 const HOLD_ABOVE := 0.62       ## ya dorada, la cara se reseca despacio en vez de dorarse
-const HOLD_RATE := 0.22
+const HOLD_RATE := 0.10
 const LOW_FLAME := 0.25       ## lumbre baja entre rachas: guarda el trompo, pero no dora
 
 var angle := 0.0

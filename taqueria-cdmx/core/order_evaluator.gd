@@ -38,7 +38,7 @@ static func evaluate(order: Order, plate: Plate) -> Dictionary:
 	if res["complete"]:
 		for e in order.extras:
 			if e not in plate.extras:
-				_fault(res, 0.85, -1, "¿Y los limones?" if e == "limon" else "Esa no era la salsa, joven.")
+				_fault(res, 0.85, -1, "¿Y mi refresco?" if e in Db.DRINKS else ("¿Y los limones?" if e == "limon" else "Esa no era la salsa, joven."))
 	var clean: bool = (res["quotes"] as Array).is_empty()
 	res["perfect"] = res["complete"] and clean
 	if res["perfect"]:

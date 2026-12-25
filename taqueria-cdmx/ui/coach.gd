@@ -1,7 +1,7 @@
 class_name Coach
 extends RefCounted
-## El compadre. Mira la cocina, dice el siguiente paso y señala dónde.
-## Acompaña el tutorial, los primeros tacos del día 1 y el estreno de cada carne.
+## El compadre. Mira la cocina y a toda la fila, y dice qué sigue: el punto 1 es lo que
+## toca ahorita, el 2 y el 3 lo que viene. Todo lo que señala se hace con un toque.
 ##
 ## Un paso es {text, kind, at, to}: kind = tap | hold | chop | drag | wait; `at` y `to`
 ## son un punto del mostrador (Vector3), un Customer o "basura".
@@ -9,21 +9,33 @@ extends RefCounted
 const TOPPING := {"cebolla": "la cebolla", "cilantro": "el cilantro", "pina": "la piña"}
 const EXTRA := {"limon": "los limones", "salsa_verde": "la salsa verde", "salsa_roja": "la salsa roja", "salsa_arbol": "la salsa de árbol"}
 const UP := Vector3(0, 0.05, 0)
-const FIRST_TACOS := 8
+
+## La ayuda va prendida mientras el jugador quiera; sin ella solo sale en la práctica y
+## cuando piden una carne que nunca ha preparado.
+static func is_on(s: Shift) -> bool:
+	return s is Practice or s.career.help or is_lesson(s)
+
+static func is_lesson(s: Shift) -> bool:
+	return s is Practice or TacoQueue.waiting(s).any(func(c: Customer) -> bool:
+		return c.order.pending.any(func(u: Order.Item) -> bool: return u.meat not in s.career.learned))
 
 static func step(s: Shift) -> Dictionary:
-	if s.event != "" or s.busy > 0.0:
-		return {}
-	var full := s is Practice or int(s.level["dia"]) == 1 and s.served < FIRST_TACOS
-	var c: Customer = null
-	for w in s.customers:
-		if full and w.phase == Customer.Phase.PAYING:
-			return _p("Ya terminó. Toca al cliente y se cobra solo.", "tap", w)
-		if w.phase != Customer.Phase.WAITING or c != null:
-			continue
-		if full or w.order.pending.any(func(u: Order.Item) -> bool: return u.meat not in s.career.learned):
-			c = w
-	return _guide(s, c) if c != null else {}
+	var all := steps(s)
+	return all[0] if not all.is_empty() else {}
+
+static func steps(s: Shift, limit := 3) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not is_on(s) or s.event != "" or s.busy > 0.0 or not s.kitchen.gas_on:
+		return out
+	TacoQueue.assign(s)
+	for p: Dictionary in _hot(s) + _plates(s) + _block(s) + _start(s):
+		if not out.any(func(o: Dictionary) -> bool: return is_same(o["at"], p["at"]) or o["at"] is Vector3 and p["at"] is Vector3 and o["at"].is_equal_approx(p["at"])):
+			out.append(p)
+		if out.size() >= limit:
+			break
+	if out.is_empty():
+		out = _wait(s)
+	return out
 
 static func _p(text: String, kind: String, at: Variant, to: Variant = null) -> Dictionary:
 	return {"text": text, "kind": kind, "at": at, "to": to}
@@ -31,85 +43,94 @@ static func _p(text: String, kind: String, at: Variant, to: Variant = null) -> D
 static func _pile(i: int) -> Vector3:
 	return Layout.BLOCK + Layout.PILES[i]
 
-static func _guide(s: Shift, c: Customer) -> Dictionary:
+## Lo que se pasa si no lo haces ya: piña en el aire, carne en su punto, pastor dorado, cobro.
+static func _hot(s: Shift) -> Array:
 	var k := s.kitchen
-	var pi := k.active_plate
-	var pl := k.plates[pi]
-	var plate: Vector3 = Layout.PLATES[pi] + UP
+	var out := []
 	if k.pina_flight >= 0.0:
-		return _p("¡Ahí viene! Toca el plato para cacharla.", "tap", plate)
-	# Qué falta y qué ya está servido en el plato.
-	var need: Array = c.order.pending.duplicate()
-	var done := {}
-	for t in pl.tacos:
-		for u: Order.Item in need:
-			if t.is_filled() and u.meat == t.meat:
-				done[t] = u
-				need.erase(u)
-				break
-	need = need.slice(0, Plate.CAPACITY - done.size())
-	var wants := func(meat: String) -> int: return need.filter(func(u: Order.Item) -> bool: return u.meat == meat).size()
-	var camp: int = wants.call("campechano")
-	# Lo que ya no sirve.
+		return [_p("¡Ahí viene! Toca el plato para cacharla.", "tap", Layout.PLATES[k.active_plate] + UP)]
+	var goal := TacoQueue.tripa_goal(s)
 	for p in k.pieces:
-		if p.phase() == "quemada":
-			return _p("Se quemó. Tócala para tirarla.", "tap", Layout.pot_slot(p.slot))
-	for i in k.piles.size():
-		if not k.piles[i].is_empty() and (k.piles[i].state not in ChopPile.GOOD_STATES or k.piles[i].is_cold()):
-			return _p("Esa carne ya no sirve. Arrástrala a la basura.", "drag", _pile(i), "basura")
-	# Lo que ya está en su punto.
-	for p in k.pieces:
-		var state := _tripa_state(c) if p.meat == "tripa" else "jugoso_sellado"
-		if p.cook < CookModel.window(p.meat, state).x + 0.2:
+		var at := Layout.pot_slot(p.slot)
+		if p.is_ruined():
+			out.append(_p("Esa ya se pasó. Tócala para tirarla.", "tap", at))
+		elif p.is_ready(goal) and TacoQueue.pile_for(s, p.meat, p.phase()) >= 0:
+			var what := "¡Ya está! " if p.meat != "tripa" else ("¡Ya está suave! " if p.phase() == "suave" else "¡Ya doró! ")
+			out.append(_p(what + "Toca la carne y pasa al tronco.", "tap", at))
+	if TacoQueue.wanted_taco(s, "pastor", "dorado") != null and k.trompo.front_state() == "dorado" and k.trompo.portions > 0:
+		out.append(_p("¡Dorado! Toca el trompo y cae en la tortilla.", "tap", Layout.TROMPO + Vector3(0, 0.30, 0)))
+	elif TacoQueue.wanted_taco(s, "pastor", "dorado") != null and k.trompo.front_state() == "quemada" and k.trompo.portions > 0:
+		out.append(_p("Esa cara se quemó. Toca el trompo para quitarla.", "tap", Layout.TROMPO + Vector3(0, 0.30, 0)))
+	for c in s.customers:
+		if c.phase == Customer.Phase.PAYING:
+			out.append(_p("Ya terminó. Toca al cliente y se cobra solo.", "tap", c))
+		elif s.is_missing_stock(c):
+			out.append(_p("Eso ya se acabó. Toca al cliente para avisarle.", "tap", c))
+	return out
+
+## Platos que ya tienen su carne: verdura, salsas, refresco y a entregar.
+static func _plates(s: Shift) -> Array:
+	var out := []
+	for c in TacoQueue.waiting(s):
+		var pi := TacoQueue.plate_of(s, c)
+		if pi < 0 or c.order.pending.is_empty() or not TacoQueue.unserved(s, c).is_empty():
 			continue
-		var to := TacoQueue.pile_for(s, p.meat)
-		if to >= 0:
-			var what := "¡Ya está! " if p.meat != "tripa" else ("¡Ya está suave! " if state == "suave" else "¡Ya doró! ")
-			return _p(what + "Toca la carne y pasa al tronco.", "tap", Layout.pot_slot(p.slot))
-	if need.is_empty() and not done.is_empty():
-		return _finish(k, c, pi, done)
-	# Echar lo que falta a la manteca.
-	for m: String in ["tripa", "longaniza", "suadero"]:
-		var want := int(wants.call(m)) + ceili(camp / 2.0) * int(m != "tripa")
-		var have := 0
-		for p in k.pieces:
-			have += p.portions if p.meat == m else 0
-		for p in k.piles:
-			have += p.left if p.kind() == m or p.kind() == "campechano" and camp > 0 else 0
-		if have < want and int(k.stock.get(m, 0)) > 0 and k.pieces.size() < k.fry_capacity():
-			var text := "Toca la charola de %s, junto al cazo." % m
-			if camp > 0 and int(wants.call(m)) == 0:
-				text = "Campechano: suadero y longaniza por igual. Echa %s." % m
-			elif want > 1:
-				text = "Son %d de %s: toca la charola %s." % [want, m, "%d veces" % want if have == 0 else "otra vez"]
-			return _p(text, "tap", Layout.TRAYS[m] + UP)
-	# Vaporera.
-	for m: String in ["cabeza", "lengua"]:
-		var have := 0
-		for p in k.piles:
-			have += p.left if p.kind() == m else 0
-		if have >= int(wants.call(m)) or int(k.stock.get(m, 0)) <= 0:
+		if TacoQueue.is_ready(s, pi):
+			out.push_front(_p("¡Listo! Toca el plato y se entrega.", "tap", Layout.PLATES[pi] + UP))
 			continue
-		if not k.vaporera.open:
-			return _p("La %s está al vapor. Toca la tapa para abrir." % m, "tap", Layout.STEAMER + Vector3(0, 0.15, 0))
-		return _p("Toca la %s para pasarla al tronco." % m, "tap", Layout.STEAMER + Vector3(-0.1 if m == "cabeza" else 0.1, 0.15, 0))
-	if k.vaporera.open:
-		return _p("Tapa la vaporera, que se va el vapor.", "tap", Layout.LID_OPEN)
-	# Picar y servir.
+		var m := TacoQueue.matched(c, s.kitchen.plates[pi])
+		for x: String in TOPPING:
+			if m.keys().any(func(t: Taco) -> bool: return x in m[t].toppings and x not in t.toppings):
+				out.append(_p("Toca %s: cae sola donde la pidieron." % TOPPING[x] if x != "cilantro" else "Toca el cilantro: cae solo donde lo pidieron.", "tap", Layout.BOWLS[x] + UP))
+		for x in TacoQueue.extras_left(s, c):
+			out.append(_p("Pidió refresco de %s. Toca la botella." % Db.DRINKS[x] if x in Db.DRINKS else "Toca %s y va al plato." % EXTRA[x], "tap", Layout.extra_at(x)))
+	return out
+
+## Servir, picar, juntar y limpiar el tronco.
+static func _block(s: Shift) -> Array:
+	var k := s.kitchen
+	var out := []
+	var kinds := {}
+	for j in TacoQueue.jobs(s):
+		kinds[j["meat"]] = true
+	var mix := TacoQueue.wants_mix(s)
 	for i in k.piles.size():
 		var pile := k.piles[i]
-		var kind := pile.kind()
-		if pile.is_empty() or int(wants.call(kind)) == 0:
+		if pile.is_empty():
 			continue
-		if not pile.is_chopped(k.chop_bonus()):
-			return _p("Pica con ritmo sobre la carne: tac, tac, tac.", "chop", _pile(i))
-		var j := _open_taco(pl, need, kind)
-		if j >= 0:
-			return _p("Toca la carne picada y se sirve en la tortilla.", "tap" if pile.clock - pile.last_hit > TouchInput.CHOP_REST else "wait", _pile(i))
-	# Tortillas.
+		if not pile.is_good():
+			out.append(_p("Esa carne ya no sirve. Tócala para tirarla.", "tap", _pile(i)))
+		elif pile.is_chopped(k.chop_bonus()):
+			if TacoQueue.wanted_taco(s, pile.kind(), pile.state) != null:
+				out.push_front(_p("Toca la carne picada y se sirve en las tortillas.", "tap" if pile.clock - pile.last_hit > TouchInput.CHOP_REST else "wait", _pile(i)))
+		elif kinds.has(pile.kind()) and not (mix and pile.kind() in TacoQueue.FAMILY):
+			out.append(_p("Pica con ritmo sobre la carne: tac, tac, tac.", "chop", _pile(i)))
+	if mix:
+		var su := _pile_of(k, "suadero")
+		var lo := _pile_of(k, "longaniza")
+		if su >= 0 and lo >= 0:
+			out.append(_p("Campechano: arrastra un montón sobre el otro para revolverlos.", "drag", _pile(lo), _pile(su)))
+	if k.piles.all(func(p: ChopPile) -> bool: return not p.is_empty()):
+		var trash := TacoQueue.useless_pile(s)
+		if trash >= 0:
+			out.append(_p("Nadie pidió esa carne y estorba. Arrástrala a la basura.", "drag", _pile(trash), "basura"))
+	return out
+
+static func _pile_of(k: Kitchen, kind: String) -> int:
+	for i in k.piles.size():
+		if k.piles[i].kind() == kind and k.piles[i].is_good():
+			return i
+	return -1
+
+## Tortillas y carne para los que tienen plato y para el que sigue.
+static func _start(s: Shift) -> Array:
+	var k := s.kitchen
+	var out := []
+	var tortilla := []
 	for copia: bool in [false, true]:
-		var want := need.filter(func(u: Order.Item) -> bool: return (u.tortilla == "con_copia") == copia).size()
-		want -= pl.tacos.filter(func(t: Taco) -> bool: return not t.is_filled() and (t.tortilla == "con_copia") == copia).size()
+		var want := 0
+		for c in TacoQueue.waiting(s):
+			want += TacoQueue.tortillas_left(s, c, copia)
 		if want <= 0:
 			continue
 		var warming := 0
@@ -117,57 +138,60 @@ static func _guide(s: Shift, c: Customer) -> Dictionary:
 			if k.comal[i].copia != copia or k.comal[i].t >= Kitchen.TORTILLA_BURN:
 				continue
 			if k.comal[i].t >= Kitchen.TORTILLA_WARM + 0.1:
-				return _p("Ya está caliente. Tócala y pasa al plato.", "tap", Layout.comal_slot(i))
+				out.append(_p("Ya están calientes. Toca una y pasan al plato.", "tap", Layout.comal_slot(i)))
 			warming += 1
-		if warming < want and k.comal.size() < Kitchen.COMAL_SLOTS and int(k.stock.get("tortilla", 0)) > 1:
+		if warming < want and k.comal.size() < Kitchen.COMAL_SLOTS and int(k.stock.get("tortilla", 0)) > int(copia):
 			if copia:
-				return _p("«Con copia» son dos tortillas: sostén el dedo en el montón.", "hold", Layout.STACK + UP)
-			return _p("Toca el montón para calentar una tortilla.", "tap", Layout.STACK + UP)
-	# Pastor.
-	var pastor := _open_taco(pl, need, "pastor") if int(wants.call("pastor")) > 0 and k.trompo.portions > 0 else -1
-	if pastor >= 0:
-		if k.trompo.front_state() == "dorado":
-			return _p("¡Dorado! Desliza el dedo recto hacia abajo por el trompo.", "drag", Layout.TROMPO + Vector3(0, 0.50, 0), Layout.TROMPO + Vector3(0, 0.14, 0))
-		if k.trompo.low_flame:
-			return _p("Toca la lumbre del trompo para subirla.", "tap", Layout.TROMPO + Vector3(0.11, 0.33, -0.27))
-		return _p("Espera a que quede al frente una cara dorada.", "wait", Layout.TROMPO + Vector3(0, 0.35, 0))
+				tortilla.append(_p("«Con copia» son dos tortillas: deja el dedo en el montón.", "hold", Layout.STACK + UP))
+			else:
+				tortilla.append(_p("Toca el montón y se calientan las tortillas que faltan.", "tap", Layout.STACK + UP))
+	var short := TacoQueue.to_start(s, k.plates.size() + 1)
+	var room := k.piles.filter(func(p: ChopPile) -> bool: return p.is_empty()).size()
+	var cooking := {}
+	for p in k.pieces:
+		if TacoQueue.on_block(k, p.meat) == 0:
+			cooking[p.meat] = true
+	room -= cooking.size()
+	var mix := TacoQueue.wants_mix(s)
+	for m: String in Kitchen.FRY:
+		var n := int(short.get(m, 0))
+		if n <= 0 or int(k.stock.get(m, 0)) <= 0 or k.pieces.size() >= k.fry_capacity():
+			continue
+		if room <= 0 and not cooking.has(m) and TacoQueue.on_block(k, m) == 0 and not (mix and m in TacoQueue.FAMILY):
+			continue
+		var text := "Toca la charola de %s, junto al cazo." % m
+		if mix and m in TacoQueue.FAMILY:
+			text = "Campechano: suadero y longaniza por igual. Echa %s." % m
+		elif n > 1:
+			text = "Faltan %d de %s. Toca la charola y cae la tanda." % [n, m]
+		out.append(_p(text, "tap", Layout.TRAYS[m] + UP))
+	var steam := false
+	for m: String in ["cabeza", "lengua"]:
+		if int(short.get(m, 0)) <= 0 or int(k.stock.get(m, 0)) <= 0 or TacoQueue.pile_for(s, m) < 0:
+			continue
+		steam = true
+		if not k.vaporera.open:
+			out.append(_p("La %s está al vapor. Toca la tapa para abrir." % m, "tap", Layout.STEAMER + Vector3(0, 0.15, 0)))
+		else:
+			out.append(_p("Toca la %s para pasarla al tronco." % m, "tap", Layout.STEAMER + Vector3(-0.1 if m == "cabeza" else 0.1, 0.15, 0)))
+	if k.vaporera.open and not steam:
+		out.append(_p("Tapa la vaporera, que se va el vapor.", "tap", Layout.LID_OPEN))
+	if k.trompo.low_flame and TacoQueue.wanted_taco(s, "pastor", "dorado") != null:
+		out.append(_p("Toca la lumbre del trompo para subirla.", "tap", Layout.TROMPO + Vector3(0.11, 0.33, -0.27)))
+	return out + tortilla
+
+## No hay nada que tocar: qué estás esperando.
+static func _wait(s: Shift) -> Array[Dictionary]:
+	var k := s.kitchen
+	if TacoQueue.waiting(s).is_empty():
+		return []
 	for p in k.pieces:
 		var text := "Espera a que la aguja blanca entre en lo verde."
 		if p.meat == "tripa":
-			text = "Tripa suave: sácala en la franja clara." if _tripa_state(c) == "suave" else "Bien dorada: espera a que truene agudo, en lo verde."
-		return _p(text, "wait", Layout.pot_slot(p.slot))
+			text = "Tripa suave: sácala en la franja clara." if TacoQueue.tripa_goal(s) == "suave" else "Bien dorada: espera a que truene agudo, en lo verde."
+		return [_p(text, "wait", Layout.pot_slot(p.slot))]
+	if TacoQueue.wanted_taco(s, "pastor", "dorado") != null:
+		return [_p("Espera a que quede al frente una cara dorada.", "wait", Layout.TROMPO + Vector3(0, 0.35, 0))]
 	if not k.comal.is_empty():
-		return _p("Espera a que se caliente la tortilla: sale un punto verde.", "wait", Layout.comal_slot(0))
-	return {}
-
-## Verdura, salsas y entrega.
-static func _finish(k: Kitchen, c: Customer, pi: int, done: Dictionary) -> Dictionary:
-	var pl := k.plates[pi]
-	for x: String in ["cebolla", "cilantro", "pina"]:
-		for i in range(pl.tacos.size() - 1, -1, -1):
-			var u: Order.Item = done.get(pl.tacos[i])
-			if u == null or x not in u.toppings or x in pl.tacos[i].toppings:
-				continue
-			var text := "Arrastra %s hasta %s." % [TOPPING[x], "los tacos" if done.size() > 1 else "el taco"]
-			if u.toppings.size() == 1 and x == "cebolla":
-				text = "Pidió pura cebolla: arrástrala y no toques el cilantro."
-			return _p(text, "drag", Layout.BOWLS[x] + UP, Layout.taco_slot(pi, i) + UP)
-	for x in c.order.extras:
-		if x not in pl.extras:
-			return _p("Lleva %s al plato." % EXTRA[x], "drag", Layout.EXTRAS[x] + UP, Layout.PLATES[pi] + UP)
-	return _p("Listo. Arrastra el plato hasta el cliente.", "drag", Layout.PLATES[pi] + UP, c)
-
-static func _tripa_state(c: Customer) -> String:
-	for u in c.order.pending:
-		if u.meat == "tripa":
-			return u.state
-	return "bien_dorada"
-
-## Tortilla libre para esa carne; primero la que coincide con sencilla o con copia.
-static func _open_taco(pl: Plate, need: Array, meat: String) -> int:
-	for exact: bool in [true, false]:
-		for u: Order.Item in need:
-			for j in pl.tacos.size():
-				if u.meat == meat and not pl.tacos[j].is_filled() and (pl.tacos[j].tortilla == u.tortilla or not exact):
-					return j
-	return -1
+		return [_p("Espera a que se caliente la tortilla: sale un punto verde.", "wait", Layout.comal_slot(0))]
+	return []

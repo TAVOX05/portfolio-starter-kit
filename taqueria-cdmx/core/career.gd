@@ -19,6 +19,7 @@ var dog_meals := 0
 var best_streak := 0
 var best_encore := 0
 var over := false
+var help := true               ## puntos numerados de lo que sigue, todos los días
 var learned: Array[String] = []   ## carnes ya despachadas y "tutorial": el compadre no repite
 
 func effects() -> Dictionary:
@@ -59,14 +60,14 @@ func purchase(basket: Dictionary) -> Dictionary:
 static func basket_cost(basket: Dictionary) -> float:
 	var c := 0.0
 	for k: String in basket:
-		c += float(basket[k]) * (Db.COST_TORTILLA if k == "tortilla" else float(Db.meats[k]["costo"]))
+		c += float(basket[k]) * Db.unit_cost(k)
 	return c
 
 ## Demanda esperada: es el consejo que da la marchanta.
 static func forecast(level: Dictionary, seats := 4) -> Dictionary:
 	var customers := float(level["seg"]) / float(level["llegada_seg"])
 	customers = minf(customers, seats * 4.0)
-	var tacos := customers * (float(level["max_tacos"]) * 0.6)
+	var tacos := customers * (float(level["max_tacos"]) * 0.68)
 	var buyable: Array = level["carnes"].filter(func(m: String) -> bool: return m != "campechano")
 	var weights := {}
 	var sum := 0.0
@@ -78,8 +79,10 @@ static func forecast(level: Dictionary, seats := 4) -> Dictionary:
 		sum += w
 	var out := {}
 	for m: String in buyable:
-		out[m] = ceili(tacos * float(weights[m]) / sum)
-	out["tortilla"] = ceili(tacos * 1.4)
+		out[m] = ceili(tacos * float(weights[m]) / sum) + 2   # que sobre poquito: casi todo aguanta
+	out["tortilla"] = ceili(tacos * 1.5) + 10
+	if int(level["dia"]) >= Db.DRINKS_FROM_DAY:
+		out["refresco"] = ceili(customers * Db.DRINK_ODDS)
 	return out
 
 ## Aplica el corte de caja. Devuelve el reporte ya con el saldo final.
@@ -109,7 +112,7 @@ func settle(report: Dictionary) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"money": money, "reputation": reputation, "day": day, "upgrades": upgrades, "carry": carry,
 		"debt": debt, "loans": loans, "dog_meals": dog_meals, "best_streak": best_streak,
-		"best_encore": best_encore, "over": over, "learned": learned}
+		"best_encore": best_encore, "over": over, "learned": learned, "help": help}
 
 func from_dict(d: Dictionary) -> void:
 	for k: String in ["money", "debt"]:
@@ -117,6 +120,7 @@ func from_dict(d: Dictionary) -> void:
 	for k: String in ["reputation", "day", "loans", "dog_meals", "best_streak", "best_encore"]:
 		set(k, int(d.get(k, get(k))))
 	over = bool(d.get("over", false))
+	help = bool(d.get("help", true))
 	upgrades.assign(d.get("upgrades", []))
 	learned.assign(d.get("learned", []))
 	carry = d.get("carry", {})

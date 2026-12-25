@@ -66,20 +66,28 @@ Sin fuente publicada: la temperatura exacta de la manteca, el detalle de las ver
 
 ### Gestos
 
+Todo se juega con toques. Cada toque sabe a qué plato va: usa los pedidos pendientes para decidir.
+
 | Acción | Gesto | Falla posible |
 |---|---|---|
-| Echar carne | Tocar la charola; toques seguidos hacen una tanda de hasta 3 | Enfriar la manteca |
-| Sacar carne | Tocarla cuando ya está: brinca al tronco. También se arrastra; el término se congela al salir de la manteca | Sacarla fuera de la ventana |
-| Servir carne | Tocar el montón ya picado, o arrastrarlo al plato | Falta tortilla |
-| Picar | Tocar el montón con ritmo, un golpe cada 0.15 a 0.48 s | Aporrear lo vuelve puré; picar lento no cuenta como buen golpe |
-| Rebanar pastor | Deslizar hacia abajo, rectitud mayor a 0.86 y entre 0.08 y 0.55 s | Tajo chueco: doble ración |
-| Piña | Deslizar arriba del trompo y tocar el plato a los 0.62 a 0.88 s de vuelo | Se cae y llama al perro |
-| Tortilla | Tocar el montón; sostener 0.32 s la saca con copia | Fría se rompe, pasada truena |
-| Verdura | Arrastrar desde el tazón por encima de los tacos | Cae en todo taco que cruces, también en el «sin cebolla» |
-| Entregar | Arrastrar el plato hasta el cliente | Plato equivocado |
-| Volver a preguntar | Tocar al cliente | Cuesta 5 s de paciencia y ese pedido suma menos racha |
+| Echar carne | Tocar la charola: cae la tanda que piden los clientes | Enfriar la manteca |
+| Sacar carne | Tocarla cuando ya está: brinca al tronco. También se arrastra | Sacarla fuera de la ventana |
+| Picar | Tocar el montón, un golpe cada 0.15 a 0.9 s | Aporrear lo vuelve puré |
+| Tortillas | Tocar el montón: salen al comal todas las que faltan. Sostener saca una con copia | Pasada truena |
+| Emplatar | Tocar una tortilla caliente: van al plato de su cliente | Plato lleno |
+| Servir carne | Tocar el montón ya picado: llena los tacos que la esperan | Falta tortilla |
+| Rebanar pastor | Tocar el trompo dorado, o deslizar hacia abajo | Tajo antes de dorar |
+| Verdura, salsas y limones | Tocar el tazón: solo cae en los tacos que lo pidieron. Arrastrar deja decidir a mano | Con arrastre, cae en todo taco que cruces |
+| Refresco | Tocar la botella: va al plato de quien lo pidió. Otro toque la regresa | Sabor equivocado |
+| Entregar | Tocar el plato completo o al cliente | Falta algo |
+| Cobrar | Tocar al cliente que pide la cuenta | Billete de $500 sin cambio |
+| Tirar | Tocar un montón frío o carne quemada, o arrastrar a la basura | Merma |
 
-Al arrastrar, la pantalla marca en verde dónde se puede soltar y dice qué traes en la mano.
+**Puntos de ayuda.** Tres puntos numerados marcan lo que sigue: el 1, en verde, es el toque de este momento; el 2 y el 3 adelantan los que vienen. Abajo sale la instrucción del 1. Vienen prendidos y se apagan en la pausa o en el mercado. La raya de color bajo cada plato dice de qué cliente es. `ui/coach.gd` decide los puntos y `tests/follow.gd` comprueba que tocando solo el 1 se termina cada día.
+
+**Refrescos.** Desde el día 2, unos cuatro de cada diez clientes piden de cola, toronja o manzana. Cuestan $11 y se venden en $22; lo que sobra se guarda completo para mañana. El Chalán los sirve solo.
+
+**Inicio y pausa.** El juego abre con el puesto prendido al fondo y cuatro opciones: abrir, tutorial, música y salir. Con partida empezada también deja empezar de cero, con doble toque. El botón de pausa está abajo a la izquierda; detiene todo y permite cambiar ayuda y música o volver al inicio. Volver pierde el turno, no el mandado.
 
 **Lista «Siguen».** Arriba a la derecha salen los próximos cinco tacos en orden de llegada: carne, término, verdura, copia y salsas. Descuenta lo que ya está en los platos y avisa «¡Entrega!» cuando el pedido está completo. La franja de color de cada renglón es la misma del globo del cliente. La lógica está en `core/taco_queue.gd`.
 
@@ -91,13 +99,13 @@ Cada dedo lleva su propio gesto: se puede picar con una mano mientras la otra ar
 
 | Día | Turno | Carnes nuevas | Pedido visible | Anillos de cocción | Llega cliente cada | Paciencia | Máx. tacos | Cuota |
 |---|---|---|---|---|---|---|---|---|
-| 1 Martes flojo | Noche | Suadero, longaniza | Siempre | Completos | 19 s | +35 % | 3 | $120 |
-| 2 Miércoles de campechano | Tarde | Campechano | 15 s | Completos | 17 s | +25 % | 4 | $130 |
-| 3 Jueves de trompo | Tarde | Pastor | 10 s | Completos | 15 s | +20 % | 5 | $145 |
-| 4 Viernes de quincena | Noche | Tripa | 8 s | Al 70 % | 14.5 s | +20 % | 5 | $165 |
-| 5 Domingo de crudos | Mañana | Cabeza | 7 s | Al 50 % | 14.5 s | +15 % | 5 | $180 |
-| 6 Salida del antro | Madrugada | Lengua | 6 s | Al 35 % | 14.5 s | +15 % | 6 | $200 |
-| 7 en adelante | Rota | Todas | 6 s | Al 35 % | Baja 0.25 s por día, hasta 10.5 s | +15 % | 6 | +$12 por día |
+| 1 Martes flojo | Noche | Suadero, longaniza | Siempre | Completos | 19 s | +40 % | 3 | $120 |
+| 2 Miércoles de campechano | Tarde | Campechano | 15 s | Completos | 18 s | +40 % | 4 | $130 |
+| 3 Jueves de trompo | Tarde | Pastor | 10 s | Completos | 17 s | +50 % | 5 | $145 |
+| 4 Viernes de quincena | Noche | Tripa | 8 s | Al 70 % | 17 s | +60 % | 5 | $165 |
+| 5 Domingo de crudos | Mañana | Cabeza | 7 s | Al 50 % | 17 s | +60 % | 5 | $180 |
+| 6 Salida del antro | Madrugada | Lengua | 6 s | Al 35 % | 17 s | +70 % | 6 | $200 |
+| 7 en adelante | Rota | Todas | 6 s | Al 35 % | Baja 0.25 s por día, hasta 10.5 s | +70 % | 6 | +$12 por día |
 
 La versión 0.1 borraba el pedido a los 4 s y quitaba los anillos el día 4. Se suavizó a petición del cliente; todo está en `data/levels.json`.
 
@@ -105,7 +113,7 @@ La versión 0.1 borraba el pedido a los 4 s y quitaba los anillos el día 4. Se 
 
 La primera vez, el compadre enseña con dos clientes de práctica: suadero con todo, y dos de longaniza con copia, pura cebolla y limones. No hay reloj, dinero ni merma, y lo que no va con el pedido se corrige solo. Un dedo animado hace cada gesto en el lugar exacto. Se puede saltar, y se repite desde el mercado.
 
-Después, el mismo dedo acompaña los primeros 8 tacos del día 1 y el primer pedido de cada carne nueva. `tests/guide.gd` juega haciendo solo lo que señala el dedo: termina la práctica y despacha campechano, pastor, tripa suave, tripa dorada, cabeza y lengua sin error.
+Después siguen los puntos de ayuda. Aunque se apaguen, vuelven en el primer pedido de cada carne nueva. `tests/guide.gd` juega haciendo solo lo que señala el dedo: termina la práctica y despacha campechano, pastor, tripa suave, tripa dorada, cabeza y lengua sin error.
 
 La cocción también se lee en la comida: el color, el humo y el chisporroteo.
 
@@ -145,7 +153,7 @@ Empiezas con $700. Si quedas en ceros, el compadre presta $800 una sola vez y le
 | Permiso en regla | $900 | La verificación ya no te para |
 | Barra más larga | $1100 | Un plato más |
 | Focos LED con batería | $1300 | Sin apagones |
-| El Chalán | $1600 y $90 por turno | Calienta tortillas y va por la feria |
+| El Chalán | $1600 y $90 por turno | Calienta tortillas, sirve refrescos y va por la feria |
 | Doble bola | $2400 | 9 tandas a la vez y manteca más estable |
 | Local propio en la esquina | $9000 | Dos lugares más: de puesto a taquería de culto |
 
@@ -159,9 +167,11 @@ Tres jugadores artificiales usan las mismas acciones que los dedos. 20 carreras 
 
 | Jugador | Cómo juega | Quiebra | Fama media | Neto día 1 | Neto día 6 | Neto día 12 |
 |---|---|---|---|---|---|---|
-| Machacador | Toca 6 veces por segundo sin mirar | 20 de 20 | 0 | −$240 | n/d | n/d |
-| Aprendiz | Falla la tripa por más de 1 s y olvida verduras | 5 de 20 | 151 | +$66 | −$91 | −$240 |
-| Maestro | 3 acciones por segundo, lee la carne | 0 de 20 | 323 | +$79 | +$178 | +$81 |
+| Machacador | Toca 6 veces por segundo sin mirar | 20 de 20 | 0 | −$291 | n/d | n/d |
+| Aprendiz | Falla la tripa por más de 1 s y olvida verduras | 0 de 20 | 883 | +$173 | +$640 | +$589 |
+| Maestro | 3 acciones por segundo, lee la carne | 0 de 20 | 1000 | +$215 | +$885 | +$1010 |
+
+La 0.4 es bastante más generosa que la 0.3, a petición del cliente: el aprendiz ya no quiebra. Siguiendo solo el punto 1 no se pierde ningún cliente en los días 1 a 6; con un segundo de reflexión por toque se pierde como mucho uno por día en los días 3 a 6.
 
 Los bots no juegan «la última», así que el maestro deja propinas sobre la mesa: para llegar al local propio hay que arriesgar el bote. Falta validarlo con personas.
 
@@ -269,8 +279,8 @@ Curva de rugosidad: 0.22 en la manteca, 0.35 al dorar, 0.85 en carbón.
 
 | Concepto | Límite | Medido |
 |---|---|---|
-| Draw calls por cuadro | 120 | **97** |
-| Triángulos por cuadro, con pasadas de sombra | 300 000 | **238 219** |
+| Draw calls por cuadro | 120 | **101** |
+| Triángulos por cuadro, con pasadas de sombra | 300 000 | **241 419** |
 | Memoria de texturas | 120 MB | **81.5 MB** |
 | Memoria de video total | 200 MB | **113.9 MB** |
 | Cuadros por segundo | 60 | **Sin medir en teléfono** |
@@ -321,8 +331,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=3
-version/name="0.3.0"
+version/code=4
+version/name="0.4.0"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="La Última y Nos Vamos"
 package/signed=true
@@ -380,13 +390,13 @@ taqueria-cdmx/
 │   ├── cash_box.gd             Billetes y monedas reales
 │   └── career.gd               Dinero, fama, mejoras, préstamo, guardado
 ├── view/                       puesto_view, layout, swarm, material_lib, touch_input
-├── ui/                         hud, next_list, bubble, coach, overlay, cobro, mercado, corte
-├── autoload/sfx.gd             Mezcla diegética
+├── ui/                         hud, title_screen, next_list, bubble, coach, overlay, cobro, mercado, corte
+├── autoload/sfx.gd             Mezcla diegética y música
 ├── scenes/                     main.tscn, puesto.tscn, ritmo.gd
-├── shaders/                    7 .gdshader
-├── assets/                     models, textures, audio, fonts, icon
-├── tools/                      Generadores: Blender, texturas, audio
-└── tests/                      unit, touch, guide, balance, capturas, check_apk.sh
+├── shaders/                    8 .gdshader
+├── assets/                     models, textures, audio, music, fonts, icon
+├── tools/                      Generadores: Blender, texturas, audio, música
+└── tests/                      unit, touch, guide, menu, follow, balance, capturas, check_apk.sh
 ```
 
 ```text
@@ -399,7 +409,7 @@ Main (Node, main.gd)
 │   └── Enjambres MultiMesh: Bit, Suadero, Tripa, Longaniza, Tortilla, Cebolla…
 ├── Tacto (Node, touch_input.gd)
 └── Capa (CanvasLayer)
-    ├── Hud, Mercado, Resultado
+    ├── Hud, Mercado, Resultado, Inicio
     └── Cortina (precompila shaders)
 ```
 
@@ -523,6 +533,8 @@ func tick(dt: float) -> void:
 
 El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando está cruda, agudo y crujiente (`sizzle_high_pitch_crisp`) cuando la tripa pasa de 14 s, y áspero cuando se quema. Los audios actuales son sintéticos y las frases chilangas salen en texto; faltan las grabaciones.
 
+**Música.** Tres piezas originales compuestas y sintetizadas en `tools/make_music.py`, sin muestras ni melodías de nadie: un vals de organillo para el inicio y el mercado, una cumbia sonidera en la menor para los días nones y otra rebajada en re menor para los pares y el antro. Pasan por un filtro de bocina de puesto y suenan por debajo de la manteca. Se apagan en el inicio o en la pausa y el ajuste se guarda.
+
 ## 5. Reporte del Árbitro Adversarial
 
 | Falla encontrada | Corrección |
@@ -538,16 +550,18 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 | **Android.** En 16:9 se cortaban el trompo y el cilantro | La cámara fija el ancho del puesto y gana altura hacia el mostrador |
 | **Memoria.** 443 MB de video | 114 MB con texturas comprimidas y una sola sonda |
 | **Retención.** Cerrar la app deshacía un mal turno | La compra se guarda al abrir: pierdes el turno, no el mandado |
-
 | **Curva de entrada.** No había tutorial y el cobro a mano estorbaba más de lo que divertía | Práctica guiada, lección por cada carne nueva y cobro de un toque |
 | **Manos.** Un arrastre de menos de 0.16 s se ignoraba y había que atinarle a una tortilla de 5 cm | Un toque saca y sirve la carne; el arrastre acepta cualquier velocidad |
+| **Complicado.** Había que recordar gestos distintos y adivinar el siguiente | Todo con toques y tres puntos numerados. Un robot que solo toca el punto 1 termina los seis días |
+| **Atorado.** Sin tortillas, el cliente esperaba para siempre un taco imposible | «Ya no hay» también aplica a tortillas, y una sencilla saca del apuro |
+| **Promesa falsa.** El Chalán decía vender refrescos y no existían | Hay tres sabores y él los sirve |
 
 ## 6. Hoja de Ruta hacia el APK (Vertical Slice)
 
 Hecho:
 
 1. Simulación completa con pruebas y bots de dificultad.
-2. Puesto 3D, siete shaders e instanciado dentro del presupuesto.
+2. Puesto 3D, ocho shaders e instanciado dentro del presupuesto.
 3. Tacto, mercado, cobro, eventos, «la última», corte y guardado. Una prueba juega el día 1 entero con toques.
 4. APK firmado para Android 12+, verificado con `tests/check_apk.sh`.
 

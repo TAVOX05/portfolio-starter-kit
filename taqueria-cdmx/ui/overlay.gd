@@ -5,6 +5,8 @@ extends Control
 var view: PuestoView
 var shift: Shift
 var guide := {}                ## paso de Coach que se está señalando
+var next: Array = []           ## los puntos 2 y 3
+var finger := true             ## en lecciones, el dedo hace el gesto; después basta el número
 var trash := Vector2.ZERO
 var carry := {}                ## lo que trae el dedo (TouchInput.carry)
 var _t := 0.0
@@ -19,10 +21,38 @@ func _draw() -> void:
 	var a := float(shift.level["anillo"])
 	if a > 0.0:
 		_cook_marks(a)
+	_owners()
 	if not carry.is_empty():
 		_carried()
+	for i in range(next.size() - 1, -1, -1):
+		_pin(_at(next[i]["at"]), i + 2)
 	if not guide.is_empty():
 		_finger(_at(guide["at"]), guide["kind"], _at(guide["to"]) if guide["to"] != null else Vector2.ZERO)
+
+## Cada plato lleva la franja del color de su cliente, el mismo del globo y de la lista.
+func _owners() -> void:
+	for i in shift.kitchen.plates.size():
+		var c := shift.kitchen.plates[i].owner
+		if c == null or c.phase != Customer.Phase.WAITING:
+			continue
+		var at := view.plate_pos(i) + Vector3(0, 0.01, 0.145)
+		var a := view.screen(at - Vector3(0.10, 0, 0))
+		var b := view.screen(at + Vector3(0.10, 0, 0))
+		draw_line(a, b, Color(0, 0, 0, 0.6), 15.0, true)
+		draw_line(a, b, NextList.SEAT_COLOR[c.seat % NextList.SEAT_COLOR.size()], 9.0, true)
+
+## Número en un disco, un poco arriba para no tapar la comida.
+func _pin(at: Vector2, n: int) -> void:
+	var first := n == 1
+	var r := 25.0 if first else 18.0
+	var c := at + Vector2(0, -46.0 - (6.0 * absf(sin(_t * 4.0)) if first else 0.0))
+	var col := Ui.FOSFO if first else Color(Ui.PAPEL, 0.92)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.55, r * 0.7), c + Vector2(r * 0.55, r * 0.7), c + Vector2(0, r + 13.0)]), Color(0, 0, 0, 0.7))
+	draw_circle(c, r + 4.0, Color(0, 0, 0, 0.7))
+	draw_circle(c, r, col)
+	var size_px := 36 if first else 26
+	var w := Ui.title_font.get_string_size(str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+	draw_string(Ui.title_font, c + Vector2(-w * 0.5, size_px * 0.34), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, Ui.TINTA)
 
 ## Aros donde sí se puede soltar y, arriba del dedo, qué traes en la mano.
 func _carried() -> void:
@@ -40,13 +70,19 @@ func _at(p: Variant) -> Vector2:
 	if p is Vector3:
 		return view.screen(p)
 	if p is Customer:
-		return Vector2(view.customer_screen(p).x, 172)
+		return Vector2(view.customer_screen(p).x, 118)
 	return trash
 
 ## Un dedo que hace el gesto en el lugar exacto, en bucle.
 func _finger(from: Vector2, kind: String, to: Vector2) -> void:
 	var pulse := fmod(_t, 1.1) / 1.1
 	draw_arc(from, 34.0 + 26.0 * pulse, 0, TAU, 40, Color(Ui.FOSFO, 1.0 - pulse), 6.0, true)
+	if kind != "wait":
+		if not finger and kind in ["tap", "chop"]:
+			_pin(from, 1)
+			return
+		if not next.is_empty():
+			_pin(from, 1)
 	var tip := from
 	var press := 0.0
 	match kind:

@@ -3,14 +3,26 @@ extends Node
 ## sale de la tanda que está más cerca de pasarse. En nivel 4+ es la única ayuda.
 
 const LOOPS := {"low": "sizzle_low_loop", "crisp": "sizzle_high_pitch_crisp", "burn": "sizzle_burn_loop", "calle": "calle_loop", "lluvia": "lluvia_loop"}
-const SHOTS := ["sizzle_drop", "sizzle_pull", "chop_0", "chop_1", "chop_2", "chop_3", "slice", "whoosh", "catch", "lid", "coin", "bill", "fail", "perfect"]
+const SHOTS := ["sizzle_drop", "sizzle_pull", "chop_0", "chop_1", "chop_2", "chop_3", "slice", "whoosh", "catch", "lid", "bottle", "coin", "bill", "fail", "perfect"]
 
+const SETTINGS := "user://ajustes.cfg"
+const MUSIC_DB := -15.0      ## por debajo de la manteca: el chisporroteo avisa cuándo sacar la carne
+
+var music_on := true
+var _music := AudioStreamPlayer.new()
+var _song := ""
+var _music_db := MUSIC_DB
 var _loops := {}
 var _streams := {}
 var _pool: Array[AudioStreamPlayer] = []
 var _next := 0
 
 func _ready() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS) == OK:
+		music_on = bool(cfg.get_value("audio", "musica", true))
+	_music.process_mode = Node.PROCESS_MODE_ALWAYS      # en la pausa sigue sonando la bocina
+	add_child(_music)
 	for id: String in SHOTS:
 		_streams[id] = load("res://assets/audio/%s.wav" % id)
 	for id: String in LOOPS:
@@ -26,6 +38,29 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_pool.append(p)
+
+## Pone una canción en loop; "" la apaga. Pedir la que ya suena no la reinicia.
+func music(song: String, db := MUSIC_DB) -> void:
+	_song = song
+	_music_db = db
+	_music.volume_db = db
+	if song == "" or not music_on:
+		_music.stop()
+		return
+	var path := "res://assets/music/%s.ogg" % song
+	if _music.playing and _music.stream != null and _music.stream.resource_path == path:
+		return
+	var st := load(path) as AudioStreamOggVorbis
+	st.loop = true
+	_music.stream = st
+	_music.play()
+
+func set_music(on: bool) -> void:
+	music_on = on
+	var cfg := ConfigFile.new()
+	cfg.set_value("audio", "musica", on)
+	cfg.save(SETTINGS)
+	music(_song, _music_db)
 
 func play(id: String, db := -4.0) -> void:
 	if id == "chop":

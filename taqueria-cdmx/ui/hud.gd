@@ -7,6 +7,7 @@ const GREET := ["¿Qué va a llevar, joven?", "Pásele, ¿de qué le doy?", "¿D
 const EDGE := 100.0        ## nada que se toque queda en la mera orilla
 
 signal skip_practice
+signal pause_pressed
 
 var view: PuestoView
 var touch: TouchInput
@@ -25,6 +26,8 @@ var _heat: ColorRect
 var _hint: Label
 var _hint_left := 0.0
 var _coach: Label
+var _steps: Array[Dictionary] = []   ## lo que sigue según el compadre
+var _think := 0.0
 var _trash: PanelContainer
 var _event: PanelContainer
 var _event_title: Label
@@ -53,14 +56,22 @@ func _build_status() -> void:
 	# Franja inferior: el pulgar no la tapa y el humo tampoco.
 	var bar := Ui.hbox(26)
 	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	bar.position = Vector2(EDGE, -56)
+	bar.position = Vector2(EDGE + 90.0, -56)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bar)
 	_status = bar
 	_skip = Ui.button("Saltar tutorial", func() -> void: skip_practice.emit(), 24, Ui.PAPEL, Vector2(190, 56))
 	_skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_skip.position = Vector2(EDGE, -74)
+	_skip.position = Vector2(EDGE + 90.0, -74)
 	add_child(_skip)
+	var stop := Ui.button("", func() -> void: pause_pressed.emit(), 24, Ui.PAPEL, Vector2(72, 60))
+	stop.name = "Pausa"
+	stop.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	stop.position = Vector2(EDGE, -76)
+	stop.draw.connect(func() -> void:
+		for x: float in [24.0, 40.0]:
+			stop.draw_rect(Rect2(x, 16, 9, 28), Ui.TINTA))
+	add_child(stop)
 	_clock = Ui.label("", 38, Ui.PAPEL, true)
 	_cash = Ui.label("", 38, Ui.FOSFO, true)
 	_jar = Ui.label("", 26, Ui.PAPEL)
@@ -120,6 +131,8 @@ func bind(p_shift: Shift, p_view: PuestoView, p_touch: TouchInput) -> void:
 	_event.visible = false
 	_cobro.close()
 	_hint_left = 0.0
+	_steps.clear()
+	_think = 0.0
 	_status.visible = not shift is Practice
 	_skip.visible = shift is Practice
 	_overlay.view = view
@@ -181,14 +194,20 @@ func _place_side() -> void:
 
 ## El letrero va junto al marcador de abajo, sin encimarse; el dedo, donde toca.
 func _guide() -> void:
-	var step := Coach.step(shift)
+	_think -= get_process_delta_time()
+	if _think <= 0.0:
+		_think = 0.1
+		_steps = Coach.steps(shift)
+	var step: Dictionary = _steps[0].duplicate() if not _steps.is_empty() else {}
 	if touch.is_dragging():
 		step["kind"] = "wait"      # ya lo está haciendo: no le tapes la vista
 		if step.get("to") != null:
 			step["at"] = step["to"]
 	_overlay.guide = step if step.has("at") else {}
+	_overlay.next = _steps.slice(1)
+	_overlay.finger = Coach.is_lesson(shift)
 	_overlay.trash = _trash.get_global_rect().get_center()
-	_coach.visible = step.has("at") and _hint_left <= 0.0
+	_coach.visible = step.has("at") and _hint_left <= 0.0 and not _cobro.visible
 	if _coach.visible:
 		_coach.text = step["text"]
 		_coach.reset_size()
@@ -220,7 +239,7 @@ func _gas_job() -> bool:
 	return shift.event == "gas" or shift.event == "" and not shift.kitchen.gas_on
 
 func _missing_stock(c: Customer) -> bool:
-	return c.phase == Customer.Phase.WAITING and c.order.pending.any(func(u: Order.Item) -> bool: return not shift.kitchen.can_still_make(u.meat))
+	return shift.is_missing_stock(c)
 
 func _on_arrived(c: Customer) -> void:
 	var b := Bubble.new()
@@ -228,7 +247,7 @@ func _on_arrived(c: Customer) -> void:
 	move_child(b, 1)
 	b.setup(c, float(shift.level["anillo"]), func() -> void: shift.say_sold_out(c))
 	_bubbles[c] = b
-	if int(shift.level["dia"]) > 1 and _hint_left <= 0.0:
+	if int(shift.level["dia"]) > 1 and _hint_left <= 0.0 and not Coach.is_on(shift):
 		show_hint(GREET[randi() % GREET.size()])
 
 func _on_left(c: Customer, happy: bool) -> void:
@@ -247,6 +266,10 @@ func _on_spoke(c: Customer, text: String) -> void:
 func _on_customer_tapped(c: Customer) -> void:
 	if c.phase == Customer.Phase.PAYING:
 		_collect(c)
+	elif shift.is_missing_stock(c):
+		shift.say_sold_out(c)
+	elif c.phase == Customer.Phase.WAITING and TacoQueue.plate_of(shift, c) >= 0 and TacoQueue.is_ready(shift, TacoQueue.plate_of(shift, c)):
+		touch._deliver(TacoQueue.plate_of(shift, c), c)
 	elif c.phase == Customer.Phase.WAITING and c.memory_alpha() < 1.0:
 		shift.ask_repeat(c)
 
@@ -255,7 +278,7 @@ func _collect(c: Customer) -> void:
 	match shift.collect(c):
 		"ok":
 			Sfx.play("bill")
-			show_hint("Fueron %d: %s. Pagó con %s." % [c.eaten, Ui.money(c.due), Ui.money(c.bill)])
+			show_hint("Fueron %d%s: %s. Pagó con %s." % [c.eaten, "" if c.drinks == 0 else " y un refresco", Ui.money(c.due), Ui.money(c.bill)])
 		"sin_feria":
 			Sfx.play("fail", -10.0)
 			_cobro.open(shift, c)

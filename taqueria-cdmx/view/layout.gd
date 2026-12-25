@@ -21,6 +21,8 @@ const TRAYS := {"suadero": Vector3(-0.63, TOP, -0.45), "longaniza": Vector3(-0.6
 ## La verdura va pegada a los platos: es lo que más se usa.
 const BOWLS := {"cebolla": Vector3(0.345, TOP, -0.02), "cilantro": Vector3(0.505, TOP, -0.085), "pina": Vector3(0.42, TOP, -0.24)}
 const EXTRAS := {"limon": Vector3(0.42, 1.074, -0.80), "salsa_verde": Vector3(-0.18, 1.074, -0.80), "salsa_roja": Vector3(0.02, 1.074, -0.80), "salsa_arbol": Vector3(0.22, 1.074, -0.80)}
+## Botellas en la barra, de pie junto a los limones.
+const DRINKS := {"refresco_cola": Vector3(0.60, 1.074, -0.80), "refresco_toronja": Vector3(0.735, 1.074, -0.80), "refresco_manzana": Vector3(0.87, 1.074, -0.80)}
 const SEATS := [-0.92, -0.30, 0.42, 1.02, -1.48, 1.62]
 const SEAT_Z := -1.17
 
@@ -34,3 +36,7 @@ static func comal_slot(i: int) -> Vector3:
 ## Hasta 8 tacos por plato, en dos hileras traslapadas.
 static func taco_slot(plate: int, i: int) -> Vector3:
 	return PLATES[plate] + Vector3(-0.099 + 0.066 * (i % 4), 0.013 + 0.0015 * i, -0.048 + 0.092 * (i / 4))
+
+## Punto donde se toca una salsa, los limones o un refresco.
+static func extra_at(x: String) -> Vector3:
+	return DRINKS[x] + Vector3(0, 0.10, 0) if x in DRINKS else EXTRAS[x] + Vector3(0, 0.05, 0)

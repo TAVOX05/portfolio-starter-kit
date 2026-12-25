@@ -55,3 +55,4 @@ for o, f, d in ((2.1, 415, .22), (2.45, 415, .5), (9.3, 349, .9), (13.2, 494, .1
 save("calle_loop", bed + hum, .5)
 n = SR * 4; save("lluvia_loop", band(n, 900, 9000, -.35) + .4 * crackle(n, 500, 1500, 5000, .004), .5)
 print(sorted(os.listdir(OUT)))
+m = int(SR * .35); t = np.arange(m) / SR; save("bottle", (sum(a * np.sin(2 * np.pi * f * t) * np.exp(-t / d) for f, a, d in ((2150, 1, .09), (3480, .6, .06), (5230, .35, .04))) + .5 * band(m, 1500, 6000) * np.exp(-t / .006)), .4)
