@@ -122,7 +122,7 @@ La cocción también se lee en la comida: el color, el humo y el chisporroteo.
 | Evento | Señal | Qué haces | Si fallas |
 |---|---|---|---|
 | Se soltó el agua | Lluvia sobre la calle | Deslizar la lona 3 veces en 6 s. Si sale, se refugian más clientes | 25 s con la manteca fría y el trompo casi parado |
-| Tanque en reserva | Aviso de 14 s | Sostener 2.2 s para cambiarlo | Se apaga la lumbre hasta que lo cambies |
+| Tanque en reserva | Aviso de 14 s | Tres toques en el letrero: cierra, cambia, prende. Lo avanzado no se pierde | Se apaga la lumbre hasta que lo cambies; al prender, la manteca vuelve de inmediato al 75 % y a punto en 5 s |
 | Perro en el tronco | Solo si tiraste comida al piso | Aventarle un pellejo en 5 s | Se lleva una ración. A la cuarta vez que le das, se queda: el Firulais cuida el puesto |
 | «No, espérame, mejor…» | El cliente habla | Memorizar el cambio | Taco equivocado |
 | Verificación | 8 s para decidir | Guardar todo (12 s sin manos) o «refresco» de $100 | Multa de $350 |
@@ -332,8 +332,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=5
-version/name="0.5.0"
+version/code=6
+version/name="0.5.1"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="La Última y Nos Vamos"
 package/signed=true

@@ -45,7 +45,7 @@ func _process(dt: float) -> bool:
 		if s.event != "":
 			_event(s)
 		else:
-			tap(main.hud._event.get_global_rect().position + Vector2(60, 40), 2.4)
+			tap(main.hud._event.get_global_rect().position + Vector2(60, 40))
 		return false
 	if main.hud._cobro.visible:
 		press("Ir por feria")

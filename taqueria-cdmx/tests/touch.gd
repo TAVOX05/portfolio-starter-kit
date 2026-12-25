@@ -221,7 +221,7 @@ func _event(s: Shift) -> void:
 	match Db.events[s.event]["gesto"]:
 		"swipe":
 			drag([r.position + Vector2(40, 40), r.position + Vector2(340, 60)])
-		"hold":
-			tap(r.position + Vector2(60, 40), 2.4)
+		"steps":
+			tap(r.position + Vector2(60, 40))
 		"tap":
 			press("Darle su")

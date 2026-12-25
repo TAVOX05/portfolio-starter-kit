@@ -127,6 +127,23 @@ func _init() -> void:
 	ok(mix.is_missing_stock(mix.customers[0]), "sin tortillas hay que avisar")
 	mix.kitchen.plates[0].tacos.assign([taco("", "", [], "sencilla")])
 	ok(not mix.is_missing_stock(mix.customers[0]) and TacoQueue.wanted_taco(mix, "suadero", "jugoso_sellado") != null, "la sencilla saca del apuro")
+	# Tanque: tres toques; si ya se apagó, la manteca vuelve en segundos y lo avanzado cuenta.
+	var gas := Shift.new(Career.new(), Db.level(3), {"suadero": 5, "tortilla": 9}, 4)
+	gas._schedule.clear()
+	gas.start_event("gas")
+	gas.event_action()
+	gas.event_action()
+	ok(gas.event == "gas" and gas.kitchen.gas_on, "dos toques no bastan y la lumbre sigue")
+	while gas.event != "":
+		gas.tick(0.1)
+	ok(not gas.kitchen.gas_on, "sin cambiarlo a tiempo se apaga")
+	while gas.kitchen.heat > 0.0:
+		gas.kitchen.tick(0.1)
+	gas.event_action()
+	ok(gas.kitchen.gas_on and gas.kitchen.heat >= 0.7, "el tercer toque prende con la manteca caliente")
+	for i in 55:
+		gas.kitchen.tick(0.1)
+	ok(is_equal_approx(gas.kitchen.heat, 1.0), "en 5 segundos está a punto")
 	# Compras y banca.
 	ok(career.purchase({"lengua": 999}).is_empty() and career.money == Career.START_MONEY, "sin dinero no hay mandado")
 	var st := career.purchase({"suadero": 10, "tortilla": 20})

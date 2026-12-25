@@ -4,6 +4,7 @@ extends Control
 
 const GREET := ["¿Qué va a llevar, joven?", "Pásele, ¿de qué le doy?", "¿De qué va a querer, güerita?", "¿Con todo, jefe?"]
 
+const TANK_STEPS := ["1 de 3 · Toca: cierra la llave", "2 de 3 · Toca: cambia el tanque", "3 de 3 · Toca: préndele"]
 const EDGE := 100.0        ## nada que se toque queda en la mera orilla
 
 signal skip_practice
@@ -34,8 +35,7 @@ var _event_title: Label
 var _event_text: Label
 var _event_bar: ProgressBar
 var _event_row: HBoxContainer
-var _hold := 0.0
-var _holding := false
+var _tank: Label                     ## el paso del tanque que sigue
 var _swipe_from := Vector2.ZERO
 var _prices: PanelContainer
 
@@ -116,7 +116,10 @@ func _build_event() -> void:
 	_event_row = Ui.hbox(10)
 	_event_row.add_child(Ui.button("Guardar todo (12 s)", func() -> void: shift.event_action("esconder"), 24))
 	_event_row.add_child(Ui.button("Darle su «refresco» ($%d)" % int(Shift.BRIBE), func() -> void: shift.event_action("mochada"), 24, Ui.NARANJA))
-	for n: Control in [_event_title, _event_text, _event_bar, _event_row]:
+	_tank = Ui.label("", 32, Ui.TINTA, true)
+	_tank.add_theme_stylebox_override("normal", Ui.box(Ui.FOSFO, 6, 16, 14))
+	_tank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for n: Control in [_event_title, _event_text, _tank, _event_bar, _event_row]:
 		if n is Label:
 			n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(n)
@@ -175,13 +178,6 @@ func _process(dt: float) -> void:
 	if _event.visible:
 		_event_bar.value = shift.event_left
 		_event.position = Vector2((size.x - _event.size.x) * 0.5, size.y * 0.27)
-		if _holding and _gas_job():
-			_hold += dt
-			_event_text.text = "Cambiando el tanque… %d%%" % int(_hold / 2.2 * 100.0)
-			if _hold >= 2.2:
-				_holding = false
-				shift.event_action()
-				_event.visible = false
 
 ## La lista va arriba a la derecha, que ahí solo se lee; la basura, a un paso del tronco.
 func _place_side() -> void:
@@ -234,9 +230,6 @@ func _place_bubbles(dt: float) -> void:
 		var b: Bubble = _bubbles[row[i]]
 		b.reset_size()
 		b.position = Vector2(xs[i], 8)
-
-func _gas_job() -> bool:
-	return shift.event == "gas" or shift.event == "" and not shift.kitchen.gas_on
 
 func _missing_stock(c: Customer) -> bool:
 	return shift.is_missing_stock(c)
@@ -300,29 +293,45 @@ func _on_event_started(id: String) -> void:
 		show_hint(e["titulo"])
 		return
 	_event_title.text = e["titulo"]
-	_event_text.text = e["texto"] + {"swipe": "  Desliza aquí x%d." % int(e["veces"]), "hold": "  Mantén presionado aquí.", "tap": ""}[e["gesto"]]
+	_event_text.text = e["texto"] + {"swipe": "  Desliza aquí x%d." % int(e["veces"]), "steps": "", "tap": ""}[e["gesto"]]
 	_event_row.visible = id == "inspector"
 	_event_bar.max_value = shift.event_left
+	_event_bar.visible = true
+	_show_tank()
 	_event.visible = true
-	_event.reset_size()
-	_hold = 0.0
 
 func _on_event_ended(id: String, ok: bool) -> void:
 	show_hint(Db.events[id]["exito" if ok else "falla"])
 	if not shift.kitchen.gas_on:
 		_event_row.visible = false
 		_event_title.text = "¡Sin gas!"
-		_event_text.text = "Mantén presionado aquí para cambiar el tanque."
+		_event_text.text = "Cámbialo y la manteca agarra calor luego luego."
+		_event_bar.visible = false
+		_event.visible = true
+		_show_tank()
 		return
 	_event.visible = false
 	Sfx.play("coin" if ok else "fail")
 
+## Un toque en cualquier parte del letrero hace el paso que sigue.
+func _turn_tank() -> void:
+	Sfx.play(["lid", "bottle", "sizzle_drop"][mini(shift.gas_steps, 2)])
+	Input.vibrate_handheld(20)
+	shift.event_action()
+	_show_tank()
+
+func _show_tank() -> void:
+	_tank.visible = shift.needs_tank()
+	if _tank.visible:
+		_tank.text = TANK_STEPS[mini(shift.gas_steps, 2)]
+	_event.reset_size()
+
 func _on_event_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
-		_holding = e.pressed
-		if e.pressed:
+		if e.pressed and shift.needs_tank():
+			_turn_tank()
+		elif e.pressed:
 			_swipe_from = e.position
-			_hold = 0.0
 		elif shift.event != "" and Db.events[shift.event]["gesto"] == "swipe" and _swipe_from.distance_to(e.position) > 90.0:
 			shift.event_action()
 			Input.vibrate_handheld(20)

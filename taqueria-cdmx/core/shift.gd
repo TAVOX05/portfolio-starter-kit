@@ -44,6 +44,7 @@ var busy := 0.0              ## fuiste por cambio o guardaste el puesto: manos o
 var event := ""
 var event_left := 0.0
 var event_progress := 0
+var gas_steps := 0           ## cierra, cambia, prende: lo avanzado no se pierde
 var blackout := 0.0
 var encore := 0
 var encore_left := 0.0
@@ -389,13 +390,25 @@ func start_event(id: String) -> void:
 				return
 	event = id
 	event_progress = 0
+	if id == "gas":
+		gas_steps = 0
 	event_left = float(Db.events[id]["seg"]) * (float(kitchen.fx.get("gas_tiempo", 1.0)) if id == "gas" else 1.0)
 	event_started.emit(id)
 
+func needs_tank() -> bool:
+	return event == "gas" or event == "" and not kitchen.gas_on
+
 ## Un gesto del jugador contra el evento en curso. `choice` solo aplica al inspector.
 func event_action(choice := "") -> void:
-	if event == "" and not kitchen.gas_on:
-		kitchen.gas_on = true      # cambiaste el tanque tarde, pero lo cambiaste
+	if needs_tank():
+		gas_steps += 1
+		if gas_steps < int(Db.events["gas"]["veces"]):
+			return
+		if event == "gas":
+			_resolve_event(true)
+		else:
+			kitchen.relight()      # cambiaste el tanque tarde, pero lo cambiaste
+			event_ended.emit("gas", true)
 		return
 	if event == "":
 		return

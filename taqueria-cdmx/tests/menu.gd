@@ -77,6 +77,17 @@ func _process(dt: float) -> bool:
 		9:
 			if paused or main.shift.time <= _clock_at:
 				return _bad("no se reanuda")
+			main.shift.start_event("gas")
+			_clock_at = main.shift.time
+			_step = 20
+		20:                      # el tanque se cambia con tres toques en el letrero
+			if main.shift.event == "gas":
+				if main.shift.time - _clock_at > 4.0:
+					return _bad("el tanque no se deja cambiar")
+				tap(main.hud._event.get_global_rect().get_center())
+				return false
+			if not main.shift.kitchen.gas_on or main.hud._event.visible or main.shift.gas_steps != 3:
+				return _bad("el tanque quedó a medias")
 			main.shift.kitchen.drop_meat("suadero")
 			tap((main.hud.get_node("Pausa") as Control).get_global_rect().get_center())
 			_step = 10

@@ -11,6 +11,7 @@ const FRY := ["suadero", "longaniza", "tripa"]
 const TORTILLA_WARM := 2.2
 const TORTILLA_BURN := 16.0
 const COMAL_SLOTS := 6
+const RELIGHT_HEAT := 0.75
 const PINA_CATCH := Vector2(0.62, 0.88)   ## ventana para cachar, en segundos de vuelo
 
 class Tortilla:
@@ -74,6 +75,11 @@ func tick(dt: float) -> void:
 		if _chalan_timer > 2.5 and comal.size() < 3:
 			_chalan_timer = 0.0
 			put_tortilla(false)
+
+## Tanque nuevo: la manteca no arranca de cero, en unos segundos ya está a punto.
+func relight() -> void:
+	gas_on = true
+	heat = maxf(heat, RELIGHT_HEAT)
 
 # --- Choricera -------------------------------------------------------------
 

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Captura las pantallas del juego con estado preparado.
-##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,toma0..toma5,bienvenida,pausa,tutorial,tutorial2,mercado,turno,cobro,evento,ultima,corte]
+##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,toma0..toma5,bienvenida,pausa,tutorial,tutorial2,mercado,turno,cobro,evento,gas,ultima,corte]
 var main: Node
 var _dir := "."
 var _todo: Array = ["mercado", "turno", "cobro", "evento", "ultima", "corte"]
@@ -118,6 +118,11 @@ func _stage(id: String) -> void:
 		"evento":
 			main.hud._cobro.close()
 			s.start_event("lluvia")
+		"gas":
+			main.hud._cobro.close()
+			s.start_event("gas")
+			s.event_action()
+			main.hud._show_tank()
 		"ultima":
 			main.hud._event.visible = false
 			main.result.ask_encore(s)
