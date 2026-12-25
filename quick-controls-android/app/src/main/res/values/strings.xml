@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Quick Controls</string>
+    <string name="widget_name">Controles rápidos</string>
+    <string name="widget_description">Tarjeta y NFC, grabadora instantánea y modo noche total.</string>
+
+    <string name="tile_wallet">Tarjeta</string>
+    <string name="tile_record">Grabar</string>
+    <string name="tile_recording">Grabando</string>
+    <string name="tile_night">Noche</string>
+
+    <string name="cd_wallet_on">Abrir Google Wallet. NFC activado</string>
+    <string name="cd_wallet_off">Activar NFC. NFC desactivado</string>
+    <string name="cd_record_start">Iniciar grabación de audio</string>
+    <string name="cd_record_stop">Detener y guardar la grabación</string>
+    <string name="cd_night_on">Activar modo noche total</string>
+    <string name="cd_night_off">Desactivar modo noche y restaurar el sonido</string>
+
+    <string name="recording_channel">Grabación en curso</string>
+    <string name="recording_title">Grabando audio</string>
+    <string name="recording_text">Se guardará en Music/QuickRecordings</string>
+    <string name="recording_stop">Detener</string>
+
+    <string name="toast_recording_saved">Grabación guardada en Music/QuickRecordings</string>
+    <string name="toast_recording_discarded">La grabación fue demasiado corta y no se guardó</string>
+    <string name="toast_recording_failed">No se pudo usar el micrófono</string>
+    <string name="toast_microphone_needed">Abre Quick Controls y permite el micrófono</string>
+    <string name="toast_dnd_needed">Abre Quick Controls y permite el acceso a No molestar</string>
+    <string name="toast_night_failed">El sistema no aplicó el silencio total</string>
+    <string name="toast_nfc_missing">Este teléfono no tiene NFC</string>
+    <string name="toast_wallet_missing">Google Wallet no está instalado</string>
+
+    <string name="setup_title">Quick Controls</string>
+    <string name="setup_subtitle">Concede estos permisos una vez y usa todo desde el widget.</string>
+    <string name="setup_required">PERMISOS</string>
+    <string name="setup_optional">OPCIONAL</string>
+    <string name="setup_mic_title">Micrófono</string>
+    <string name="setup_mic_body">Necesario para la grabadora.</string>
+    <string name="setup_notifications_title">Notificaciones</string>
+    <string name="setup_notifications_body">Muestra la grabación en curso con su botón Detener.</string>
+    <string name="setup_dnd_title">Acceso a No molestar</string>
+    <string name="setup_dnd_body">Necesario para el modo noche.</string>
+    <string name="setup_nfc_title">Activación directa de NFC</string>
+    <string name="setup_nfc_body">Se concede por ADB. Sin él, el botón abre los ajustes de NFC.</string>
+    <string name="setup_alarm_warning">El modo noche usa el silencio total de Android: las alarmas tampoco suenan mientras está activo.</string>
+    <string name="setup_allow">Permitir</string>
+    <string name="setup_granted">Concedido</string>
+    <string name="setup_not_granted">No concedido</string>
+</resources>

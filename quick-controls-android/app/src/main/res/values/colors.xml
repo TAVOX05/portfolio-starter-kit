@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Acentos iOS (variante oscura) -->
+    <color name="ios_blue">#FF0A84FF</color>
+    <color name="ios_red">#FFFF453A</color>
+    <color name="ios_indigo">#FF5E5CE6</color>
+
+    <!-- Vidrio: #RRGGBB con canal alfa delante -->
+    <color name="glass_top">#B34A4A4F</color>
+    <color name="glass_bottom">#99242426</color>
+    <color name="glass_border">#26FFFFFF</color>
+
+    <!-- Mosaico en reposo -->
+    <color name="tile_idle">#2EFFFFFF</color>
+</resources>
