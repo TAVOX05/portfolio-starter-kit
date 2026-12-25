@@ -23,17 +23,26 @@ func _process(dt: float) -> bool:
 	var sfx: Node = root.get_node("Sfx")
 	match _step:
 		0:
-			if main.title.visible and sfx._music.playing and press("Música: sí"):
-				_step = 1
+			if main.title.visible and sfx._music.playing:
+				if main.view.get_viewport().get_camera_3d() != main.cinema or not main.view._crew.visible:
+					return _bad("el inicio no trae sus tomas ni su taquero")
+				var heard := {}
+				for i in sfx.SONGS.size():      # las tres rolas van en rueda
+					heard[sfx.song_title()] = true
+					sfx._music.finished.emit()
+				if heard.size() != 3 or not sfx._music.playing:
+					return _bad("las canciones no rotan: %s" % str(heard.keys()))
+				if press("Suena: "):
+					_step = 1
 		1:
 			if sfx._music.playing or sfx.music_on:
 				return _bad("la música no se apaga")
-			press("Música: no")
+			press("Música apagada")
 			_step = 2
 		2:
 			if not sfx._music.playing:
 				return _bad("la música no regresa")
-			press("Abrir el changarro")
+			press("¡Pásele!")
 			_step = 3
 		3:
 			press("Ya sé, al mercado")
@@ -43,8 +52,10 @@ func _process(dt: float) -> bool:
 				_step = 5
 		5:
 			if main.running and main.shift.time > 3.0:
-				if "cumbia" not in sfx._song:
-					return _bad("no suena la cumbia")
+				if not sfx._music.playing or sfx._song != "noche_en_san_felipe":
+					return _bad("no suena la rola del turno")
+				if main.view.get_viewport().get_camera_3d() != main.view.camera or main.view._crew.visible:
+					return _bad("la cámara del inicio se quedó en el turno")
 				_basket_money = main.career.money
 				tap((main.hud.get_node("Pausa") as Control).get_global_rect().get_center())
 				_step = 6
@@ -77,7 +88,7 @@ func _process(dt: float) -> bool:
 				return _bad("no regresa al inicio")
 			if main.career.money != _basket_money or int(main.career.carry.get("suadero", 0)) < 10 or main.career.help:
 				return _bad("se perdió el mandado o el ajuste: %s" % main.career.carry)
-			press("Abrir el changarro")
+			press("¡Pásele!")
 			_step = 12
 		12:
 			if main.market.visible or main._card.visible:

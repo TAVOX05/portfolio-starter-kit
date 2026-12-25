@@ -1,6 +1,6 @@
 extends SceneTree
 ## Captura las pantallas del juego con estado preparado.
-##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,bienvenida,pausa,tutorial,tutorial2,mercado,turno,cobro,evento,ultima,corte]
+##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,toma0..toma5,bienvenida,pausa,tutorial,tutorial2,mercado,turno,cobro,evento,ultima,corte]
 var main: Node
 var _dir := "."
 var _todo: Array = ["mercado", "turno", "cobro", "evento", "ultima", "corte"]
@@ -19,16 +19,17 @@ func _initialize() -> void:
 
 func _process(_dt: float) -> bool:
 	if main.curtain.visible:
-		if Time.get_ticks_msec() < 25000:
+		if Time.get_ticks_msec() < (75000 if "toma" in str(_todo) or "inicio" in _todo else 25000):
 			main._calm = 0.0
 		return false
 	if _now != "":
 		_settle += 1
 		main.running = false
-		if _settle < 4:
+		root.scaling_3d_scale = 1.0      # Ritmo la baja porque aquí no hay GPU
+		if _settle < (8 if _now.begins_with("toma") else 4):
 			return false
 		root.get_texture().get_image().save_png("%s/%s.png" % [_dir, _now])
-		print("captura ", _now, " ", Time.get_ticks_msec())
+		print("captura %s · %d dibujos · %d triángulos · %d MB de texturas" % [_now, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576])
 		_now = ""
 	if _todo.is_empty():
 		OS.kill(OS.get_process_id())
@@ -39,7 +40,7 @@ func _process(_dt: float) -> bool:
 	return false
 
 func _clear() -> void:
-	main.title.visible = false
+	main._close_title()
 	if main._card != null:
 		main._card.visible = false
 
@@ -48,7 +49,21 @@ func _stage(id: String) -> void:
 		_clear()
 		main.market.open(main.career)
 		return
-	if id == "inicio":
+	if id.begins_with("toma"):          # toma0, toma1… : la pantalla de inicio en cada escena
+		if not main.title.visible:
+			main._open_title()
+		main.title._t = 3.0
+		main.cinema.start(int(id.trim_prefix("toma")), 0.5)
+		main.cinema.set_process(false)
+		return
+	if id == "inicio":                   # con partida empezada salen todas las cartulinas
+		main.career.day = 4
+		main.career.money = 1250.0
+		main.career.reputation = 40
+		main._open_title()
+		main.title._t = 3.0
+		main.cinema.start(1, 0.8)
+		main.cinema.set_process(false)
 		return
 	if id == "bienvenida":
 		main._play()

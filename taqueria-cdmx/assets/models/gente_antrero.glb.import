@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://xbmusm2pexf7"
-path="res://.godot/imported/clientes.glb-6ad982977f58ff5d23df7c883e2cce7a.scn"
+uid="uid://b6x84x7huts7f"
+path="res://.godot/imported/gente_antrero.glb-ded2eb70cf799a8a2c98d5218651c88e.scn"
 
 [deps]
 
-source_file="res://assets/models/clientes.glb"
-dest_files=["res://.godot/imported/clientes.glb-6ad982977f58ff5d23df7c883e2cce7a.scn"]
+source_file="res://assets/models/gente_antrero.glb"
+dest_files=["res://.godot/imported/gente_antrero.glb-ded2eb70cf799a8a2c98d5218651c88e.scn"]
 
 [params]
 

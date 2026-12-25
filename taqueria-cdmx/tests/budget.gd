@@ -1,0 +1,61 @@
+extends SceneTree
+## Presupuesto gráfico de cada toma del inicio y del turno lleno. Falla si alguna se pasa.
+## El límite es para la escena 3D con sus sombras; la interfaz 2D se cuenta aparte.
+##   godot --path . --rendering-method mobile --resolution 1600x720 -s tests/budget.gd
+const MAX_DRAWS := 120
+const MAX_TRIS := 300000
+const MAX_TEX := 120
+var main: Node
+var _i := -1
+var _wait := 0
+var _bad := false
+
+func _initialize() -> void:
+	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+
+func _process(_dt: float) -> bool:
+	if main.curtain.visible:
+		if main._frame < 14:
+			main._calm = 0.0
+		return false
+	for r in root.find_children("*", "Ritmo", true, false):
+		r.set_process(false)
+	root.scaling_3d_scale = 1.0
+	_wait += 1
+	if _i >= 0 and _wait < 5:
+		return false
+	if _i >= 0:
+		var rs := RenderingServer
+		var vp := root.get_viewport_rid()
+		var count := func(kind: int, what: int) -> int: return rs.viewport_get_render_info(vp, kind, what)
+		var calls := rs.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME
+		var prims := rs.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME
+		var scene: int = count.call(rs.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, calls)
+		var shadow: int = count.call(rs.VIEWPORT_RENDER_INFO_TYPE_SHADOW, calls)
+		var canvas: int = count.call(rs.VIEWPORT_RENDER_INFO_TYPE_CANVAS, calls)
+		var draws := scene + shadow
+		var tris: int = count.call(rs.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, prims) + count.call(rs.VIEWPORT_RENDER_INFO_TYPE_SHADOW, prims)
+		var tex := rs.get_rendering_info(rs.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576
+		var over := draws > MAX_DRAWS or tris > MAX_TRIS or tex > MAX_TEX
+		_bad = _bad or over
+		print("PRESUPUESTO %s: %d dibujos (%d de sombra) + %d de interfaz, %d triángulos, %d MB%s" % ["toma %d" % _i if _i < Cinema.SHOTS.size() else "turno", draws, shadow, canvas, tris, tex, "  << SE PASA" if over else ""])
+	_i += 1
+	_wait = 0
+	if _i < Cinema.SHOTS.size():
+		main.cinema.start(_i, 0.5)
+		main.cinema.set_process(false)
+		return false
+	if _i == Cinema.SHOTS.size():
+		main._close_title()
+		main.career.day = 6
+		main._start_shift({"tortilla": 0})
+		main.shift.kitchen.stock = {"suadero": 14, "longaniza": 12, "tripa": 10, "pastor": 20, "cabeza": 8, "lengua": 4, "tortilla": 60, "refresco": 12}
+		Showcase.fill(main.shift)
+		for c in main.shift.customers:
+			(main.view._seats[c] as Node3D).position = Vector3(Layout.SEATS[c.seat], 0, Layout.SEAT_Z)
+		main.running = false
+		return false
+	print("presupuesto: ", "SE PASA" if _bad else "todo bien")
+	OS.kill(OS.get_process_id())
+	return true

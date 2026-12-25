@@ -1,14 +1,13 @@
 [gd_scene load_steps=9 format=3]
 
+[ext_resource type="Texture2D" path="res://assets/ui/titulo.png" id="titulo"]
 [ext_resource type="Script" path="res://scenes/main.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/puesto.tscn" id="2"]
 [ext_resource type="Script" path="res://view/touch_input.gd" id="3"]
 [ext_resource type="Script" path="res://ui/hud.gd" id="4"]
 [ext_resource type="Script" path="res://ui/market_screen.gd" id="5"]
 [ext_resource type="Script" path="res://ui/result_screen.gd" id="6"]
-[ext_resource type="FontFile" path="res://assets/fonts/PassionOne-Bold.woff2" id="7"]
-
-[ext_resource type="Script" path="res://ui/title_screen.gd" id="8"]
+[ext_resource type="Script" path="res://ui/title_screen.gd" id="7"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1")
@@ -30,7 +29,7 @@ script = ExtResource("5")
 script = ExtResource("6")
 
 [node name="Inicio" type="Control" parent="Capa"]
-script = ExtResource("8")
+script = ExtResource("7")
 
 [node name="Cortina" type="ColorRect" parent="Capa"]
 anchors_preset = 15
@@ -38,18 +37,19 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 color = Color(0.03, 0.03, 0.035, 1)
 
-[node name="Titulo" type="Label" parent="Capa/Cortina"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_colors/font_color = Color(0.862, 0.949, 0.227, 1)
-theme_override_fonts/font = ExtResource("7")
-theme_override_font_sizes/font_size = 84
-theme_override_constants/line_spacing = -18
-text = "La Última y
-Nos Vamos"
+[node name="Titulo" type="TextureRect" parent="Capa/Cortina"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -405.0
+offset_top = -200.0
+offset_right = 405.0
+offset_bottom = 122.0
+expand_mode = 1
+stretch_mode = 5
+texture = ExtResource("titulo")
 
 [node name="Carga" type="Label" parent="Capa/Cortina"]
 anchors_preset = 12

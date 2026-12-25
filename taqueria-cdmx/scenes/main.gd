@@ -20,8 +20,10 @@ var _pause: PanelContainer
 var _card: PanelContainer
 var _help_button: Button
 var _music_button: Button
+var cinema: Cinema
 var _backdrop: Shift             ## el puesto lleno que se ve detrás del inicio
 var _warm := 0.0
+var _frame := 0
 var _calm := 0.0
 var _last_pipes := -1
 
@@ -35,6 +37,10 @@ func _ready() -> void:
 	title.play.connect(_play)
 	title.practice.connect(_start_practice)
 	title.leave.connect(func() -> void: get_tree().quit())
+	cinema = Cinema.new()
+	view.add_child(cinema)
+	view.camera.make_current()
+	cinema.cut.connect(title.veil)
 	title.restart.connect(func() -> void: _reset_career(); title.open(career))
 	market.back.connect(_open_title)
 	hud.pause_pressed.connect(_set_paused.bind(true))
@@ -46,6 +52,7 @@ func _ready() -> void:
 	result.restart.connect(_restart)
 	_build_pause()
 	_load_game()
+	view.show_crew(true)
 	# Un puesto lleno detrás de la cortina obliga a compilar cada pipeline una vez.
 	_show_backdrop()
 
@@ -54,6 +61,7 @@ func _process(dt: float) -> void:
 		_warm_up(dt)
 	if title.visible:
 		_backdrop.kitchen.trompo.tick(dt, 0.0, false)      # el trompo gira, nada se quema
+		Sfx.update_kitchen(_backdrop.kitchen, null)
 	if not running:
 		return
 	shift.tick(minf(dt, 0.1))
@@ -63,6 +71,13 @@ func _process(dt: float) -> void:
 
 func _warm_up(dt: float) -> void:
 	_warm += dt
+	# Cada toma del inicio y la vista del taquero pasan por la cortina: así nada se compila a la vista.
+	var lap := _frame % (Cinema.SHOTS.size() + 1)
+	_frame += 1
+	if lap < Cinema.SHOTS.size():
+		cinema.start(lap, 0.5)
+	else:
+		view.camera.make_current()
 	var pipes := 0
 	for info: int in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW]:
 		pipes += RenderingServer.get_rendering_info(info)
@@ -77,15 +92,31 @@ func _show_backdrop() -> void:
 	_backdrop = Showcase.make_shift()
 	view.bind(_backdrop)
 	Showcase.fill(_backdrop)
+	for i in _backdrop.kitchen.trompo.faces.size():      # dorado parejo: aquí no se quema nada
+		_backdrop.kitchen.trompo.faces[i] = 0.58 + 0.10 * sin(i * 2.3)
+	for i in _backdrop.customers.size():        # unos ya comen, los demás esperan
+		_backdrop.customers[i].phase = Customer.Phase.EATING if i % 2 == 0 else Customer.Phase.WAITING
 
 func _open_title() -> void:
 	market.visible = false
 	hud.visible = false
-	Sfx.music("organillo", -12.0)
+	Sfx.music(-9.0)
+	view.show_crew(true)
+	cinema.start()
 	title.open(career)
 
-func _play() -> void:
+## Se acaba la función: regresa la cámara del taquero.
+func _close_title() -> void:
+	if not title.visible:
+		return
 	title.visible = false
+	cinema.stop()
+	view.show_crew(false)
+	view.camera.make_current()
+	Sfx.stop_ambience()
+
+func _play() -> void:
+	_close_title()
 	if career.day == 1 and "tutorial" not in career.learned:
 		_show_card("Bienvenido al puesto", ["Tu compadre te enseña con dos clientes tranquilos.", "Sin reloj y sin dinero de por medio: aquí nada se quema."],
 			[["Enséñame", _start_practice], ["Ya sé, al mercado", _skip_tutorial]])
@@ -93,8 +124,8 @@ func _play() -> void:
 		_open_market()
 
 func _open_market() -> void:
-	title.visible = false
-	Sfx.music("organillo", -18.0)
+	_close_title()
+	Sfx.music(-15.0)
 	market.open(career)
 
 func _start_shift(basket: Dictionary) -> void:
@@ -108,8 +139,8 @@ func _start_shift(basket: Dictionary) -> void:
 
 func _run(p_shift: Shift) -> void:
 	market.visible = false
-	title.visible = false
-	Sfx.music("cumbia_2" if p_shift.level["turno"] == "antro" or int(p_shift.level["dia"]) % 2 == 0 else "cumbia_1")
+	_close_title()
+	Sfx.music(Sfx.MUSIC_DB, Sfx.SONGS.keys()[int(p_shift.level["dia"]) % Sfx.SONGS.size()])      # cada día abre con otra rola
 	shift = p_shift
 	view.bind(shift)
 	touch.cancel_all()

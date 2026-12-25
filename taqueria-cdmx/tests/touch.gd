@@ -76,7 +76,7 @@ func _process(dt: float) -> bool:
 			elif main.market.visible:
 				press("Abrir el puesto")
 			else:
-				if not press("Abrir el changarro"):
+				if not press("¡Pásele!"):
 					press("Ya sé, al mercado")
 		"turno":
 			if main.running:

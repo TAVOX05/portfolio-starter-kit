@@ -27,6 +27,8 @@ static func get_mat(id: String) -> Material:
 	return _cache[id]
 
 static func _make(id: String) -> Material:
+	if id.begins_with("M_gente_"):
+		return _person(id.trim_prefix("M_gente_"))
 	match id:
 		"M_carne": return meat()
 		"M_manteca": return _shader("manteca", "")
@@ -55,6 +57,15 @@ static func _make(id: String) -> Material:
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 			return m
 		"M_tela": return _pbr("tela", Color(0.16, 0.19, 0.26))
+		"M_machete": return _flat(Color(0.62, 0.64, 0.66), 0.30, 0.55)
+		"M_mandil": return _pbr("tela", Color(1.25, 1.22, 1.15), 1.9)
+		"M_gorra": return _pbr("tela", Color(0.42, 0.03, 0.03), 1.5)
+		"M_bigote": return _flat(Color(0.022, 0.016, 0.013), 0.85)
+		"M_taco":
+			var m := _pbr("tortilla", Color(0.95, 0.86, 0.66), 1.6)
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			return m
+		"M_taco_carne": return _pbr("carne", Color(0.62, 0.33, 0.20), 0.9)
 		"M_piel": return _flat(Color(0.50, 0.30, 0.20), 0.50)
 		"M_pelo": return _flat(Color(0.018, 0.013, 0.010), 0.55)
 		"M_pelaje": return _pbr("carne", Color(0.42, 0.28, 0.15), 1.5)
@@ -139,4 +150,27 @@ static func _glow(c: Color, energy: float) -> StandardMaterial3D:
 	m.emission_enabled = true
 	m.emission = c
 	m.emission_energy_multiplier = energy
+	return m
+
+static func _person(id: String) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	var path := "res://assets/textures/gente/%s.png"
+	m.albedo_texture = load(path % id)
+	m.roughness = 0.9
+	if id.ends_with("_piel"):
+		m.roughness = 0.52
+		m.metallic_specular = 0.42
+		m.rim_enabled = true          # la piel deja pasar un poco de luz en el contorno
+		m.rim = 0.22
+		m.rim_tint = 0.8
+	elif id.ends_with("_ropa"):
+		m.normal_enabled = true
+		m.normal_texture = load(path % (id + "_n"))
+		m.normal_scale = 1.2
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	else:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.42
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.roughness = 0.6
 	return m

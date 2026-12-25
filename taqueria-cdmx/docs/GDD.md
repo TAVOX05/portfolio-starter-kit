@@ -87,7 +87,7 @@ Todo se juega con toques. Cada toque sabe a qué plato va: usa los pedidos pendi
 
 **Refrescos.** Desde el día 2, unos cuatro de cada diez clientes piden de cola, toronja o manzana. Cuestan $11 y se venden en $22; lo que sobra se guarda completo para mañana. El Chalán los sirve solo.
 
-**Inicio y pausa.** El juego abre con el puesto prendido al fondo y cuatro opciones: abrir, tutorial, música y salir. Con partida empezada también deja empezar de cero, con doble toque. El botón de pausa está abajo a la izquierda; detiene todo y permite cambiar ayuda y música o volver al inicio. Volver pierde el turno, no el mandado.
+**Inicio y pausa.** El juego abre como una película de la taquería: seis tomas lentas que se van turnando (la calle con la clientela de espaldas, el taquero picando, las caras del otro lado de la barra, el trompo, la choricera y la esquina). Están en `view/cinema.gd` y son el puesto de verdad, no un video. Encima va el rótulo pintado, una cartulina de estrella que dice «¡Pásele!» y abre el puesto, y otras colgadas con pinzas de un cable: «Aprende a taquear», «Ya me voy» y, con partida empezada, «Empezar de cero», con doble toque. La música es un disco que gira: al tocar el nombre de la canción se apaga y «Otra rola» cambia. El botón de pausa está abajo a la izquierda; detiene todo y permite cambiar ayuda y música o volver al inicio. Volver pierde el turno, no el mandado.
 
 **Lista «Siguen».** Arriba a la derecha salen los próximos cinco tacos en orden de llegada: carne, término, verdura, copia y salsas. Descuenta lo que ya está en los platos y avisa «¡Entrega!» cuando el pedido está completo. La franja de color de cada renglón es la misma del globo del cliente. La lógica está en `core/taco_queue.gd`.
 
@@ -273,22 +273,23 @@ Curva de rugosidad: 0.22 en la manteca, 0.35 al dorar, 0.85 en carbón.
 - Foco cálido colgado (única luz omni con sombra) contra noche fría y luz de poste sobre banqueta mojada.
 - Lumbre naranja del trompo, que parpadea con ruido y baja con la perilla.
 - Una sonda de reflejos que se captura una vez. El renderer Mobile no tiene SSR: los charcos usan esa sonda más rugosidad.
-- La cámara es la del taquero. Encuadra manos y torso; las caras quedan fuera para no caer en muñecos de cera.
+- La cámara es la del taquero. Encuadra manos y torso; las caras casi no se ven detrás de los pedidos. En las tomas del inicio sí salen, con desenfoque y luz cálida.
+- **Gente.** Un taquero y cinco clientes con esqueleto, ropa y animación: esperan recargados en la barra, comen con el taco en la mano y el taquero pica en el tronco. `tools/blender/build_people.py` los arma y `view/person.gd` los anima.
 
 ### Presupuesto
 
 | Concepto | Límite | Medido |
 |---|---|---|
-| Draw calls por cuadro | 120 | **101** |
-| Triángulos por cuadro, con pasadas de sombra | 300 000 | **241 419** |
-| Memoria de texturas | 120 MB | **81.5 MB** |
-| Memoria de video total | 200 MB | **113.9 MB** |
+| Draw calls por cuadro | 120 | **108** en el turno, **99** en la toma más cargada |
+| Triángulos por cuadro, con pasadas de sombra | 300 000 | **241 227** en la toma más cargada, 222 778 en el turno |
+| Memoria de texturas | 120 MB | **111 MB** |
+| Memoria de video total | 200 MB | **124.3 MB** |
 | Cuadros por segundo | 60 | **Sin medir en teléfono** |
 
-Medido en Godot 4.7.2 con el renderer Mobile a 1600x720, puesto lleno y cuatro clientes, sobre un Vulkan por software. Conteos y memoria son válidos ahí; los FPS no, y hay que medirlos en un Snapdragon.
+Medido en Godot 4.7.2 con el renderer Mobile a 1600x720, puesto lleno y cuatro clientes, sobre un Vulkan por software. `tests/budget.gd` mide el turno y cada toma del inicio y falla si alguna se pasa. Los draw calls son de la escena 3D con sombras; la interfaz 2D suma aparte unos 26 en el inicio y 102 en el turno. Conteos y memoria son válidos ahí; los FPS no, y hay que medirlos en un Snapdragon.
 
 - **Instanciado:** carne, cebolla, cilantro, tortillas, piña y limón son `MultiMesh`: cada tipo cuesta un solo draw call aunque haya mil pedazos.
-- **LOD:** los genera el importador de Godot; los clientes usan `lod_bias` 0.8.
+- **LOD:** los genera el importador de Godot; la gente usa `lod_bias` 0.35 y solo la ropa echa sombra. Los trastes chicos de la mesa no se dibujan desde la calle.
 - **Texturas:** ASTC 4x4 (8 bpp) en lo que se ve de cerca: carne, trompo, tortilla, madera y salsa. ETC2 en el entorno. **Godot no exporta ASTC 6x6**, solo 4x4 y 8x8; ETC2 RGB (4 bpp) queda casi igual de ligero que 6x6 (3.56 bpp).
 - **Ritmo estable:** `scenes/ritmo.gd` topa el 3D a 1080 líneas y baja la resolución interna a 85 % y 72 % si el cuadro no llega. La interfaz sigue nítida.
 - **Sin tirones de shaders:** el exportador los precompila (Shader Baker) y una cortina de carga de al menos 4 s dibuja un puesto lleno antes de empezar. Mientras un pipeline compila, Godot pinta con un shader genérico que en Vulkan por software deja la comida negra; hay que revisar en teléfono que la cortina alcance a taparlo.
@@ -331,8 +332,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=4
-version/name="0.4.0"
+version/code=5
+version/name="0.5.0"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="La Última y Nos Vamos"
 package/signed=true
@@ -389,14 +390,14 @@ taqueria-cdmx/
 │   ├── customer.gd             Paciencia y memoria
 │   ├── cash_box.gd             Billetes y monedas reales
 │   └── career.gd               Dinero, fama, mejoras, préstamo, guardado
-├── view/                       puesto_view, layout, swarm, material_lib, touch_input
+├── view/                       puesto_view, layout, swarm, material_lib, touch_input, person, cinema
 ├── ui/                         hud, title_screen, next_list, bubble, coach, overlay, cobro, mercado, corte
 ├── autoload/sfx.gd             Mezcla diegética y música
 ├── scenes/                     main.tscn, puesto.tscn, ritmo.gd
 ├── shaders/                    8 .gdshader
-├── assets/                     models, textures, audio, music, fonts, icon
-├── tools/                      Generadores: Blender, texturas, audio, música
-└── tests/                      unit, touch, guide, menu, follow, balance, capturas, check_apk.sh
+├── assets/                     models, textures, ui, audio, music, fonts, icon
+├── tools/                      Generadores: Blender (puesto y gente), texturas, letreros, audio
+└── tests/                      unit, touch, guide, menu, follow, balance, budget, capturas, check_apk.sh
 ```
 
 ```text
@@ -404,6 +405,7 @@ Main (Node, main.gd)
 ├── Puesto (Node3D, puesto_view.gd)
 │   ├── Ambiente (WorldEnvironment)
 │   ├── Camera (Camera3D)
+│   ├── Cinema (Camera3D del inicio)
 │   ├── Luces: Foco, LumbreTrompo, LuzCliente, Arbotante, Contraluz
 │   ├── ReflejoCalle (ReflectionProbe)
 │   └── Enjambres MultiMesh: Bit, Suadero, Tripa, Longaniza, Tortilla, Cebolla…
@@ -533,7 +535,7 @@ func tick(dt: float) -> void:
 
 El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando está cruda, agudo y crujiente (`sizzle_high_pitch_crisp`) cuando la tripa pasa de 14 s, y áspero cuando se quema. Los audios actuales son sintéticos y las frases chilangas salen en texto; faltan las grabaciones.
 
-**Música.** Tres piezas originales compuestas y sintetizadas en `tools/make_music.py`, sin muestras ni melodías de nadie: un vals de organillo para el inicio y el mercado, una cumbia sonidera en la menor para los días nones y otra rebajada en re menor para los pares y el antro. Pasan por un filtro de bocina de puesto y suenan por debajo de la manteca. Se apagan en el inicio o en la pausa y el ajuste se guarda.
+**Música.** Tres canciones del autor del juego: *El sazón de la esquina*, *Noche en San Felipe* y *Fiesta en la esquina*. La primera abre el inicio; cada día arranca con una distinta y al terminar sigue la otra. Están emparejadas a −16 LUFS y suenan por debajo de la manteca, que es la que avisa cuándo sacar la carne. Se apagan en el inicio o en la pausa y el ajuste se guarda.
 
 ## 5. Reporte del Árbitro Adversarial
 
@@ -555,6 +557,7 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 | **Complicado.** Había que recordar gestos distintos y adivinar el siguiente | Todo con toques y tres puntos numerados. Un robot que solo toca el punto 1 termina los seis días |
 | **Atorado.** Sin tortillas, el cliente esperaba para siempre un taco imposible | «Ya no hay» también aplica a tortillas, y una sencilla saca del apuro |
 | **Promesa falsa.** El Chalán decía vender refrescos y no existían | Hay tres sabores y él los sirve |
+| **Genérico.** El inicio era una lista de botones sobre fondo oscuro y los clientes no tenían cara | Tomas del puesto vivo con gente de verdad, rótulo pintado y cartulinas colgadas |
 
 ## 6. Hoja de Ruta hacia el APK (Vertical Slice)
 

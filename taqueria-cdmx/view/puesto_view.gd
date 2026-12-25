@@ -26,8 +26,9 @@ var _clock := 0.0
 var _chop_anim := 0.0
 var _chop_at := 0
 var _noise_flicker := FastNoiseLite.new()
-var _customers: PackedScene = preload("res://assets/models/clientes.glb")
-var _cloth := {}
+var _crew: Person                       ## el taquero: solo sale en las tomas del inicio, en el turno eres tú
+var _crew_light: SpotLight3D
+var _string_light: OmniLight3D        ## lo que alumbran los foquitos a la gente
 var _glass := {}
 var _pina_mesh: Mesh
 
@@ -45,6 +46,8 @@ func _ready() -> void:
 		else:
 			add_child(root)
 	_place_props()
+	_dress_street()
+	_hide_small_from_street()
 	get_viewport().size_changed.connect(_fit_camera)
 	_fit_camera()
 	_warm_up_steam()
@@ -130,6 +133,93 @@ func _place_props() -> void:
 	for id: String in ["Trompo", "Lona", "Fachada", "Asfalto", "Banqueta", "Cortinas", "PosteCables", "Ventanas"]:
 		if id not in ["Trompo"]:
 			(_nodes[id] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## Los trastes chicos de la mesa quedan detrás de la gente en las tomas de la calle: ahí ni se dibujan.
+func _hide_small_from_street() -> void:
+	for n in find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		var side := (g.global_transform.basis * g.get_aabb().size).abs()
+		if (g is MeshInstance3D and maxf(side.x, maxf(side.y, side.z)) < 0.30 and g.global_position.y > 0.8 and g.global_position.y < 1.5) or (g is MultiMeshInstance3D and g.name != "Foquitos"):
+			g.visibility_range_end = 2.9
+
+## Lo que solo se ve desde la calle: barda rotulada, cenefa y foquitos.
+func _dress_street() -> void:
+	var wall := _sign("barda", Vector2(12.0, 4.1), Vector3(0.2, 2.05, 1.95))
+	var wm := wall.material_override as StandardMaterial3D
+	wm.normal_enabled = true
+	wm.normal_texture = load("res://assets/textures/pared_normal.png")
+	wm.normal_scale = 0.7
+	var strip := _sign("cenefa", Vector2(3.3, 0.32), Vector3(0, 2.0, -1.41))
+	(strip.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	# La tela deja pasar la luz del foco de adentro.
+	(strip.material_override as StandardMaterial3D).emission_enabled = true
+	(strip.material_override as StandardMaterial3D).emission_texture = load("res://assets/textures/cenefa.png")
+	(strip.material_override as StandardMaterial3D).emission_energy_multiplier = 0.32
+	(strip.material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+	var bulbs := MultiMesh.new()
+	bulbs.transform_format = MultiMesh.TRANSFORM_3D
+	var ball := SphereMesh.new()
+	ball.radius = 0.017
+	ball.height = 0.040
+	ball.radial_segments = 10
+	ball.rings = 5
+	bulbs.mesh = ball
+	bulbs.instance_count = 27
+	for i in 27:
+		var t := i / 26.0
+		var sag := 0.05 * absf(sin(t * PI * 4.0))
+		bulbs.set_instance_transform(i, Transform3D(Basis(), Vector3(lerpf(-1.62, 1.62, t), 2.17 - sag, -1.45)))
+	var string := MultiMeshInstance3D.new()
+	string.name = "Foquitos"
+	string.multimesh = bulbs
+	string.material_override = MaterialLib._glow(Color(1.0, 0.72, 0.38), 5.0)
+	string.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(string)
+
+func _sign(tex: String, size: Vector2, at: Vector3) -> MeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = size
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.position = at
+	mi.rotation.y = PI
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/textures/%s.png" % tex)
+	m.roughness = 0.88
+	mi.material_override = m
+	add_child(mi)
+	return mi
+
+## Entra o sale el taquero. Con él en escena, el machete de la mesa lo trae en la mano.
+func show_crew(on: bool) -> void:
+	if on and _crew == null:
+		_crew = Person.create("taquero")
+		_crew.position = Vector3(0.66, 0, 0.71)
+		_crew.rotation.y = PI
+		add_child(_crew)
+		_crew_light = SpotLight3D.new()
+		_crew_light.position = Vector3(0.1, 2.25, -0.75)
+		_crew_light.light_color = Color(1.0, 0.86, 0.68)
+		_crew_light.light_energy = 3.2
+		_crew_light.light_specular = 0.2
+		_crew_light.spot_range = 4.5
+		_crew_light.spot_angle = 64.0
+		add_child(_crew_light)
+		_crew_light.look_at(Vector3(0.4, 1.35, 1.6))
+		_string_light = OmniLight3D.new()
+		_string_light.position = Vector3(0.0, 2.25, -2.3)
+		_string_light.light_color = Color(1.0, 0.74, 0.44)
+		_string_light.light_energy = 1.5
+		_string_light.light_specular = 0.25
+		_string_light.omni_range = 3.6
+		add_child(_string_light)
+	if _crew != null:
+		_crew.visible = on
+		_crew.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+		_crew_light.visible = on
+		_string_light.visible = on
+	(_nodes["Machete"] as Node3D).visible = not on
 
 func _warm_up_steam() -> void:
 	var quad := QuadMesh.new()
@@ -440,38 +530,23 @@ func _lid(k: Kitchen, dt: float) -> void:
 # --- Clientes ------------------------------------------------------------------
 
 func _on_arrived(c: Customer) -> void:
-	var root: Node3D = _customers.instantiate()
-	var pick: String = ["ClienteA", "ClienteB", "ClienteC"][randi() % 3]
-	for n in root.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		var keep := String(mi.name) == pick or (String(mi.name) == "Gafete" and c.archetype == "godin")
-		if not keep:
-			mi.visible = false
-			continue
-		_dress(mi)
-		mi.lod_bias = 0.8
-		for i in mi.mesh.get_surface_count():
-			if mi.mesh.surface_get_material(i).resource_name == "M_tela":
-				mi.set_surface_override_material(i, _cloth_for(c.archetype))
-	root.position = Vector3(Layout.SEATS[c.seat], 0, Layout.SEAT_Z - 1.1)
-	root.rotation.y = (randf() - 0.5) * 0.35
-	add_child(root)
-	_seats[c] = root
-
-func _cloth_for(arch: String) -> Material:
-	if not _cloth.has(arch):
-		var tint: Color = {"godin": Color(0.46, 0.64, 0.90), "crudo": Color(0.36, 0.39, 0.44), "antrero": Color(0.05, 0.05, 0.065),
-			"vecina": Color(0.58, 0.12, 0.24), "taxista": Color(0.22, 0.34, 0.28), "conocedor": Color(0.10, 0.20, 0.40)}[arch]
-		var m := _tinted("M_tela", tint)
-		m.uv1_scale = Vector3(1.0, 1.0, 1.0)
-		_cloth[arch] = m
-	return _cloth[arch]
+	var used: Array = _seats.values().map(func(q: Person) -> String: return q.who)
+	var pick: Array = Person.FOR_ARCH[c.archetype]
+	var free := pick.filter(func(w: String) -> bool: return w not in used)
+	if free.is_empty():      # antes que repetir ropa, que venga cualquiera de los demás
+		free = ["godin", "taxista", "antrero", "vecina", "antrera"].filter(func(w: String) -> bool: return w not in used)
+	var who := Person.create((free if not free.is_empty() else pick).pick_random())
+	who.position = Vector3(Layout.SEATS[c.seat], 0, Layout.SEAT_Z - 1.1)
+	who.rotation.y = (randf() - 0.5) * 0.35
+	add_child(who)
+	_seats[c] = who
 
 func _animate_customer(c: Customer, n: Node3D, dt: float) -> void:
 	var s := float(c.seat) * 1.7
 	var hurry := 1.0 - clampf(c.patience / c.patience_max, 0.0, 1.0)
 	var goal := Vector3(Layout.SEATS[c.seat] + 0.012 * sin(_clock * (0.8 + 2.6 * hurry) + s), 0.004 * sin(_clock * 1.7 + s), Layout.SEAT_Z + 0.02 * sin(_clock * 0.6 + s))
 	n.position = n.position.lerp(goal, minf(1.0, dt * 3.5))
+	(n as Person).act("come" if c.phase == Customer.Phase.EATING else "espera")
 
 func _on_left(c: Customer, _happy: bool) -> void:
 	var n: Node3D = _seats.get(c)

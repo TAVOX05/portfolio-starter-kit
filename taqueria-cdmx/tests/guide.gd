@@ -45,7 +45,7 @@ func _process(dt: float) -> bool:
 			_q.clear()
 			_next_lesson()
 		else:
-			if not press("Abrir el changarro"):
+			if not press("¡Pásele!"):
 				press("Enséñame")
 		return false
 	if _guest.phase == Customer.Phase.WAITING:
