@@ -90,6 +90,8 @@ func _place_props() -> void:
 		"Foco": Vector3(0.10, 1.98, -0.36), "Perro": Vector3(-1.75, 0, -1.9), "Taxi": Vector3(0.6, -0.14, -5.2)}
 	for id: String in at:
 		(_nodes[id] as Node3D).position = at[id]
+	(_nodes["Comal"] as Node3D).scale.x = Layout.COMAL_SCALE
+	($Luces/LumbreTrompo as Node3D).position.x = Layout.TROMPO.x
 	for id: String in ["Charola", "Plato", "Bolsa", "Bote", "SalseraContenido", "Tortilla"]:
 		(_nodes[id] as Node3D).visible = false
 	for m: String in Layout.TRAYS:

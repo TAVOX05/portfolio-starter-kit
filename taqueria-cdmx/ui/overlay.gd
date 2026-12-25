@@ -6,6 +6,7 @@ var view: PuestoView
 var shift: Shift
 var guide := {}                ## paso de Coach que se está señalando
 var trash := Vector2.ZERO
+var carry := {}                ## lo que trae el dedo (TouchInput.carry)
 var _t := 0.0
 
 func _process(dt: float) -> void:
@@ -18,8 +19,22 @@ func _draw() -> void:
 	var a := float(shift.level["anillo"])
 	if a > 0.0:
 		_cook_marks(a)
+	if not carry.is_empty():
+		_carried()
 	if not guide.is_empty():
 		_finger(_at(guide["at"]), guide["kind"], _at(guide["to"]) if guide["to"] != null else Vector2.ZERO)
+
+## Aros donde sí se puede soltar y, arriba del dedo, qué traes en la mano.
+func _carried() -> void:
+	for t: Vector3 in carry["targets"]:
+		var c := view.screen(t)
+		draw_circle(c, 44, Color(Ui.VERDE, 0.16))
+		draw_arc(c, 44 + 3.0 * sin(_t * 7.0), 0, TAU, 36, Ui.VERDE, 5.0, true)
+	var text: String = carry["text"]
+	var w := Ui.title_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+	var at: Vector2 = carry["pos"] + Vector2(-w * 0.5, -88)
+	draw_style_box(Ui.box(Color(0, 0, 0, 0.75), 8, 0, 0), Rect2(at + Vector2(-12, -29), Vector2(w + 24, 40)))
+	draw_string(Ui.title_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Ui.PAPEL)
 
 func _at(p: Variant) -> Vector2:
 	if p is Vector3:

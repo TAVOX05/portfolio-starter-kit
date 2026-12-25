@@ -8,7 +8,8 @@ signal delivered(c: Customer, result: Dictionary)
 signal hint(text: String)
 
 const HOLD_COPIA := 0.32      ## tortilla sostenida = con copia
-const HOLD_GRIP := 0.16       ## menos que esto sobre la manteca es solo mover la carne
+const GRAB_R := 0.15          ## qué tan lejos del pedazo puede caer el dedo
+const CHOP_REST := 0.45       ## tras el último machetazo, un toque ya no pica: sirve
 const TAP_SLOP := 26.0
 
 var view: PuestoView
@@ -84,6 +85,7 @@ func _down(id: int, pos: Vector2) -> void:
 			g["kind"] = "pile"
 			g["pile"] = i
 			g["chopped"] = not k.piles[i].is_empty() and not k.piles[i].is_chopped(k.chop_bonus())
+			g["rested"] = k.piles[i].clock - k.piles[i].last_hit > CHOP_REST
 			if g["chopped"]:
 				_chop(i)
 			return
@@ -92,7 +94,7 @@ func _down(id: int, pos: Vector2) -> void:
 		g["kind"] = "piece"
 		g["piece"] = piece
 		view.held = piece
-		view.held_pos = p + Vector3(0, 0.05, 0)
+		view.held_pos = Layout.pot_slot(piece.slot)
 		return
 	for m: String in Layout.TRAYS:
 		if absf(p.x - Layout.TRAYS[m].x) < 0.115 and absf(p.z - Layout.TRAYS[m].z) < 0.145:
@@ -172,11 +174,13 @@ func _move(id: int, pos: Vector2) -> void:
 			"pile":
 				var hit := _taco_at(q)
 				if hit.x >= 0 and not k.plates[hit.x].tacos[hit.y].is_filled():
-					k.serve_pile(g["pile"], k.plates[hit.x].tacos[hit.y])
+					if k.serve_pile(g["pile"], k.plates[hit.x].tacos[hit.y]):
+						g["served"] = true
 	match g["kind"]:
 		"piece":
 			if g["piece"] in k.pieces:
-				view.held_pos = p + Vector3(0, 0.05, 0)
+				if (g["start"] as Vector2).distance_to(pos) > TAP_SLOP or g.get("out", false):
+					view.held_pos = p + Vector3(0, 0.10, -0.03)   # se asoma arriba del dedo
 				if _flat(p, Layout.POT) > Layout.POT_R and not g.get("out", false):
 					# Salió de la manteca: aquí se congela el término.
 					g["out"] = true
@@ -214,17 +218,15 @@ func _up(id: int, pos: Vector2) -> void:
 			if piece in k.pieces:
 				if trash:
 					k.trash_piece(piece)
-				elif held >= HOLD_GRIP:
-					var target := -1
-					for i in Layout.PILES.size():
-						if _flat(p, Layout.BLOCK + Layout.PILES[i]) < 0.14:
-							target = i
-					k.pull(piece, target)
+				elif moved < TAP_SLOP:
+					_tap_piece(piece)
+				elif g.get("out", false) or _flat(p, Layout.POT) > Layout.POT_R:
+					_drop_piece(piece, p)
 		"pile":
 			if trash:
 				k.trash_pile(g["pile"])
-			elif moved < TAP_SLOP and not g["chopped"]:
-				_chop(g["pile"])
+			elif not g["chopped"] and not g.get("served", false):
+				_serve(g["pile"], -1 if moved < TAP_SLOP else _plate_at(p), moved < TAP_SLOP and not g["rested"])
 		"stack":
 			if moved < TAP_SLOP * 2.0:
 				k.put_tortilla(held >= HOLD_COPIA)
@@ -245,6 +247,74 @@ func _up(id: int, pos: Vector2) -> void:
 			if moved < TAP_SLOP:
 				customer_tapped.emit(g["customer"])
 
+## Un toque basta: si ya está, brinca al tronco; si se quemó, a la basura.
+func _tap_piece(piece: MeatPiece) -> void:
+	var k := shift.kitchen
+	if piece.phase() == "quemada":
+		k.trash_piece(piece)
+		hint.emit("Se quemó. A la basura.")
+	elif piece.cook < CookModel.window(piece.meat, "suave" if piece.meat == "tripa" else "jugoso_sellado").x:
+		hint.emit("Todavía le falta.")
+	else:
+		k.pull(piece, TacoQueue.pile_for(shift, piece.meat))
+
+## Suelta la carne donde sea fuera del cazo: cae en el montón más cercano que la acepte.
+func _drop_piece(piece: MeatPiece, p: Vector3) -> void:
+	var to := -1
+	var d := 0.17
+	for i in Layout.PILES.size():
+		var x := _flat(p, Layout.BLOCK + Layout.PILES[i])
+		if x < d and shift.kitchen.piles[i].accepts(piece.meat):
+			d = x
+			to = i
+	shift.kitchen.pull(piece, to if to >= 0 else TacoQueue.pile_for(shift, piece.meat))
+
+func _serve(pile_i: int, plate: int, too_soon: bool) -> void:
+	var k := shift.kitchen
+	var pile := k.piles[pile_i]
+	if pile.is_empty() or too_soon:
+		return
+	if pile.state not in ChopPile.GOOD_STATES:
+		hint.emit("Esa carne ya no sirve: arrástrala a la basura.")
+		return
+	var taco := TacoQueue.taco_for(shift, pile.kind(), plate)
+	if taco == null:
+		hint.emit("Falta tortilla en el plato.")
+	elif k.serve_pile(pile_i, taco):
+		Input.vibrate_handheld(10)
+
+## Lo que trae el dedo y dónde se puede soltar, para que la pantalla lo marque.
+func carry() -> Dictionary:
+	if shift == null:
+		return {}
+	var k := shift.kitchen
+	for g: Dictionary in _fingers.values():
+		if (g["start"] as Vector2).distance_to(g["last"]) <= TAP_SLOP:
+			continue
+		var out := {"pos": g["last"], "text": "", "targets": []}
+		match g["kind"]:
+			"piece":
+				if g["piece"] not in k.pieces:
+					continue
+				out["text"] = g["piece"].meat
+				for i in k.piles.size():
+					if k.piles[i].accepts(g["piece"].meat):
+						out["targets"].append(Layout.BLOCK + Layout.PILES[i])
+			"pile":
+				if g["chopped"] or k.piles[g["pile"]].is_empty():
+					continue
+				out["text"] = k.piles[g["pile"]].kind()
+				for pi in k.plates.size():
+					for j in k.plates[pi].tacos.size():
+						if not k.plates[pi].tacos[j].is_filled():
+							out["targets"].append(Layout.taco_slot(pi, j))
+			"topping", "extra":
+				out["text"] = {"pina": "piña", "limon": "limones", "salsa_verde": "salsa verde", "salsa_roja": "salsa roja", "salsa_arbol": "salsa de árbol"}.get(g["what"], g["what"])
+			_:
+				continue
+		return out
+	return {}
+
 func _release_trompo(g: Dictionary, pos: Vector2, held: float, moved: float) -> void:
 	var d := pos - (g["start"] as Vector2)
 	if g["pina"] and d.y < -18.0 or g["pina"] and moved < TAP_SLOP:
@@ -259,7 +329,9 @@ func _release_trompo(g: Dictionary, pos: Vector2, held: float, moved: float) -> 
 
 func _piece_at(p: Vector3) -> MeatPiece:
 	var best: MeatPiece = null
-	var d := 0.105
+	var d := GRAB_R
+	if _flat(p, Layout.POT) > Layout.POT_R + 0.01:
+		return null
 	for m in shift.kitchen.pieces:
 		var x := _flat(p, Layout.pot_slot(m.slot))
 		if x < d and m != view.held:

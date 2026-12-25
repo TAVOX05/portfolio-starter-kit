@@ -69,6 +69,9 @@ func _process(dt: float) -> bool:
 	match _stage:
 		"cortina":
 			if main.running:
+				var far := _too_far()
+				if far != "":
+					return _end("muy a la orilla: " + far)
 				_stage = "turno"
 			elif main.market.visible:
 				press("Abrir el puesto")
@@ -87,6 +90,21 @@ func _process(dt: float) -> bool:
 			if main.market.visible:
 				return _end("" if main.career.day == 2 and main.shift.served >= 12 else "números raros")
 	return false
+
+## Nada que se toque puede quedar en el 6 % de las orillas.
+func _too_far() -> String:
+	var v: PuestoView = main.view
+	var spots := {"montón de tortillas": Layout.STACK, "comal": Layout.comal_slot(0), "trompo": Layout.TROMPO + Vector3(0, 0.6, 0), "tapa": Layout.LID_OPEN, "vaporera": Layout.STEAMER}
+	for group: Dictionary in [Layout.TRAYS, Layout.BOWLS, Layout.EXTRAS]:
+		spots.merge(group)
+	for i in 3:
+		spots["plato %d" % i] = Layout.PLATES[i]
+		spots["montón %d" % i] = Layout.BLOCK + Layout.PILES[i]
+	for id: String in spots:
+		var x := v.screen(spots[id]).x / v.get_viewport().get_visible_rect().size.x
+		if x < 0.06 or x > 0.94:
+			return "%s (%.2f)" % [id, x]
+	return ""
 
 func _end(err: String) -> bool:
 	var s: Shift = main.shift
@@ -135,7 +153,7 @@ func _cook() -> void:
 				to = 2
 				drag([v.screen(Layout.BLOCK + Layout.PILES[2]), main.touch.trash_rect.get_center()])
 				return
-			drag([v.screen(Layout.pot_slot(p.slot)), v.screen(Layout.BLOCK + Layout.PILES[to])], 0.2)
+			drag([v.screen(Layout.pot_slot(p.slot)), v.screen(Layout.BLOCK + Layout.PILES[to])], 0.02)   # rápido, como lo hace la gente
 			return
 	var pl := k.plates[0]
 	k.active_plate = 0

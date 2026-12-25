@@ -33,7 +33,7 @@ script = ExtResource("1")
 environment = SubResource("env")
 
 [node name="Camera" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.798636, 0.601815, 0, -0.601815, 0.798636, 0, 1.93, 0.93)
+transform = Transform3D(1, 0, 0, 0, 0.798636, 0.601815, 0, -0.601815, 0.798636, 0, 2.0, 1.0)
 fov = 47.0
 near = 0.08
 far = 40.0

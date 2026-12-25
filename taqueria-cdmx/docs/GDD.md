@@ -69,7 +69,8 @@ Sin fuente publicada: la temperatura exacta de la manteca, el detalle de las ver
 | Acción | Gesto | Falla posible |
 |---|---|---|
 | Echar carne | Tocar la charola; toques seguidos hacen una tanda de hasta 3 | Enfriar la manteca |
-| Sacar carne | Sostener 0.16 s, arrastrar al tronco y soltar. El término se congela al salir de la manteca | Soltar fuera de la ventana |
+| Sacar carne | Tocarla cuando ya está: brinca al tronco. También se arrastra; el término se congela al salir de la manteca | Sacarla fuera de la ventana |
+| Servir carne | Tocar el montón ya picado, o arrastrarlo al plato | Falta tortilla |
 | Picar | Tocar el montón con ritmo, un golpe cada 0.15 a 0.48 s | Aporrear lo vuelve puré; picar lento no cuenta como buen golpe |
 | Rebanar pastor | Deslizar hacia abajo, rectitud mayor a 0.86 y entre 0.08 y 0.55 s | Tajo chueco: doble ración |
 | Piña | Deslizar arriba del trompo y tocar el plato a los 0.62 a 0.88 s de vuelo | Se cae y llama al perro |
@@ -78,7 +79,13 @@ Sin fuente publicada: la temperatura exacta de la manteca, el detalle de las ver
 | Entregar | Arrastrar el plato hasta el cliente | Plato equivocado |
 | Volver a preguntar | Tocar al cliente | Cuesta 5 s de paciencia y ese pedido suma menos racha |
 
-Cada dedo lleva su propio gesto: se puede picar con una mano mientras la otra sostiene la tripa.
+Al arrastrar, la pantalla marca en verde dónde se puede soltar y dice qué traes en la mano.
+
+**Lista «Siguen».** Arriba a la derecha salen los próximos cinco tacos en orden de llegada: carne, término, verdura, copia y salsas. Descuenta lo que ya está en los platos y avisa «¡Entrega!» cuando el pedido está completo. La franja de color de cada renglón es la misma del globo del cliente. La lógica está en `core/taco_queue.gd`.
+
+**Todo al centro.** Lo que se toca queda a más de 6 % de las orillas, y una prueba lo revisa. Cebolla y cilantro van pegados a los platos; los limones, con las salsas.
+
+Cada dedo lleva su propio gesto: se puede picar con una mano mientras la otra arrastra la tripa.
 
 ### Curva
 
@@ -314,8 +321,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=2
-version/name="0.2.0"
+version/code=3
+version/name="0.3.0"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="La Última y Nos Vamos"
 package/signed=true
@@ -367,12 +374,13 @@ taqueria-cdmx/
 │   ├── trompo.gd  vaporera.gd  chop_pile.gd  meat_piece.gd
 │   ├── order.gd                Pedido y contrato JSON
 │   ├── order_generator.gd      Pedidos y diálogo chilango
+│   ├── taco_queue.gd           Los tacos que siguen y a dónde va cada toque
 │   ├── order_evaluator.gd      Compara plato contra pedido
 │   ├── customer.gd             Paciencia y memoria
 │   ├── cash_box.gd             Billetes y monedas reales
 │   └── career.gd               Dinero, fama, mejoras, préstamo, guardado
 ├── view/                       puesto_view, layout, swarm, material_lib, touch_input
-├── ui/                         hud, bubble, coach, overlay, cobro, mercado, corte
+├── ui/                         hud, next_list, bubble, coach, overlay, cobro, mercado, corte
 ├── autoload/sfx.gd             Mezcla diegética
 ├── scenes/                     main.tscn, puesto.tscn, ritmo.gd
 ├── shaders/                    7 .gdshader
@@ -532,6 +540,7 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 | **Retención.** Cerrar la app deshacía un mal turno | La compra se guarda al abrir: pierdes el turno, no el mandado |
 
 | **Curva de entrada.** No había tutorial y el cobro a mano estorbaba más de lo que divertía | Práctica guiada, lección por cada carne nueva y cobro de un toque |
+| **Manos.** Un arrastre de menos de 0.16 s se ignoraba y había que atinarle a una tortilla de 5 cm | Un toque saca y sirve la carne; el arrastre acepta cualquier velocidad |
 
 ## 6. Hoja de Ruta hacia el APK (Vertical Slice)
 

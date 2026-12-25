@@ -116,7 +116,10 @@ func pull(piece: MeatPiece, pile_i := -1) -> bool:
 		return false
 	if pile_i < 0:
 		pile_i = best_pile(piece.meat)
-	if pile_i < 0 or not piles[pile_i].accepts(piece.meat):
+	if pile_i < 0:
+		said.emit("El tronco está lleno: sirve o tira un montón.")
+		return false
+	if not piles[pile_i].accepts(piece.meat):
 		said.emit("Ese montón es de otra carne.")
 		return false
 	pieces.erase(piece)

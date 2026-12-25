@@ -68,9 +68,17 @@ func _stage(id: String) -> void:
 		for c in main.shift.customers:
 			(main.view._seats[c] as Node3D).position = Vector3(Layout.SEATS[c.seat], 0, Layout.SEAT_Z)
 			c.heard_ago = c.seat * 1.4
+	main._card.visible = false
 	var s: Shift = main.shift
 	match id:
+		"arrastre":
+			var p: MeatPiece = s.kitchen.pieces[1]
+			var g := {"kind": "piece", "piece": p, "start": main.view.screen(Layout.pot_slot(p.slot)), "last": Vector2(1010, 400), "t0": 0.0, "out": true, "phase_cook": p.cook}
+			main.touch._fingers[0] = g
+			main.view.held = p
+			main.view.held_pos = main.view.touch_to_counter(g["last"]) + Vector3(0, 0.10, -0.03)
 		"cobro":
+			main.touch.cancel_all()
 			var c: Customer = s.customers[1]
 			c.phase = Customer.Phase.PAYING
 			c.due = 150

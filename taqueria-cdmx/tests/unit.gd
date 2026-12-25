@@ -91,6 +91,17 @@ func _init() -> void:
 		c3.phase = Customer.Phase.PAYING
 		c3.due = 44
 		ok(easy.collect(c3) == "ok", "los primeros días el cambio siempre alcanza")
+	# La lista «Siguen» descuenta lo que ya está en el plato y avisa cuando toca entregar.
+	var q := Shift.new(Career.new(), Db.level(6), {"suadero": 9}, 2)
+	for i in 2:
+		q.spawn_customer().order = order([item("suadero", "jugoso_sellado", ["cebolla"]), item("tripa", "suave", []), item("suadero", "jugoso_sellado", ["cebolla"])], ["limon"])
+	ok(TacoQueue.build(q).size() == 5 and TacoQueue.build(q)[0]["customer"] == q.customers[0], "cinco tacos, primero el que llegó primero")
+	q.kitchen.plates[0].tacos.assign([taco("suadero", "jugoso_sellado", ["cebolla"]), taco("tripa", "bien_dorada", [])])
+	ok(TacoQueue.build(q)[0]["item"].meat == "tripa", "el suadero listo sale de la lista; la tripa en otro término no cuenta")
+	q.kitchen.plates[0].tacos.assign([taco("suadero", "jugoso_sellado", ["cebolla"]), taco("tripa", "suave", []), taco("suadero", "jugoso_sellado", [])])
+	ok(TacoQueue.build(q)[0]["served"] and TacoQueue.build(q)[0]["missing"] == ["cebolla"], "con carne pero sin cebolla sigue en la lista")
+	q.kitchen.plates[0].tacos[2].add_topping("cebolla")
+	ok(TacoQueue.build(q)[0]["deliver"] and TacoQueue.build(q)[0]["extras"] == ["limon"], "todo listo: faltan los limones y entregar")
 	# Compras y banca.
 	ok(career.purchase({"lengua": 999}).is_empty() and career.money == Career.START_MONEY, "sin dinero no hay mandado")
 	var st := career.purchase({"suadero": 10, "tortilla": 20})

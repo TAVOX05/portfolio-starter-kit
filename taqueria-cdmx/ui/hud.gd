@@ -4,6 +4,8 @@ extends Control
 
 const GREET := ["¿Qué va a llevar, joven?", "Pásele, ¿de qué le doy?", "¿De qué va a querer, güerita?", "¿Con todo, jefe?"]
 
+const EDGE := 100.0        ## nada que se toque queda en la mera orilla
+
 signal skip_practice
 
 var view: PuestoView
@@ -12,6 +14,7 @@ var shift: Shift
 var _bubbles := {}
 var _overlay := CookOverlay.new()
 var _cobro := CobroPanel.new()
+var _list := NextList.new()
 var _status: HBoxContainer
 var _skip: Button
 var _clock: Label
@@ -40,6 +43,7 @@ func _ready() -> void:
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_overlay)
+	add_child(_list)
 	_build_status()
 	_build_event()
 	_cobro.visible = false
@@ -49,13 +53,13 @@ func _build_status() -> void:
 	# Franja inferior: el pulgar no la tapa y el humo tampoco.
 	var bar := Ui.hbox(26)
 	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	bar.position = Vector2(44, -56)
+	bar.position = Vector2(EDGE, -56)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bar)
 	_status = bar
 	_skip = Ui.button("Saltar tutorial", func() -> void: skip_practice.emit(), 24, Ui.PAPEL, Vector2(190, 56))
 	_skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_skip.position = Vector2(30, -74)
+	_skip.position = Vector2(EDGE, -74)
 	add_child(_skip)
 	_clock = Ui.label("", 38, Ui.PAPEL, true)
 	_cash = Ui.label("", 38, Ui.FOSFO, true)
@@ -68,8 +72,6 @@ func _build_status() -> void:
 		bar.add_child(l)
 	_trash = Ui.panel(Color(0.10, 0.09, 0.09, 0.82))
 	_trash.add_child(Ui.label("Basura", 24, Ui.PAPEL, true))
-	_trash.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	_trash.position = Vector2(-150, -84)
 	_trash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_trash)
 	_hint = Ui.label("", 30, Ui.PAPEL, true)
@@ -151,7 +153,7 @@ func _process(dt: float) -> void:
 	_streak.text = "Racha x%d" % shift.streak if shift.streak > 1 else ""
 	_hint_left -= dt
 	_hint.modulate.a = clampf(_hint_left * 2.0, 0.0, 1.0)
-	touch.trash_rect = _trash.get_global_rect().grow(14)
+	_place_side()
 	_place_bubbles(dt)
 	_guide()
 	if _cobro.visible:
@@ -167,6 +169,15 @@ func _process(dt: float) -> void:
 				_holding = false
 				shift.event_action()
 				_event.visible = false
+
+## La lista va arriba a la derecha, que ahí solo se lee; la basura, a un paso del tronco.
+func _place_side() -> void:
+	_list.refresh(shift)
+	_list.position = Vector2(size.x - NextList.WIDTH - 22.0, 8.0)
+	var edge := view.screen(Layout.BLOCK + Vector3(Layout.BLOCK_R, 0, 0))
+	_trash.position = Vector2(minf(edge.x + 14.0, size.x - _trash.size.x - 26.0), maxf(edge.y + 20.0, _list.position.y + _list.size.y + 16.0))
+	touch.trash_rect = _trash.get_global_rect().grow(16)
+	_overlay.carry = touch.carry()
 
 ## El letrero va junto al marcador de abajo, sin encimarse; el dedo, donde toca.
 func _guide() -> void:
@@ -188,15 +199,19 @@ func _guide() -> void:
 func _place_bubbles(dt: float) -> void:
 	var row: Array = _bubbles.keys()
 	row.sort_custom(func(a: Customer, b: Customer) -> bool: return Layout.SEATS[a.seat] < Layout.SEATS[b.seat])
-	var step := Bubble.WIDTH + 6.0
+	# Con el local de seis lugares los globos se angostan para caber junto a la lista.
+	var room := size.x - NextList.WIDTH - 38.0
+	var width := minf(Bubble.WIDTH, room / maxf(row.size(), 1.0) - 6.0)
+	var step := width + 6.0
 	var xs: Array[float] = []
 	for i in row.size():
 		var c: Customer = row[i]
+		(_bubbles[c] as Bubble).set_width(width)
 		(_bubbles[c] as Bubble).refresh(dt, _missing_stock(c))
-		var x := view.customer_screen(c).x - Bubble.WIDTH * 0.5
+		var x := view.customer_screen(c).x - width * 0.5
 		xs.append(maxf(x, 8.0 if i == 0 else xs[i - 1] + step))
 	for i in range(row.size() - 1, -1, -1):
-		xs[i] = minf(xs[i], size.x - 8.0 - step * (row.size() - i))
+		xs[i] = minf(xs[i], room + 8.0 - step * (row.size() - i))
 		var b: Bubble = _bubbles[row[i]]
 		b.reset_size()
 		b.position = Vector2(xs[i], 8)

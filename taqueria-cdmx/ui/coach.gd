@@ -19,11 +19,11 @@ static func step(s: Shift) -> Dictionary:
 	for w in s.customers:
 		if full and w.phase == Customer.Phase.PAYING:
 			return _p("Ya terminó. Toca al cliente y se cobra solo.", "tap", w)
-		if w.phase != Customer.Phase.WAITING or c != null and w.patience >= c.patience:
+		if w.phase != Customer.Phase.WAITING or c != null:
 			continue
 		if full or w.order.pending.any(func(u: Order.Item) -> bool: return u.meat not in s.career.learned):
 			c = w
-	return _guide(s.kitchen, c) if c != null else {}
+	return _guide(s, c) if c != null else {}
 
 static func _p(text: String, kind: String, at: Variant, to: Variant = null) -> Dictionary:
 	return {"text": text, "kind": kind, "at": at, "to": to}
@@ -31,7 +31,8 @@ static func _p(text: String, kind: String, at: Variant, to: Variant = null) -> D
 static func _pile(i: int) -> Vector3:
 	return Layout.BLOCK + Layout.PILES[i]
 
-static func _guide(k: Kitchen, c: Customer) -> Dictionary:
+static func _guide(s: Shift, c: Customer) -> Dictionary:
+	var k := s.kitchen
 	var pi := k.active_plate
 	var pl := k.plates[pi]
 	var plate: Vector3 = Layout.PLATES[pi] + UP
@@ -52,7 +53,7 @@ static func _guide(k: Kitchen, c: Customer) -> Dictionary:
 	# Lo que ya no sirve.
 	for p in k.pieces:
 		if p.phase() == "quemada":
-			return _p("Se quemó. Arrástrala a la basura.", "drag", Layout.pot_slot(p.slot), "basura")
+			return _p("Se quemó. Tócala para tirarla.", "tap", Layout.pot_slot(p.slot))
 	for i in k.piles.size():
 		if not k.piles[i].is_empty() and (k.piles[i].state not in ChopPile.GOOD_STATES or k.piles[i].is_cold()):
 			return _p("Esa carne ya no sirve. Arrástrala a la basura.", "drag", _pile(i), "basura")
@@ -61,14 +62,10 @@ static func _guide(k: Kitchen, c: Customer) -> Dictionary:
 		var state := _tripa_state(c) if p.meat == "tripa" else "jugoso_sellado"
 		if p.cook < CookModel.window(p.meat, state).x + 0.2:
 			continue
-		var to := k.best_pile(p.meat)
-		if camp > 0 and int(wants.call(p.meat)) == 0:
-			for i in k.piles.size():
-				if not k.piles[i].is_empty() and k.piles[i].accepts(p.meat):
-					to = i
+		var to := TacoQueue.pile_for(s, p.meat)
 		if to >= 0:
 			var what := "¡Ya está! " if p.meat != "tripa" else ("¡Ya está suave! " if state == "suave" else "¡Ya doró! ")
-			return _p(what + "Sostén la carne, llévala al tronco y suelta.", "drag", Layout.pot_slot(p.slot), _pile(to))
+			return _p(what + "Toca la carne y pasa al tronco.", "tap", Layout.pot_slot(p.slot))
 	if need.is_empty() and not done.is_empty():
 		return _finish(k, c, pi, done)
 	# Echar lo que falta a la manteca.
@@ -108,7 +105,7 @@ static func _guide(k: Kitchen, c: Customer) -> Dictionary:
 			return _p("Pica con ritmo sobre la carne: tac, tac, tac.", "chop", _pile(i))
 		var j := _open_taco(pl, need, kind)
 		if j >= 0:
-			return _p("Arrastra la carne picada a la tortilla.", "drag", _pile(i), Layout.taco_slot(pi, j) + UP)
+			return _p("Toca la carne picada y se sirve en la tortilla.", "tap" if pile.clock - pile.last_hit > TouchInput.CHOP_REST else "wait", _pile(i))
 	# Tortillas.
 	for copia: bool in [false, true]:
 		var want := need.filter(func(u: Order.Item) -> bool: return (u.tortilla == "con_copia") == copia).size()

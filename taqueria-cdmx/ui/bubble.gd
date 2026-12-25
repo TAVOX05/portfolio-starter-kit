@@ -15,7 +15,10 @@ func setup(c: Customer, show_patience: float, on_sold_out: Callable) -> void:
 	customer = c
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(WIDTH, 0)
-	add_theme_stylebox_override("panel", Ui.box(Color(0.05, 0.047, 0.05, 0.86), 10, 11, 7))
+	var st := Ui.box(Color(0.05, 0.047, 0.05, 0.86), 10, 11, 7)
+	st.border_width_top = 6
+	st.border_color = NextList.SEAT_COLOR[c.seat % NextList.SEAT_COLOR.size()]
+	add_theme_stylebox_override("panel", st)
 	var v := Ui.vbox(6)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(v)
@@ -37,6 +40,10 @@ func setup(c: Customer, show_patience: float, on_sold_out: Callable) -> void:
 	_sold_out = Ui.button("Ya no hay, joven", on_sold_out, 20, Ui.NARANJA, Vector2(0, 44))
 	_sold_out.visible = false
 	v.add_child(_sold_out)
+
+func set_width(w: float) -> void:
+	custom_minimum_size.x = w
+	_text.custom_minimum_size.x = w - 22.0
 
 func say(text: String) -> void:
 	_text.text = text
