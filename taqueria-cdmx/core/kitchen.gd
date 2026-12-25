@@ -22,6 +22,7 @@ var stock := {}
 var fx := {}                    ## efectos de mejoras compradas
 var heat := 1.0                 ## 1 = manteca a punto
 var gas_on := true
+var gentle := false             ## día 1: no te deja sacar carne cruda
 var wet := false                ## se mojó el puesto
 var pieces: Array[MeatPiece] = []
 var piles: Array[ChopPile] = [ChopPile.new(), ChopPile.new(), ChopPile.new()]
@@ -109,6 +110,9 @@ func _chill() -> void:
 ## Saca una tanda en el instante en que se suelta el dedo. pile = -1: el primero que le quede.
 func pull(piece: MeatPiece, pile_i := -1) -> bool:
 	if piece not in pieces:
+		return false
+	if gentle and piece.cook < CookModel.window(piece.meat, "suave" if piece.meat == "tripa" else "jugoso_sellado").x:
+		said.emit("Todavía está cruda. Espera a que la aguja entre en lo verde.")
 		return false
 	if pile_i < 0:
 		pile_i = best_pile(piece.meat)

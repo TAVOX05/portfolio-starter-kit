@@ -19,6 +19,7 @@ var dog_meals := 0
 var best_streak := 0
 var best_encore := 0
 var over := false
+var learned: Array[String] = []   ## carnes ya despachadas y "tutorial": el compadre no repite
 
 func effects() -> Dictionary:
 	var fx := {}
@@ -30,6 +31,10 @@ func effects() -> Dictionary:
 
 func has_dog() -> bool:
 	return dog_meals >= FIRULAIS_MEALS
+
+func learn(what: String) -> void:
+	if what not in learned:
+		learned.append(what)
 
 func buy_upgrade(id: String) -> bool:
 	var cost := float(Db.upgrades[id]["precio"])
@@ -57,7 +62,7 @@ static func basket_cost(basket: Dictionary) -> float:
 		c += float(basket[k]) * (Db.COST_TORTILLA if k == "tortilla" else float(Db.meats[k]["costo"]))
 	return c
 
-## Demanda esperada: es el consejo que da la marchanta los primeros dos días.
+## Demanda esperada: es el consejo que da la marchanta.
 static func forecast(level: Dictionary, seats := 4) -> Dictionary:
 	var customers := float(level["seg"]) / float(level["llegada_seg"])
 	customers = minf(customers, seats * 4.0)
@@ -104,7 +109,7 @@ func settle(report: Dictionary) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"money": money, "reputation": reputation, "day": day, "upgrades": upgrades, "carry": carry,
 		"debt": debt, "loans": loans, "dog_meals": dog_meals, "best_streak": best_streak,
-		"best_encore": best_encore, "over": over}
+		"best_encore": best_encore, "over": over, "learned": learned}
 
 func from_dict(d: Dictionary) -> void:
 	for k: String in ["money", "debt"]:
@@ -113,4 +118,5 @@ func from_dict(d: Dictionary) -> void:
 		set(k, int(d.get(k, get(k))))
 	over = bool(d.get("over", false))
 	upgrades.assign(d.get("upgrades", []))
+	learned.assign(d.get("learned", []))
 	carry = d.get("carry", {})

@@ -4,7 +4,7 @@ extends RefCounted
 
 enum Phase { WAITING, EATING, PAYING, GONE }
 
-const REPEAT_COST := 9.0   ## segundos de paciencia que cuesta «¿de qué me dijo, joven?»
+const REPEAT_COST := 5.0   ## segundos de paciencia que cuesta «¿de qué me dijo, joven?»
 
 var archetype := ""
 var data := {}

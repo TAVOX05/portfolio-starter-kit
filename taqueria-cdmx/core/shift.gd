@@ -15,7 +15,7 @@ const ENCORE_MULT := [1.0, 1.5, 2.0, 2.5, 3.0]
 const ENCORE_SEC := 45.0
 const ENCORE_MAX_LOST := 2
 const EAT_SEC := 7.0
-const FETCH_CHANGE_SEC := 8.0
+const FETCH_CHANGE_SEC := 6.0
 const FINE := 350.0
 const BRIBE := 100.0
 
@@ -39,7 +39,6 @@ var waste_log := {}
 var served := 0              ## tacos cobrados
 var lost := 0                ## clientes que se fueron enojados
 var perfects := 0
-var undercharged := 0
 var busy := 0.0              ## fuiste por cambio o guardaste el puesto: manos ocupadas
 var event := ""
 var event_left := 0.0
@@ -59,6 +58,7 @@ func _init(p_career: Career, p_level: Dictionary, stock: Dictionary, seed_value:
 	rng.seed = seed_value
 	orders = OrderGenerator.new(rng)
 	kitchen = Kitchen.new(stock, career.effects())
+	kitchen.gentle = int(level["dia"]) == 1
 	kitchen.wasted.connect(_on_wasted)
 	cash.fill_starting_float()
 	_float = cash.total()
@@ -114,7 +114,7 @@ func _tick_arrivals(dt: float) -> void:
 	# Hora pico al 60 % del turno; la fama del puesto trae más fila.
 	var rush := 1.0 - 0.45 * exp(-pow((progress - 0.6) / 0.18, 2.0))
 	var fame := 1.0 - 0.25 * clampf(career.reputation / 600.0, 0.0, 1.0)
-	var burst := int(level["dia"]) >= 3 and rng.randf() < 0.18
+	var burst := int(level["dia"]) >= 4 and rng.randf() < 0.18
 	next_arrival = float(level["llegada_seg"]) * rush * fame * rng.randf_range(0.7, 1.3)
 	if burst:
 		next_arrival = 1.5
@@ -134,7 +134,7 @@ func spawn_customer(burst := false) -> Customer:
 	var seat := 0
 	while seat in taken:
 		seat += 1
-	var mult := 0.85 if encore > 0 else 1.0
+	var mult := float(level.get("paciencia", 1.0)) * (0.85 if encore > 0 else 1.0)
 	var c := Customer.new(arch, orders.make(level, Db.archetypes[arch], burst), seat, mult)
 	c.rain = _wet_left > 0.0
 	customers.append(c)
@@ -150,6 +150,7 @@ func deliver(plate_i: int, c: Customer) -> Dictionary:
 	var res := OrderEvaluator.evaluate(c.order, plate)
 	for spec: Order.Item in res["accepted"]:
 		c.order.pending.erase(spec)
+		career.learn(spec.meat)
 		c.due += Order.price_of(spec.meat, spec.tortilla)
 		c.eaten += 1
 	for t: Taco in (res["rejected"] as Array) + (res["unasked"] as Array):
@@ -208,23 +209,30 @@ func streak_mult() -> float:
 
 # --- Cobro -----------------------------------------------------------------
 
-## «¿Cuántos fueron, güero?» — cobrar de más arma pleito; de menos, lo pagas tú.
-func charge(c: Customer, amount: int) -> bool:
-	if c.phase != Customer.Phase.PAYING or c.bill > 0 or amount <= 0:
-		return false
-	if amount > c.due:
-		reputation -= 6
-		c.patience -= 6.0
-		c.tip_mult *= 0.5
-		_set_streak(0)
-		spoke.emit(c, "No, jefe, haga bien la cuenta.")
-		return false
-	undercharged += c.due - amount
-	c.due = amount
-	var bills: Array = c.data["billetes"].filter(func(b: float) -> bool: return b >= amount)
-	c.bill = int(bills[rng.randi() % bills.size()]) if not bills.is_empty() else _round_bill(amount)
-	_pay_in(c.bill)
-	return true
+## Un toque y listo: tú haces la cuenta de cabeza y das el cambio que traes en la caja.
+## Devuelve "ok", "sin_feria" (pagó con uno grande y no alcanza el cambio) o "".
+func collect(c: Customer) -> String:
+	if c.phase != Customer.Phase.PAYING:
+		return ""
+	if c.bill == 0:
+		c.bill = _pick_bill(c)
+		_pay_in(c.bill)
+	var change := cash.make_change(c.bill - c.due)
+	if change.has("imposible") and kitchen.fx.has("chalan"):
+		fetch_change()
+		change = cash.make_change(c.bill - c.due)
+	if change.has("imposible"):
+		return "sin_feria"
+	cash.give(change)
+	_finish_payment(c)
+	return "ok"
+
+## Los primeros tres días nadie llega con un billete que no puedas cambiar.
+func _pick_bill(c: Customer) -> int:
+	var bills: Array = c.data["billetes"].filter(func(b: float) -> bool: return b >= c.due)
+	if int(level["dia"]) <= 3:
+		bills = bills.filter(func(b: float) -> bool: return cash.can_change(int(b) - c.due))
+	return int(bills[rng.randi() % bills.size()]) if not bills.is_empty() else _round_bill(c.due)
 
 static func _round_bill(amount: int) -> int:
 	return ceili(amount / 100.0) * 100
@@ -234,23 +242,6 @@ func _pay_in(bill: int) -> void:
 		while bill >= d:
 			cash.add(d)
 			bill -= d
-
-func change_due(c: Customer) -> int:
-	return c.bill - c.due
-
-## Devuelve "ok", "falta", "sin_piezas".
-func give_change(c: Customer, pieces: Dictionary) -> String:
-	var sum := 0
-	for d: int in pieces:
-		sum += d * int(pieces[d])
-	if sum < change_due(c):
-		c.patience -= 4.0
-		spoke.emit(c, "Me faltan %d pesos, jefe." % (change_due(c) - sum))
-		return "falta"
-	if not cash.give(pieces):
-		return "sin_piezas"
-	_finish_payment(c)
-	return "ok"
 
 ## Sin feria: hay que correr a la tienda. Con chalán, va él.
 func fetch_change() -> void:
@@ -461,5 +452,5 @@ func close() -> Dictionary:
 		"bote_roto": jar_broken, "cuota": float(level["cuota"]), "sueldo": float(kitchen.fx.get("sueldo", 0)),
 		"multas": fines, "merma": waste_cost, "merma_detalle": waste_log, "reputacion": reputation,
 		"mejor_racha": best_streak, "tacos": served, "perfectos": perfects, "perdidos": lost,
-		"de_menos": undercharged, "ultimas": encore, "sobrante": kept,
+		"ultimas": encore, "sobrante": kept,
 	}

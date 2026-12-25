@@ -42,6 +42,9 @@ func cancel_all() -> void:
 	view.held = null
 	view.drag_plate = -1
 
+func is_dragging() -> bool:
+	return _fingers.values().any(func(g: Dictionary) -> bool: return g["kind"] != "" and (g["start"] as Vector2).distance_to(g["last"]) > TAP_SLOP)
+
 func _now() -> float:
 	return _clock
 

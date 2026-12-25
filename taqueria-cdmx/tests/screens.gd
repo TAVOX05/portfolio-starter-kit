@@ -1,6 +1,6 @@
 extends SceneTree
 ## Captura las pantallas del juego con estado preparado.
-##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [mercado,turno,cobro,evento,ultima,corte]
+##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [bienvenida,tutorial,tutorial2,mercado,turno,cobro,evento,ultima,corte]
 var main: Node
 var _dir := "."
 var _todo: Array = ["mercado", "turno", "cobro", "evento", "ultima", "corte"]
@@ -40,9 +40,25 @@ func _process(_dt: float) -> bool:
 
 func _stage(id: String) -> void:
 	if id == "mercado":
-		main.market.visible = true
+		main._card.visible = false
+		main.market.open(main.career)
 		return
-	if main.shift == null:
+	if id == "bienvenida":
+		return
+	if id.begins_with("tutorial"):
+		main._card.visible = false
+		if main.shift == null:
+			main._start_practice()
+		var p: Shift = main.shift
+		if p.customers.is_empty():
+			p.tick(1.5)
+			(main.view._seats[p.customers[0]] as Node3D).position = Vector3(Layout.SEATS[1], 0, Layout.SEAT_Z)
+		elif id == "tutorial2":
+			p.kitchen.drop_meat("suadero")
+			for i in 120:
+				p.tick(0.05)
+		return
+	if main.shift == null or main.shift is Practice:
 		main.career.day = 2 if "turno" in OS.get_cmdline_user_args()[0] else 6
 		main._start_shift({"tortilla": 0})
 		main.shift.kitchen.stock = {"suadero": 14, "longaniza": 12, "tripa": 10, "pastor": 20, "cabeza": 8, "lengua": 4, "tortilla": 60}
@@ -61,10 +77,8 @@ func _stage(id: String) -> void:
 			c.eaten = 6
 			c.data = c.data.duplicate()
 			c.data["billetes"] = [500.0]
-			s.charge(c, 150)
-			main.hud._cobro.open(s, c)
-			main.hud._cobro._pick(100)
-			main.hud._cobro._pick(50)
+			s.cash = CashBox.new()
+			main.hud._collect(c)
 		"evento":
 			main.hud._cobro.close()
 			s.start_event("lluvia")

@@ -4,11 +4,11 @@ extends PanelContainer
 ## lo que compres de más, se echa a perder.
 
 signal opened(basket: Dictionary)
+signal tutorial
 
 var career: Career
 var level: Dictionary
 var basket := {}
-var last_basket := {}
 var _body: HBoxContainer
 
 func _ready() -> void:
@@ -22,8 +22,7 @@ func open(p_career: Career) -> void:
 	basket = {}
 	var advice := Career.forecast(level, 4 + int(career.effects().get("lugares", 0)))
 	for m: String in advice:
-		var want := int(advice[m]) if career.day <= 2 else int(last_basket.get(m, 0))
-		basket[m] = maxi(0, want - int(career.carry.get(m, 0)))
+		basket[m] = maxi(0, int(advice[m]) - int(career.carry.get(m, 0)))
 	while Career.basket_cost(basket) > career.money and Career.basket_cost(basket) > 0.0:
 		for m: String in basket:
 			basket[m] = int(basket[m] * 0.8)
@@ -50,6 +49,19 @@ func _left() -> Control:
 	v.add_child(t)
 	v.add_child(Ui.label({"manana": "Abres de 8 de la mañana a 1 de la tarde", "tarde": "Abres de 2 a 6:30 de la tarde", "noche": "Abres de 8 de la noche a 1 de la mañana", "antro": "Abres de 1 a 4:30 de la mañana"}[level["turno"]], 24))
 	(v.get_child(2) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var before: Array = Db.level(career.day - 1)["carnes"] if career.day > 1 else []
+	var fresh: Array = (level["carnes"] as Array).filter(func(m: String) -> bool: return m not in before)
+	if career.day > 1 and not fresh.is_empty():
+		var n := Ui.label("Nuevo hoy: %s. Te digo cómo en cuanto lo pidan." % ", ".join(fresh), 24, Ui.VERDE)
+		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		n.custom_minimum_size = Vector2(330, 0)
+		v.add_child(n)
+	var air := Control.new()
+	air.custom_minimum_size = Vector2(0, 14)
+	v.add_child(air)
+	var again := Ui.button("Practicar (tutorial)", func() -> void: tutorial.emit(), 24, Ui.PAPEL, Vector2(230, 56))
+	again.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	v.add_child(again)
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(gap)
@@ -66,7 +78,7 @@ func _shopping() -> Control:
 	var v := Ui.vbox(7)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(Ui.label("El mandado", 38, Ui.PAPEL, true))
-	v.add_child(Ui.label("La marchanta te sugirió cuánto llevar." if career.day <= 2 else "Hoy calculas tú. Lo del pastor no aguanta a mañana.", 22, Color(Ui.PAPEL, 0.75)))
+	v.add_child(Ui.label("La marchanta ya te apartó lo de hoy. Cámbiale si quieres." if career.day < 3 else "La marchanta ya te apartó lo de hoy. El pastor no aguanta a mañana.", 22, Color(Ui.PAPEL, 0.75)))
 	for m: String in basket:
 		v.add_child(_row(m))
 	var gap := Control.new()
@@ -77,7 +89,7 @@ func _shopping() -> Control:
 	var l := Ui.label("Total %s" % Ui.money(cost), 40, Ui.PAPEL if cost <= career.money else Ui.ROJO, true)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(l)
-	var go := Ui.button("Abrir el puesto", func() -> void: last_basket = basket.duplicate(); opened.emit(basket), 34, Ui.FOSFO, Vector2(260, 70))
+	var go := Ui.button("Abrir el puesto", func() -> void: opened.emit(basket), 34, Ui.FOSFO, Vector2(260, 70))
 	go.disabled = cost > career.money
 	foot.add_child(go)
 	v.add_child(foot)

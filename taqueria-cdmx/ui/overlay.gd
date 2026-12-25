@@ -1,20 +1,62 @@
 class_name CookOverlay
 extends Control
-## Anillos de cocción y avisos sobre la comida. Se desvanecen con el nivel:
-## día 1-2 completos, día 3 tenues, día 4 en adelante no existen.
+## Anillos de cocción sobre la comida, más tenues con los días, y el dedo del tutorial.
 
 var view: PuestoView
 var shift: Shift
+var guide := {}                ## paso de Coach que se está señalando
+var trash := Vector2.ZERO
+var _t := 0.0
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	_t += dt
 	queue_redraw()
 
 func _draw() -> void:
 	if shift == null or view == null:
 		return
 	var a := float(shift.level["anillo"])
-	if a <= 0.0:
-		return
+	if a > 0.0:
+		_cook_marks(a)
+	if not guide.is_empty():
+		_finger(_at(guide["at"]), guide["kind"], _at(guide["to"]) if guide["to"] != null else Vector2.ZERO)
+
+func _at(p: Variant) -> Vector2:
+	if p is Vector3:
+		return view.screen(p)
+	if p is Customer:
+		return Vector2(view.customer_screen(p).x, 172)
+	return trash
+
+## Un dedo que hace el gesto en el lugar exacto, en bucle.
+func _finger(from: Vector2, kind: String, to: Vector2) -> void:
+	var pulse := fmod(_t, 1.1) / 1.1
+	draw_arc(from, 34.0 + 26.0 * pulse, 0, TAU, 40, Color(Ui.FOSFO, 1.0 - pulse), 6.0, true)
+	var tip := from
+	var press := 0.0
+	match kind:
+		"wait":
+			return
+		"tap":
+			press = 1.0 if pulse < 0.35 else 0.0
+		"chop":
+			press = 1.0 if fmod(_t, 0.32) < 0.13 else 0.0
+		"hold":
+			press = 1.0
+			draw_arc(from, 40, -PI / 2, -PI / 2 + TAU * pulse, 32, Ui.PAPEL, 9.0, true)
+		"drag":
+			press = 1.0
+			var dir := (to - from).normalized()
+			draw_dashed_line(from, to, Color(0, 0, 0, 0.55), 13.0, 22.0)
+			draw_dashed_line(from, to, Ui.FOSFO, 7.0, 22.0)
+			draw_colored_polygon(PackedVector2Array([to + dir * 22, to + dir.orthogonal() * 20 - dir * 12, to - dir.orthogonal() * 20 - dir * 12]), Ui.FOSFO)
+			tip = from.lerp(to, smoothstep(0.1, 0.85, fmod(_t, 1.6) / 1.6))
+	var r := 25.0 - 5.0 * press
+	draw_circle(tip, r + 4.0, Color(0, 0, 0, 0.55))
+	draw_circle(tip, r, Color(Ui.PAPEL, 0.95))
+	draw_circle(tip, r * 0.55, Ui.NARANJA if press > 0.0 else Color(Ui.NARANJA, 0.45))
+
+func _cook_marks(a: float) -> void:
 	var k := shift.kitchen
 	for p in k.pieces:
 		var c := view.screen(view.held_pos if p == view.held else Layout.pot_slot(p.slot) + Vector3(0, 0.03, 0))

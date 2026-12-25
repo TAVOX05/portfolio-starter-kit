@@ -66,10 +66,7 @@ func _mash() -> void:
 		9:
 			if not shift.customers.is_empty():
 				var c: Customer = shift.customers[rng.randi() % shift.customers.size()]
-				if c.bill > 0:
-					shift.give_change(c, shift.cash.make_change(shift.change_due(c)))
-				else:
-					shift.charge(c, 10 * rng.randi_range(2, 20))
+				shift.collect(c)
 		10:
 			k.toggle_lid()
 			k.slice_trompo(rng.randf(), rng.randf_range(0.05, 0.7))
@@ -260,15 +257,8 @@ func _collect() -> bool:
 	for c in shift.customers:
 		if c.phase != Customer.Phase.PAYING:
 			continue
-		if c.bill == 0:
-			shift.charge(c, c.due - (10 if rng.randf() < slip else 0))
-		else:
-			var ch := shift.cash.make_change(shift.change_due(c))
-			if ch.has("imposible"):
-				shift.fetch_change()
-			else:
-				shift.give_change(c, ch)
-		_t = -0.8
+		if shift.collect(c) == "sin_feria":
+			shift.fetch_change()
 		return true
 	return false
 

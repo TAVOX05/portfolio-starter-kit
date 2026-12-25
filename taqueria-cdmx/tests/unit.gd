@@ -69,11 +69,28 @@ func _init() -> void:
 	c.data = c.data.duplicate()
 	c.data["billetes"] = [500.0]
 	var before := s.cash.total()
-	ok(not s.charge(c, 130) and c.bill == 0, "cobrar de más no pasa")
-	ok(s.charge(c, 100) and c.bill == 500, "paga con uno de 500")
-	ok(s.give_change(c, {200: 1}) == "falta", "cambio incompleto se reclama")
+	s.cash = CashBox.new()
+	before = 0
+	ok(s.collect(c) == "sin_feria" and c.bill == 500 and s.served == 0, "paga con 500 y no hay cambio")
 	s._walk_out(c)
 	ok(s.cash.total() - before - s.fines == 0, "si se harta, recoge su billete")
+	var c2 := s.spawn_customer()
+	c2.phase = Customer.Phase.PAYING
+	c2.due = 87
+	c2.eaten = 4
+	c2.data = c2.data.duplicate()
+	c2.data["billetes"] = [500.0]
+	before = s.cash.total()
+	ok(s.collect(c2) == "sin_feria", "otro de 500 sin cambio")
+	s.fetch_change()
+	ok(s.collect(c2) == "ok" and s.cash.total() - before == 87 and s.served == 4, "ir por feria alcanza y cobra exacto")
+	ok(s.collect(c2) == "" and s.cash.total() - before == 87, "no se cobra dos veces")
+	for day in 3:
+		var easy := Shift.new(Career.new(), Db.level(day + 1), {}, day)
+		var c3 := easy.spawn_customer()
+		c3.phase = Customer.Phase.PAYING
+		c3.due = 44
+		ok(easy.collect(c3) == "ok", "los primeros días el cambio siempre alcanza")
 	# Compras y banca.
 	ok(career.purchase({"lengua": 999}).is_empty() and career.money == Career.START_MONEY, "sin dinero no hay mandado")
 	var st := career.purchase({"suadero": 10, "tortilla": 20})

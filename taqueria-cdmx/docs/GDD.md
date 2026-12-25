@@ -57,10 +57,10 @@ Sin fuente publicada: la temperatura exacta de la manteca, el detalle de las ver
 
 ### Un turno
 
-1. **Preparación (sin reloj).** Compras el mandado por ración y las mejoras. Los días 1 y 2 la marchanta sugiere cantidades; desde el 3 calculas tú. Lo que no compres no lo vendes.
+1. **Preparación (sin reloj).** Compras el mandado por ración y las mejoras. La marchanta ya trae apartado lo recomendado y tú lo ajustas. Lo que no compres no lo vendes.
 2. **Servicio (150 a 240 s).** Llegan clientes a la barra (4 lugares, 6 con local propio). Dicen su pedido, corre la paciencia y cocinas para todos a la vez.
-3. **Caos.** La hora pico cae al 60 % del turno. Desde el día 3 hay ráfagas de dos pedidos grandes con 1.5 s de diferencia. Los eventos de la calle se enciman.
-4. **Cobro.** El cliente come 7 s y pide la cuenta. Tecleas el total de memoria y das el cambio con los billetes y monedas que de veras hay en la caja. El turno no se detiene.
+3. **Caos.** La hora pico cae al 60 % del turno. Desde el día 4 hay ráfagas de dos pedidos grandes con 1.5 s de diferencia. Los eventos de la calle se enciman.
+4. **Cobro.** El cliente come 7 s y pide la cuenta. Un toque y listo: el juego suma, cobra y da el cambio de la caja. Desde el día 4 puede llegar un billete de $500 que no alcances a cambiar.
 5. **«¿La última y nos vamos?»** Al cerrar decides si arriesgas el bote de propinas.
 6. **Corte de caja.** Ventas, propinas, cuota del lugar, multas y merma en pesos. Una parte de la carne aguanta a mañana; el pastor no.
 
@@ -76,23 +76,31 @@ Sin fuente publicada: la temperatura exacta de la manteca, el detalle de las ver
 | Tortilla | Tocar el montón; sostener 0.32 s la saca con copia | Fría se rompe, pasada truena |
 | Verdura | Arrastrar desde el tazón por encima de los tacos | Cae en todo taco que cruces, también en el «sin cebolla» |
 | Entregar | Arrastrar el plato hasta el cliente | Plato equivocado |
-| Volver a preguntar | Tocar al cliente | Cuesta 9 s de paciencia y ese pedido suma menos racha |
+| Volver a preguntar | Tocar al cliente | Cuesta 5 s de paciencia y ese pedido suma menos racha |
 
 Cada dedo lleva su propio gesto: se puede picar con una mano mientras la otra sostiene la tripa.
 
 ### Curva
 
-| Día | Turno | Carnes nuevas | Pedido visible | Anillos de cocción | Llega cliente cada | Máx. tacos | Cuota |
-|---|---|---|---|---|---|---|---|
-| 1 Martes flojo | Noche | Suadero, longaniza | Siempre | Completos | 17 s | 3 | $120 |
-| 2 Miércoles de campechano | Tarde | Campechano | 12 s | Completos | 15 s | 4 | $130 |
-| 3 Jueves de trompo | Tarde | Pastor | 7 s | Al 40 %; sin ayuda en el cobro | 13.5 s | 5 | $145 |
-| 4 Viernes de quincena | Noche | Tripa | **4 s** | **Ninguno** | 13 s | 5 | $165 |
-| 5 Domingo de crudos | Mañana | Cabeza | 4 s | Ninguno | 13.5 s | 5 | $180 |
-| 6 Salida del antro | Madrugada | Lengua | 4 s | Ninguno | 13.5 s | 6 | $200 |
-| 7 en adelante | Rota | Todas | 4 s | Ninguno | Baja 0.25 s por día, hasta 10.5 s | 6 | +$12 por día |
+| Día | Turno | Carnes nuevas | Pedido visible | Anillos de cocción | Llega cliente cada | Paciencia | Máx. tacos | Cuota |
+|---|---|---|---|---|---|---|---|---|
+| 1 Martes flojo | Noche | Suadero, longaniza | Siempre | Completos | 19 s | +35 % | 3 | $120 |
+| 2 Miércoles de campechano | Tarde | Campechano | 15 s | Completos | 17 s | +25 % | 4 | $130 |
+| 3 Jueves de trompo | Tarde | Pastor | 10 s | Completos | 15 s | +20 % | 5 | $145 |
+| 4 Viernes de quincena | Noche | Tripa | 8 s | Al 70 % | 14.5 s | +20 % | 5 | $165 |
+| 5 Domingo de crudos | Mañana | Cabeza | 7 s | Al 50 % | 14.5 s | +15 % | 5 | $180 |
+| 6 Salida del antro | Madrugada | Lengua | 6 s | Al 35 % | 14.5 s | +15 % | 6 | $200 |
+| 7 en adelante | Rota | Todas | 6 s | Al 35 % | Baja 0.25 s por día, hasta 10.5 s | +15 % | 6 | +$12 por día |
 
-Desde el día 4 la cocción se lee en la comida: el color, el humo y el chisporroteo.
+La versión 0.1 borraba el pedido a los 4 s y quitaba los anillos el día 4. Se suavizó a petición del cliente; todo está en `data/levels.json`.
+
+### Tutorial
+
+La primera vez, el compadre enseña con dos clientes de práctica: suadero con todo, y dos de longaniza con copia, pura cebolla y limones. No hay reloj, dinero ni merma, y lo que no va con el pedido se corrige solo. Un dedo animado hace cada gesto en el lugar exacto. Se puede saltar, y se repite desde el mercado.
+
+Después, el mismo dedo acompaña los primeros 8 tacos del día 1 y el primer pedido de cada carne nueva. `tests/guide.gd` juega haciendo solo lo que señala el dedo: termina la práctica y despacha campechano, pastor, tripa suave, tripa dorada, cabeza y lengua sin error.
+
+La cocción también se lee en la comida: el color, el humo y el chisporroteo.
 
 ### Eventos chilangos
 
@@ -104,7 +112,7 @@ Desde el día 4 la cocción se lee en la comida: el color, el humo y el chisporr
 | «No, espérame, mejor…» | El cliente habla | Memorizar el cambio | Taco equivocado |
 | Verificación | 8 s para decidir | Guardar todo (12 s sin manos) o «refresco» de $100 | Multa de $350 |
 | Apagón | 18 s a oscuras | Cocinar de oído | Tanda quemada |
-| Sin feria | Billete de $500 | Armar el cambio, o ir por feria (8 s sin manos) | El cliente recoge su billete y no paga |
+| Sin feria | Billete de $500 | Ir por feria (6 s sin manos) | El cliente recoge su billete y no paga |
 
 ### Consecuencias
 
@@ -114,8 +122,6 @@ Desde el día 4 la cocción se lee en la comida: el color, el humo y el chisporr
 | Tripa cruda o quemada | −40 % | −15, y la ración se tira | Se pierde |
 | Verdura donde no iba | −40 % | −5 | Se pierde |
 | Tripa en el término equivocado | −50 % | −8 | Se pierde |
-| Cobrar de más | −50 % | −6 | Se pierde |
-| Cobrar de menos | Igual | Igual | Igual. El corte te dice cuánto regalaste |
 | Cliente que se va | Pierdes la venta | −5 | Se pierde |
 | «Ya no hay, joven» a tiempo | −15 % | −1 | No suma |
 
@@ -146,9 +152,9 @@ Tres jugadores artificiales usan las mismas acciones que los dedos. 20 carreras 
 
 | Jugador | Cómo juega | Quiebra | Fama media | Neto día 1 | Neto día 6 | Neto día 12 |
 |---|---|---|---|---|---|---|
-| Machacador | Toca 6 veces por segundo sin mirar | 20 de 20 | 0 | −$256 | n/d | n/d |
-| Aprendiz | Falla la tripa por más de 1 s y olvida verduras | 15 de 20 | 42 | +$64 | −$120 | −$335 |
-| Maestro | 3 acciones por segundo, lee la carne | 0 de 20 | 296 | +$114 | +$133 | −$4 |
+| Machacador | Toca 6 veces por segundo sin mirar | 20 de 20 | 0 | −$240 | n/d | n/d |
+| Aprendiz | Falla la tripa por más de 1 s y olvida verduras | 5 de 20 | 151 | +$66 | −$91 | −$240 |
+| Maestro | 3 acciones por segundo, lee la carne | 0 de 20 | 323 | +$79 | +$178 | +$81 |
 
 Los bots no juegan «la última», así que el maestro deja propinas sobre la mesa: para llegar al local propio hay que arriesgar el bote. Falta validarlo con personas.
 
@@ -308,8 +314,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=1
-version/name="0.1.0"
+version/code=2
+version/name="0.2.0"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="La Última y Nos Vamos"
 package/signed=true
@@ -355,6 +361,7 @@ taqueria-cdmx/
 ├── data/                       meats, levels, archetypes, events, upgrades (JSON)
 ├── core/                       Simulación sin nodos
 │   ├── shift.gd                Turno: llegadas, entregas, cobro, eventos, «la última»
+│   ├── practice.gd             Tutorial: turno sin reloj, sin dinero y sin merma
 │   ├── kitchen.gd              Choricera, tronco, comal, platos
 │   ├── cook_model.gd           Fases y ventanas de cocción
 │   ├── trompo.gd  vaporera.gd  chop_pile.gd  meat_piece.gd
@@ -371,7 +378,7 @@ taqueria-cdmx/
 ├── shaders/                    7 .gdshader
 ├── assets/                     models, textures, audio, fonts, icon
 ├── tools/                      Generadores: Blender, texturas, audio
-└── tests/                      unit, touch, balance, capturas, check_apk.sh
+└── tests/                      unit, touch, guide, balance, capturas, check_apk.sh
 ```
 
 ```text
@@ -398,6 +405,7 @@ func deliver(plate_i: int, c: Customer) -> Dictionary:
 	var res := OrderEvaluator.evaluate(c.order, plate)
 	for spec: Order.Item in res["accepted"]:
 		c.order.pending.erase(spec)
+		career.learn(spec.meat)
 		c.due += Order.price_of(spec.meat, spec.tortilla)
 		c.eaten += 1
 	for t: Taco in (res["rejected"] as Array) + (res["unasked"] as Array):
@@ -433,7 +441,7 @@ extends RefCounted
 
 enum Phase { WAITING, EATING, PAYING, GONE }
 
-const REPEAT_COST := 9.0   ## segundos de paciencia que cuesta «¿de qué me dijo, joven?»
+const REPEAT_COST := 5.0   ## segundos de paciencia que cuesta «¿de qué me dijo, joven?»
 
 var archetype := ""
 var data := {}
@@ -499,7 +507,7 @@ func tick(dt: float) -> void:
     {"meat": "campechano", "qty": 1, "cook_state_required": "jugoso_sellado", "ratio_suadero_longaniza": [0.5, 0.5], "tortilla": "sencilla", "toppings": ["cebolla"]}
   ],
   "extras": ["limon"],
-  "payment_trap": {"bill_mxn": 500, "requires_exact_change_minigame": true}
+  "payment_trap": {"bill_mxn": 500, "requires_exact_change_minigame": false}
 }
 ```
 
@@ -522,6 +530,8 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 | **Android.** En 16:9 se cortaban el trompo y el cilantro | La cámara fija el ancho del puesto y gana altura hacia el mostrador |
 | **Memoria.** 443 MB de video | 114 MB con texturas comprimidas y una sola sonda |
 | **Retención.** Cerrar la app deshacía un mal turno | La compra se guarda al abrir: pierdes el turno, no el mandado |
+
+| **Curva de entrada.** No había tutorial y el cobro a mano estorbaba más de lo que divertía | Práctica guiada, lección por cada carne nueva y cobro de un toque |
 
 ## 6. Hoja de Ruta hacia el APK (Vertical Slice)
 

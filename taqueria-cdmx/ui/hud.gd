@@ -4,12 +4,16 @@ extends Control
 
 const GREET := ["¿Qué va a llevar, joven?", "Pásele, ¿de qué le doy?", "¿De qué va a querer, güerita?", "¿Con todo, jefe?"]
 
+signal skip_practice
+
 var view: PuestoView
 var touch: TouchInput
 var shift: Shift
 var _bubbles := {}
 var _overlay := CookOverlay.new()
 var _cobro := CobroPanel.new()
+var _status: HBoxContainer
+var _skip: Button
 var _clock: Label
 var _cash: Label
 var _jar: Label
@@ -48,6 +52,11 @@ func _build_status() -> void:
 	bar.position = Vector2(44, -56)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bar)
+	_status = bar
+	_skip = Ui.button("Saltar tutorial", func() -> void: skip_practice.emit(), 24, Ui.PAPEL, Vector2(190, 56))
+	_skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_skip.position = Vector2(30, -74)
+	add_child(_skip)
 	_clock = Ui.label("", 38, Ui.PAPEL, true)
 	_cash = Ui.label("", 38, Ui.FOSFO, true)
 	_jar = Ui.label("", 26, Ui.PAPEL)
@@ -71,12 +80,9 @@ func _build_status() -> void:
 	_hint.custom_minimum_size = Vector2(600, 0)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_hint)
-	_coach = Ui.label("", 26, Ui.TINTA)
+	_coach = Ui.label("", 30, Ui.TINTA)
 	_coach.add_theme_stylebox_override("normal", Ui.box(Ui.FOSFO, 6, 16, 8))
-	_coach.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_coach.position = Vector2(-300, -60)
-	_coach.custom_minimum_size = Vector2(600, 0)
-	_coach.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_coach.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_coach)
 
 func _build_event() -> void:
@@ -109,6 +115,11 @@ func bind(p_shift: Shift, p_view: PuestoView, p_touch: TouchInput) -> void:
 	shift = p_shift
 	view = p_view
 	touch = p_touch
+	_event.visible = false
+	_cobro.close()
+	_hint_left = 0.0
+	_status.visible = not shift is Practice
+	_skip.visible = shift is Practice
 	_overlay.view = view
 	_overlay.shift = shift
 	for b: Bubble in _bubbles.values():
@@ -142,8 +153,7 @@ func _process(dt: float) -> void:
 	_hint.modulate.a = clampf(_hint_left * 2.0, 0.0, 1.0)
 	touch.trash_rect = _trash.get_global_rect().grow(14)
 	_place_bubbles(dt)
-	_coach.text = Coach.next_step(shift)
-	_coach.visible = _coach.text != "" and _hint_left <= 0.0
+	_guide()
 	if _cobro.visible:
 		_cobro.reset_size()
 		_cobro.position = Vector2(size.x - _cobro.size.x - 14, maxf(8.0, size.y - _cobro.size.y - 14))
@@ -157,6 +167,22 @@ func _process(dt: float) -> void:
 				_holding = false
 				shift.event_action()
 				_event.visible = false
+
+## El letrero va junto al marcador de abajo, sin encimarse; el dedo, donde toca.
+func _guide() -> void:
+	var step := Coach.step(shift)
+	if touch.is_dragging():
+		step["kind"] = "wait"      # ya lo está haciendo: no le tapes la vista
+		if step.get("to") != null:
+			step["at"] = step["to"]
+	_overlay.guide = step if step.has("at") else {}
+	_overlay.trash = _trash.get_global_rect().get_center()
+	_coach.visible = step.has("at") and _hint_left <= 0.0
+	if _coach.visible:
+		_coach.text = step["text"]
+		_coach.reset_size()
+		var left := (_skip if _skip.visible else _status as Control).get_global_rect().end.x + 18.0
+		_coach.position = Vector2(clampf((size.x - _coach.size.x) * 0.5, left, maxf(left, size.x - 170.0 - _coach.size.x)), size.y - _coach.size.y - 14.0)
 
 ## Cada globo queda sobre su cliente, pero ninguno tapa a otro.
 func _place_bubbles(dt: float) -> void:
@@ -205,9 +231,19 @@ func _on_spoke(c: Customer, text: String) -> void:
 
 func _on_customer_tapped(c: Customer) -> void:
 	if c.phase == Customer.Phase.PAYING:
-		_cobro.open(shift, c)
+		_collect(c)
 	elif c.phase == Customer.Phase.WAITING and c.memory_alpha() < 1.0:
 		shift.ask_repeat(c)
+
+## «¿Cuántos fueron, güero?»: tú ya llevas la cuenta.
+func _collect(c: Customer) -> void:
+	match shift.collect(c):
+		"ok":
+			Sfx.play("bill")
+			show_hint("Fueron %d: %s. Pagó con %s." % [c.eaten, Ui.money(c.due), Ui.money(c.bill)])
+		"sin_feria":
+			Sfx.play("fail", -10.0)
+			_cobro.open(shift, c)
 
 func _on_delivered(c: Customer, res: Dictionary) -> void:
 	if res["perfect"]:

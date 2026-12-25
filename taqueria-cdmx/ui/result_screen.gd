@@ -64,8 +64,6 @@ func show_report(r: Dictionary, over: bool) -> void:
 	v.add_child(g)
 	v.add_child(Ui.label("Merma: %s en carne y tortilla que nadie pagó." % Ui.money(r["merma"]), 24, Color(Ui.PAPEL, 0.75)))
 	v.add_child(Ui.label("%d tacos, %d pedidos sin error, %d clientes perdidos, mejor racha %d." % [r["tacos"], r["perfectos"], r["perdidos"], r["mejor_racha"]], 24, Color(Ui.PAPEL, 0.75)))
-	if r["de_menos"] > 0:
-		v.add_child(Ui.label("Cobraste %s de menos. Nadie te avisó." % Ui.money(r["de_menos"]), 24, Ui.NARANJA))
 	v.add_child(Ui.label("Te quedan %s" % Ui.money(r["saldo"]), 44, Ui.PAPEL if r["saldo"] >= 0.0 else Ui.ROJO, true))
 	if r.get("prestamo", false):
 		v.add_child(Ui.label("No alcanzó. El compadre te prestó $800; le vas a pagar $1000. No hay segunda vez.", 24, Ui.NARANJA))

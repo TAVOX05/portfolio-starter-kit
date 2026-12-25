@@ -1,5 +1,5 @@
 extends Node
-## Flujo: cortina (precompila shaders) -> mercado -> turno -> la última -> corte.
+## Flujo: cortina (precompila shaders) -> tutorial la primera vez -> mercado -> turno -> la última -> corte.
 
 const SAVE := "user://partida.json"
 const WARMUP_MIN := 4.0   # el contador de pipelines sube al pedirlos, no al terminarlos
@@ -16,6 +16,7 @@ var career := Career.new()
 var shift: Shift
 var running := false
 var _pause: PanelContainer
+var _card: PanelContainer
 var _warm := 0.0
 var _calm := 0.0
 var _last_pipes := -1
@@ -27,6 +28,8 @@ func _ready() -> void:
 	market.visible = false
 	result.visible = false
 	market.opened.connect(_start_shift)
+	market.tutorial.connect(_start_practice)
+	hud.skip_practice.connect(_end_practice)
 	result.encore_chosen.connect(_on_encore)
 	result.next_day.connect(_open_market)
 	result.restart.connect(_restart)
@@ -57,7 +60,11 @@ func _warm_up(dt: float) -> void:
 	if (_warm > WARMUP_MIN and _calm > 0.7) or _warm > WARMUP_MAX:
 		curtain.visible = false
 		add_child(Ritmo.new())   # hasta aquí: compilar shaders no cuenta como lentitud
-		_open_market()
+		if career.day == 1 and "tutorial" not in career.learned:
+			_show_card("Bienvenido al puesto", ["Tu compadre te enseña con dos clientes tranquilos.", "Sin reloj y sin dinero de por medio: aquí nada se quema."],
+				[["Enséñame", _start_practice], ["Ya sé, al mercado", _skip_tutorial]])
+		else:
+			_open_market()
 
 func _open_market() -> void:
 	market.open(career)
@@ -69,8 +76,11 @@ func _start_shift(basket: Dictionary) -> void:
 	career.carry = stock.duplicate()
 	_save_game()
 	career.carry = {}
+	_run(Shift.new(career, Db.level(career.day), stock, randi()))
+
+func _run(p_shift: Shift) -> void:
 	market.visible = false
-	shift = Shift.new(career, Db.level(career.day), stock, randi())
+	shift = p_shift
 	view.bind(shift)
 	touch.cancel_all()
 	touch.shift = shift
@@ -79,7 +89,36 @@ func _start_shift(basket: Dictionary) -> void:
 	hud.visible = true
 	running = true
 
+func _start_practice() -> void:
+	_run(Practice.new(career))
+
+func _skip_tutorial() -> void:
+	career.learn("tutorial")
+	_save_game()
+	_open_market()
+
+## Terminó o lo saltó: nada de lo que pasó en la práctica cuenta.
+func _end_practice() -> void:
+	var done := shift.is_finished()
+	running = false
+	touch.enabled = false
+	touch.cancel_all()
+	touch.shift = null
+	hud.visible = false
+	Sfx.stop_ambience()
+	if not done:
+		_skip_tutorial()
+		return
+	career.learn("tutorial")
+	_save_game()
+	_show_card("¡Ya la hiciste, joven!", ["Ahora sí va en serio: los clientes se cansan y la carne se quema.",
+		"Si se te olvida un pedido, toca al cliente y te lo repite.", "Cuando llegue una carne nueva, te digo cómo se prepara."],
+		[["Al mercado", _open_market], ["Otra vez", _start_practice]])
+
 func _shift_over() -> void:
+	if shift is Practice:
+		_end_practice()
+		return
 	running = false
 	touch.enabled = false
 	touch.cancel_all()
@@ -106,7 +145,9 @@ func _close_shift() -> void:
 	result.show_report(report, career.over)
 
 func _restart() -> void:
+	var known := career.learned
 	career = Career.new()
+	career.learned = known
 	_save_game()
 	_open_market()
 
@@ -122,6 +163,25 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_PAUSED:
 			if running:
 				_set_paused(true)
+
+func _show_card(title: String, lines: Array, buttons: Array) -> void:
+	if _card != null:
+		_card.queue_free()
+	_card = Ui.panel(Ui.NOCHE)
+	_card.theme = Ui.theme()
+	var v := Ui.vbox(12)
+	v.add_child(Ui.label(title, 56, Ui.FOSFO, true))
+	for l: String in lines:
+		v.add_child(Ui.label(l, 28))
+	var row := Ui.hbox(14)
+	for i in buttons.size():
+		var go: Callable = buttons[i][1]
+		row.add_child(Ui.button(buttons[i][0], func() -> void: _card.visible = false; go.call(), 32, Ui.FOSFO if i == 0 else Ui.PAPEL, Vector2(240, 72)))
+	v.add_child(row)
+	_card.add_child(v)
+	$Capa.add_child(_card)
+	_card.reset_size()
+	_card.position = (_card.get_viewport_rect().size - _card.size) * 0.5
 
 func _build_pause() -> void:
 	_pause = Ui.panel()

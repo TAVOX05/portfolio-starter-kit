@@ -72,6 +72,8 @@ func _process(dt: float) -> bool:
 				_stage = "turno"
 			elif main.market.visible:
 				press("Abrir el puesto")
+			else:
+				press("Ya sé, al mercado")
 		"turno":
 			if main.running:
 				_cook()
@@ -107,9 +109,8 @@ func _cook() -> void:
 	if s.event != "":
 		_event(s)
 		return
-	var panel: Control = main.hud._cobro
-	if panel.visible:
-		_charge(s, panel.customer)
+	if main.hud._cobro.visible:
+		press("Ir por feria")
 		return
 	for c in s.customers:
 		if c.phase == Customer.Phase.PAYING:
@@ -196,21 +197,6 @@ func _cook() -> void:
 			return
 	if bare + k.comal.size() < need.size():
 		tap(v.screen(Layout.STACK + Vector3(0, 0.05, 0)), 0.45 if (need[0] as Order.Item).tortilla == "con_copia" else 0.06)
-
-func _charge(s: Shift, c: Customer) -> void:
-	if c.bill == 0:
-		for d in str(c.due):
-			press(d)
-		press("Cobra")
-		return
-	var ch := s.cash.make_change(s.change_due(c))
-	if ch.has("imposible"):
-		press("Ir por feria")
-		return
-	for d: int in ch:
-		for _i in int(ch[d]):
-			press("$%d\n" % d)
-	press("Dar cambio")
 
 func _event(s: Shift) -> void:
 	var r: Rect2 = main.hud._event.get_global_rect()
