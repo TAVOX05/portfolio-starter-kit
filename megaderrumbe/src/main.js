@@ -7,7 +7,8 @@ import { Machine, Charges, SPEC } from './machines.js';
 import { buildCity } from './city.js';
 import { View, QUAL } from './view.js';
 import { Audio } from './audio.js';
-import { MISSIONS, FREE, RUSH, UPS, upCost, MAXUP, PRICE } from './missions.js';
+import { CHAPTERS, MISSIONS, FREE, RUSH, ENDLESS, UPS, upCost, MAXUP, PRICE } from './missions.js';
+import { Contract, variant, chText, goalText, conditions, tag, clock as fmt } from './rules.js';
 import { MAT } from './buildings.js';
 import { clamp, angDiff } from './util.js';
 
@@ -17,7 +18,8 @@ const money = (n) => '$' + Math.round(n).toLocaleString('es-MX');
 const mobile = matchMedia('(pointer:coarse)').matches;
 // ───────────── Progreso ─────────────
 const KEY = 'megaderrumbe-v1';
-const save = Object.assign({ cash: 0, stars: {}, own: { dozer: 1 }, up: { motor: 0, impact: 0, armor: 0, c4: 0 }, rush: 0, last: 'dozer', q: 'alta', snd: true, mus: true, slow: true, vib: true, sens: 1, seen: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
+const save = Object.assign({ cash: 0, stars: {}, xp: {}, run: 0, hard: false, own: { dozer: 1 }, up: { motor: 0, impact: 0, armor: 0, c4: 0 }, rush: 0, last: 'dozer', q: 'alta', snd: true, mus: true, slow: true, vib: true, sens: 1, seen: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
+if (!save.v) { for (const k in save.stars) save.stars[k] = (1 << Math.min(3, save.stars[k])) - 1; save.v = 2; } // antes se guardaba el número de estrellas; ahora, cuáles
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* sin almacenamiento */ } };
 const snd = new Audio(); snd.on = save.snd; snd.music = save.mus;
 const vib = (n) => { if (save.vib && navigator.vibrate) try { navigator.vibrate(n); } catch { /* */ } };
@@ -31,9 +33,8 @@ function wire() {
   const near = (x, z) => { const t = view.tgt; return clamp(1.15 - Math.hypot(x - t.x, z - t.z) / 85, 0.12, 1); };
   sim.on('unstatic', (b, els) => view.unstatic(b, els));
   sim.on('fade', (s) => view.fades.push({ s, t: 0 }));
-  sim.on('break', (e, p, v, sp) => { view.onBreak(e, p, v, sp); snd.play(MAT[e.mat].snd, (0.45 + Math.min(0.5, e.mass / 4000)) * near(p.x, p.z)); if (G) { G.combo++; G.ct = 1.5; G.best = Math.max(G.best, G.combo); } if (e.mass > 1500) view.addShake(0.035, p.x, p.z); });
+  sim.on('break', (e, p, v, sp) => { view.onBreak(e, p, v, sp); snd.play(MAT[e.mat].snd, (0.45 + Math.min(0.5, e.mass / 4000)) * near(p.x, p.z)); if (e.mass > 1500) view.addShake(0.035, p.x, p.z); });
   sim.on('crush', (s, p) => { if (Math.random() < 0.5) view.dust(p.x, p.y, p.z, 1, 1.5, 2, 0xbdb3a4, 0.4); });
-  sim.on('cash', (b, v) => { if (G) G.cash += v * G.mult; });
   sim.on('boom', (x, y, z, R) => { view.boom(x, y, z, R); snd.play('boom'); vib(90); });
   sim.on('creak', (x, y, z) => { snd.play('creak', near(x, z)); view.dust(x, y, z, 1, 1.4, 1, 0xbdb3a4, 0.35); });
   sim.on('collapse', (b, ch) => {
@@ -44,65 +45,70 @@ function wire() {
   sim.on('thud', (a, b, J) => { const o = a.t === 'el' ? a : b, big = Math.min(1, J / 160000); if (o.t !== 'el') { snd.play('thud', 0.25); return; } const p = sim.worldPos(o.e); snd.play('thud', (0.3 + big * 0.7) * near(p.x, p.z)); if (big > 0.2) view.addShake(big * 0.12, p.x, p.z); });
   sim.on('toolhit', () => { snd.play('thud', 0.6); view.addShake(0.13); vib(18); });
   sim.on('swing', (v) => snd.play('swing', v)); sim.on('winch', () => snd.play('winch')); sim.on('slam', (p) => { if (p.y < 1.6) { view.dust(p.x, 0.4, p.z, 3, 1.6, 4); snd.play('thud', 0.6); view.addShake(0.16); } });
-  sim.on('stick', () => snd.play('beep')); sim.on('hurt', (n) => { if (G) G.red = Math.min(0.8, 0.25 + n * 0.05); snd.play('metal', 0.8); vib(40); });
-  sim.on('dead', () => { snd.play('fail'); if (G) onDead(); });
+  sim.on('stick', () => snd.play('beep')); sim.on('hurt', (n, m) => { if (m.rival) return; if (G) G.red = Math.min(0.8, 0.25 + n * 0.05); snd.play('metal', 0.8); vib(40); });
+  sim.on('dead', (p, m) => { if (m.rival) return; snd.play('fail'); if (G && (G.m.goal === 'free' || G.m.goal === 'rush')) { toast('MÁQUINA DESTRUIDA'); G.re = 2.6; } });
+  sim.on('ram', (a, b, s) => { const p = a.pos(); snd.play('metal', 1); snd.play('thud', 0.8); view.spark(p.x, p.y + 0.6, p.z, 14); view.addShake(0.1 + Math.min(0.3, s * 0.03), p.x, p.z); });
   sim.on('propfree', (p) => { snd.play(p.type === 'tree' ? 'wood' : 'metal', 0.6); if (p.type === 'hydrant') { const { x, z } = p; view.emit.push({ t: 14, f: () => { for (let i = 0; i < 3; i++) view.parts.add({ x, y: 0.3, z, vx: (Math.random() - 0.5) * 2, vy: 9 + Math.random() * 3, vz: (Math.random() - 0.5) * 2, drag: 0.2, g: -11, s0: 0.5, s1: 1.5, a: 0.6, life: 1.5, r: 0.8, gg: 0.92, b: 1 }); } }); } });
   sim.on('propwreck', (p) => { const t = p.body.translation(); snd.play('metal', near(t.x, t.z)); snd.play('glass', 0.5); view.spark(t.x, t.y, t.z, 8); view.chip(t.x, t.y, t.z, 6, [0.6, 0.8, 0.85], { x: 0, y: 2, z: 0 }, 5, 0.14, 11); if (p.type === 'car' || p.type === 'bus') view.emit.push({ t: 10, f: () => { if (p.dead) return; const q = p.tr.b; view.dust(q[0], q[1] + 0.6, q[2], 1, 0.9, 0.5, 0x3a3734, 0.5, 2.4); } }); });
 }
 function loadWorld(m, seed) { sim = makeSim(); city = buildCity(sim, seed ? { ...m, seed } : m); view.load(sim, city, m.tod); wire(); machine = null; charges = new Charges(sim); }
-function spawn(type, at) { const s = at || city.spawn; machine = new Machine(sim, type, s.x, s.z, s.yaw, save.up); view.setMachine(machine); view.orbit = false; view.cd = 14; }
+function spawn(type, at) { const s = at || city.spawn; machine = new Machine(sim, type, s.x, s.z, s.yaw, save.up, { hurt: G ? G.m.hurt : 1 }); view.setMachine(machine); view.orbit = false; view.cd = 14; }
 
 // ───────────── Partida ─────────────
 function start(m, type) {
-  mission = m; save.last = type; store(); snd.init(); loadWorld(m, m.goal === 'rush' ? 1 + ((Math.random() * 900) | 0) : 0); spawn(type);
-  const free = m.goal === 'free';
-  G = { m, type, t: m.time || 0, cash: 0, mult: 1, combo: 0, ct: 0, best: 0, slow: 0, slowCd: 2, red: 0, live: true, wait: 0, c4: free ? Infinity : m.c4 + save.up.c4, win: 0, over: 0 };
-  mode = 'play'; acc = 0; hud(); if (m.goal !== 'free') toast(m.name.toUpperCase());
+  mission = m; if (!m.only) save.last = type; store(); snd.init(); G = null; loadWorld(m, m.goal === 'rush' || m.goal === 'endless' ? 1 + ((Math.random() * 900) | 0) : 0);
+  G = new Contract(sim, city, m, { type, up: save.up, out: {
+    toast, end: (ok) => { G.over = ok ? 0.4 : 1.6; if (!ok) { toast('PERMISO REVOCADO'); snd.play('fail'); } }, win: () => { snd.play('cash'); toast('CONTRATO CUMPLIDO'); }, bonus: () => { snd.play('cash'); vib(30); },
+    shock: (p) => { snd.play('beep'); view.spark(p.x, p.y + 1, p.z, 6); G.red = 0.5; vib(30); }, quake: () => { snd.rumble(1); snd.play('thud', 1); view.shake = 1.4; vib([80, 40, 160]); for (const b of sim.buildings) if (sim.settle(b) < 0.6) view.dust(b.x, 0.8, b.z, 2, b.rad * 0.7, 4, 0xb8ab97, 0.4, 3.5); }, heal: () => (G.glow = 1),
+  } });
+  Object.assign(G, { slow: 0, slowCd: 2, red: 0, over: 0, re: 0, glow: 0 }); spawn(type); mode = 'play'; acc = 0; hud(); if (m.goal !== 'free') toast(m.name.toUpperCase());
 }
-const share = (b) => sim.settle(b);
-function onDead() { if (G.m.goal === 'free' || G.m.goal === 'rush') { toast('MÁQUINA DESTRUIDA'); G.re = 2.6; } else fail('Tu máquina quedó destruida.'); }
-function fail(why) { if (!G.live) return; G.live = false; G.over = 1.6; G.why = why; toast('PERMISO REVOCADO'); snd.play('fail'); }
 function rules(dt) {
-  const m = G.m; if (!G.live) { G.over -= dt; if (G.over <= 0 && mode === 'play') finish(); return; }
-  if (G.re > 0) { G.re -= dt; if (G.re <= 0) { const p = machine.pos(); sim.movers.delete(machine); if (machine.ball) { sim.movers.delete(machine.ball); sim.world.removeRigidBody(machine.ball.body); } if (machine.tool) sim.world.removeRigidBody(machine.tool); sim.world.removeRigidBody(machine.body); spawn(G.type, { ...city.spawn, z: clamp(p.z, -80, 80) }); } }
-  if (m.time) { G.t -= dt; if (G.t <= 0) { G.t = 0; if (m.goal === 'rush') { G.live = false; G.ok = true; G.over = 1.2; toast('TIEMPO'); return; } if (!G.win) return fail('Se acabó el tiempo.'); } }
-  for (const b of city.protect) if (share(b) > 0.15) return fail(`Dañaste una construcción protegida: ${b.meta.name}.`);
-  let p = 0; if (m.goal === 'target') { p = city.targets.reduce((a, b) => a + Math.min(1, share(b) / m.pct), 0) / city.targets.length; } else if (m.goal === 'cash') p = Math.min(1, G.cash / m.cash); G.p = p;
-  if (p >= 1 && !G.win && m.goal !== 'free' && m.goal !== 'rush') { G.win = 1; G.left = G.t; snd.play('cash'); }
-  if (G.win) { G.win += dt; if (G.win > 5) { G.live = false; G.ok = true; G.over = 0.4; } }
+  if (!G.live) { G.over -= dt; if (G.over <= 0 && mode === 'play') finish(); return; }
+  if (G.re > 0) { G.re -= dt; if (G.re <= 0) { const p = machine.pos(); sim.removeMachine(machine); spawn(G.type, { ...city.spawn, z: clamp(p.z, -80, 80) }); } }
+  G.step(dt);
 }
+const bits = (n) => (n & 1) + ((n >> 1) & 1) + ((n >> 2) & 1), book = (m) => (m.expert ? save.xp : save.stars);
 function finish() {
-  mode = 'end'; const m = G.m; let stars = 0, pay = Math.round(G.cash * 0.02);
+  mode = 'end'; const m = G.m; let pay = Math.round(G.cash * 0.02), neu = 0;
   if (m.goal === 'rush') { G.rec = G.cash > save.rush; save.rush = Math.max(save.rush, Math.round(G.cash)); }
-  else if (G.ok) { stars = 1 + (G.left / m.time > 0.35 ? 1 : 0) + (machine.hp / machine.maxHp >= 0.5 ? 1 : 0); const old = save.stars[m.id] || 0; pay += old ? Math.round(m.reward * 0.25) : m.reward; pay += Math.max(0, stars - old) * 500; save.stars[m.id] = Math.max(old, stars); }
-  save.cash += pay; store(); result(stars, pay);
+  else if (m.goal === 'endless') { G.rec = G.i > save.run; save.run = Math.max(save.run, G.i); pay += G.i * 600; }
+  else if (G.ok) { const B = book(m), old = B[m.id] || 0, k = G.mask(); neu = k & ~old; pay += Math.round(old ? m.reward * 0.25 : m.reward) + Math.round(bits(neu & 6) * m.reward * 0.25); B[m.id] = old | k; }
+  save.cash += pay; store(); result(neu, pay);
 }
 
 // ───────────── Interfaz ─────────────
 const set = (h) => { ui.innerHTML = h; };
 const on = (s, f) => ui.querySelectorAll(s).forEach((e) => (e.onclick = (ev) => { snd.init(); snd.play('click'); f(e, ev); }));
-const starTxt = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
-const total = () => Object.values(save.stars).reduce((a, b) => a + b, 0);
+const starTxt = (k) => [1, 2, 4].map((b) => (k & b ? '★' : '☆')).join(''); // cada estrella es un reto distinto
+const sum = (o) => Object.values(o).reduce((a, b) => a + bits(b), 0), total = () => sum(save.stars) + sum(save.xp);
+const base = (m) => MISSIONS.find((q) => q.id === m.id) || m;
+const isOpen = (m) => { const c = CHAPTERS[m.chap], i = c.list.indexOf(m); return total() >= c.need && (!!save.stars[m.id] || i <= c.list.filter((q) => save.stars[q.id]).length + 1); }; // siempre hay dos abiertos: nadie se atora en uno
 function home() {
   if (mode !== 'menu' || !sim || !view.orbit) { G = null; mode = 'menu'; loadWorld(FREE); view.orbit = true; } mode = 'menu';
   set(`<div class="scr home"><div><h1>MEGA<span>DERRUMBE</span></h1><p>Quita lo que sostiene y deja que la gravedad termine el trabajo.</p><div class="menu">
-  <button class="go" data-k="jobs">Contratos <small>${total()}/30 ★</small></button><button data-k="free">Caos libre <small>sin límites</small></button><button data-k="rush">Contrarreloj <small>${save.rush ? 'récord ' + money(save.rush) : '3 minutos'}</small></button>
-  <div class="two"><button data-k="shop">Taller</button><button data-k="opts">Ajustes</button></div></div></div></div>`);
-  on('[data-k]', (e) => ({ jobs, free: () => permit(FREE), rush: () => permit(RUSH), shop, opts })[e.dataset.k]());
+  <button class="go" data-k="jobs">Contratos <small>${sum(save.stars)}/${MISSIONS.length * 3} ★</small></button><button data-k="endless">Maratón <small>${save.run ? `récord ${save.run} edificios` : 'uno tras otro'}</small></button>
+  <div class="two"><button data-k="rush">Contrarreloj</button><button data-k="free">Caos libre</button></div><div class="two"><button data-k="shop">Taller</button><button data-k="opts">Ajustes</button></div></div></div></div>`);
+  on('[data-k]', (e) => ({ jobs, free: () => permit(FREE), rush: () => permit(RUSH), endless: () => permit(ENDLESS), shop, opts })[e.dataset.k]());
 }
 const head = (t) => `<header><button class="back">Volver</button><h2>${t}</h2><span class="wal n">${money(save.cash)}</span></header>`;
 function jobs() {
-  const open = (i) => i === 0 || save.stars[MISSIONS[i - 1].id];
-  set(`<div class="scr dim"><div class="sheet">${head('Contratos de demolición')}<div class="body"><div class="jobs">${MISSIONS.map((m, i) => `<button class="job ${save.stars[m.id] ? 'done' : ''}" data-i="${i}" ${open(i) ? '' : 'disabled'}><b>${m.name}</b><div><span class="n">${open(i) ? money(m.reward) : 'Termina el anterior'}</span>${save.stars[m.id] ? `<span class="st">${starTxt(save.stars[m.id])}</span>` : ''}</div></button>`).join('')}</div></div></div></div>`);
-  on('.back', home); on('.job', (e) => permit(MISSIONS[+e.dataset.i]));
+  const n = total();
+  set(`<div class="scr dim"><div class="sheet">${head('Contratos')}<div class="body">${CHAPTERS.map((c, k) => { const ok = n >= c.need, got = c.list.reduce((a, m) => a + bits(save.stars[m.id] || 0), 0); return `<section class="chap"><h3><span>${c.name}</span><small class="n">${ok ? `${got}/${c.list.length * 3} ★` : `Se abre con ${c.need} ★. Llevas ${n}`}</small></h3>${ok ? `<div class="jobs">${c.list.map((m, i) => { const o = isOpen(m), st = save.stars[m.id], x = save.xp[m.id]; return `<button class="job ${st ? 'done' : ''}" data-c="${k}" data-i="${i}" ${o ? '' : 'disabled'}><span class="tag">${tag(m)}</span><b>${m.name}</b><div><span class="n">${o ? money(m.reward) : 'Bloqueado'}</span>${st ? `<span class="st">${starTxt(st)}</span>` : ''}</div>${x ? `<div class="xp"><span>Experto</span><span class="st">${starTxt(x)}</span></div>` : ''}</button>`; }).join('')}</div>` : ''}</section>`; }).join('')}</div></div></div>`);
+  const next = ui.querySelector('.job:not([disabled]):not(.done)'); if (next) $('.body').scrollTop = Math.max(0, next.closest('.chap').offsetTop - $('.body').offsetTop - 8);
+  on('.back', home); on('.job', (e) => permit(CHAPTERS[+e.dataset.c].list[+e.dataset.i]));
 }
-function permit(m) {
-  const all = m.goal === 'free' || m.goal === 'rush'; let sel = all || save.own[save.last] ? save.last : 'dozer';
-  const goal = m.goal === 'target' ? `Demoler ${m.force ? Object.values(m.force).filter((f) => f.target).length : 1} estructura(s) al ${m.pct * 100}%` : m.goal === 'cash' ? `Causar ${money(m.cash)} en daños` : m.goal === 'rush' ? 'Máximo daño posible' : 'Ninguno. Rompe lo que quieras';
+const stars3 = (m, k) => `<ul class="ch">${['Cumple el contrato', ...(m.ch || []).map(chText)].map((t, i) => `<li class="${k & (1 << i) ? 'ok' : ''}"><span class="st">${k & (1 << i) ? '★' : '☆'}</span>${t}</li>`).join('')}</ul>`;
+function permit(m0) {
+  m0 = base(m0); const all = ['free', 'rush', 'endless'].includes(m0.goal), can = !all && !!save.stars[m0.id]; let sel = m0.only || (all || save.own[save.last] ? save.last : 'dozer');
   const draw = () => {
-    set(`<div class="scr dim"><div class="sheet">${head(m.goal === 'free' || m.goal === 'rush' ? m.name : 'Permiso de demolición')}<div class="body"><div class="perm"><div><h3>${m.name}</h3><p>${m.brief}</p><dl><dt>Objetivo</dt><dd>${goal}</dd><dt>Tiempo</dt><dd class="n">${m.time ? fmt(m.time) : 'Sin límite'}</dd><dt>Explosivos</dt><dd>${m.c4 === Infinity ? 'Ilimitados' : m.c4 + save.up.c4}</dd>${m.reward ? `<dt>Pago</dt><dd class="n">${money(m.reward)}</dd>` : ''}</dl></div>
-    <div><div class="machs">${Object.keys(SPEC).map((k) => { const s = SPEC[k], ok = all || save.own[k]; return `<button class="mach ${k === sel ? 'on' : ''}" data-m="${k}" ${ok ? '' : 'disabled'}><img src="${thumbs[k]}" alt=""><div><b>${s.name}</b><span>${ok ? s.desc : 'Cómprala en el taller por ' + money(PRICE[k])}</span></div></button>`; }).join('')}</div><button class="cta">Empezar demolición</button></div></div></div></div></div>`);
-    on('.back', all ? home : jobs); on('.mach', (e) => { const y = $('.body').scrollTop; sel = e.dataset.m; draw(); $('.body').scrollTop = y; }); on('.cta', () => { loading(() => start(m, sel)); });
+    const m = variant(m0, can && save.hard), L = all ? [] : conditions(m), keep = $('.body')?.scrollTop || 0;
+    set(`<div class="scr dim"><div class="sheet">${head(all ? 'Modo libre' : m.expert ? 'Permiso para expertos' : 'Permiso de demolición')}<div class="body"><div class="perm"><div><h3>${m.name}</h3><p>${m.brief}</p>
+    ${can ? `<div class="seg lv"><button data-x="0" class="${m.expert ? '' : 'on'}">Normal</button><button data-x="1" class="${m.expert ? 'on' : ''}">Experto, paga doble</button></div>` : ''}
+    <div class="facts"><div><b class="n">${m.time ? fmt(m.time) : 'Sin límite'}</b>Tiempo</div><div><b class="n">${m.c4 === Infinity ? 'Sin límite' : m.c4 && m.c4 + save.up.c4}</b>Cargas de C4</div>${m.reward ? `<div><b class="n">${money(m.reward)}</b>Pago</div>` : ''}</div>
+    <dl><dt>Objetivo</dt><dd>${goalText(m)}</dd>${L.length ? `<dt>Reglas</dt><dd>${L.map((t) => `<div>${t}</div>`).join('')}</dd>` : ''}</dl>${all ? '' : stars3(m, book(m)[m.id] || 0)}</div>
+    <div><div class="machs">${Object.keys(SPEC).filter((k) => !m.only || k === m.only).map((k) => { const s = SPEC[k], ok = all || m.only || save.own[k]; return `<button class="mach ${k === sel ? 'on' : ''}" data-m="${k}" ${ok ? '' : 'disabled'}><img src="${thumbs[k]}" alt=""><div><b>${s.name}</b><span>${ok ? s.desc : 'Cómprala en el taller por ' + money(PRICE[k])}</span></div></button>`; }).join('')}</div><button class="cta">Empezar demolición</button></div></div></div></div></div>`);
+    $('.body').scrollTop = keep; on('.back', all ? home : jobs); on('.mach', (e) => { sel = e.dataset.m; draw(); }); on('[data-x]', (e) => { save.hard = e.dataset.x === '1'; store(); draw(); }); on('.cta', () => { loading(() => start(m, sel)); });
   }; draw();
 }
 function loading(f) { set('<div class="scr dim"><h2 style="margin:auto;font-size:34px">Levantando la ciudad…</h2></div>'); setTimeout(f, 40); }
@@ -119,19 +125,18 @@ function opts() {
   <div class="opt"><div><b>Cámara lenta</b><small>Se activa en los colapsos grandes</small></div>${seg('slow', yn)}</div><div class="opt"><b>Sensibilidad de cámara</b>${seg('sens', [[0.6, 'Baja'], [1, 'Media'], [1.6, 'Alta']])}</div></div></div></div>`);
   on('.back', home); on('[data-o]', (e) => { const k = e.dataset.o, v = JSON.parse(e.dataset.v); if (save[k] === v) return; save[k] = v; store(); snd.setOn(save.snd); snd.music = save.mus; if (k === 'q') { location.reload(); return; } opts(); });
 }
-const fmt = (t) => `${(t / 60) | 0}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 let H = {};
 function hud() {
   const s = SPEC[G.type], m = G.m;
-  set(`<div class="hud"><div class="red"></div><div class="goal"><b>${m.goal === 'target' ? 'Demoler objetivo' : m.goal === 'cash' ? 'Causar ' + money(m.cash) : m.name}</b><small></small>${m.goal === 'target' || m.goal === 'cash' ? '<div class="bar pr"><i></i></div>' : ''}<div class="bar hp"><i></i></div></div>
-  <div class="mid"><div class="t n"></div><div class="c n"></div></div><div class="combo n"></div><button class="pau" aria-label="Pausa"></button><div class="arrow" hidden></div><div class="toast"></div>
+  set(`<div class="hud"><div class="red"></div><div class="goal"><b>${m.goal === 'cash' ? 'Causar ' + money(m.cash) : m.name}</b><small></small>${['target', 'cash', 'race', 'chain'].includes(m.goal) ? '<div class="bar pr"><i></i></div>' : ''}<div class="bar hp"><i></i></div><div class="inf"></div></div>
+  <div class="mid"><div class="t n"></div><div class="c n"></div></div><div class="combo n"></div><button class="pau" aria-label="Pausa"></button><div class="arrow" hidden></div><div class="arrow foe" hidden></div><div class="toast"></div>
   <button class="act a">${s.a}<svg viewBox="0 0 104 104"><circle cx="52" cy="52" r="49" stroke-dasharray="308"/></svg></button><button class="act b">${s.b}</button><button class="act c">C4<small class="n"></small></button><button class="act d" hidden>DETONAR</button><div class="joy" hidden><i></i></div>
   ${save.seen ? '' : mobile ? '<div class="hint l">Arrastra aquí para conducir</div><div class="hint r">Arrastra para mirar</div>' : '<div class="hint l" style="width:60vw;left:20vw">WASD conduce · arrastra para mirar · Espacio, E: herramientas · Q: C4 · F: detonar</div>'}</div>`);
-  H = { small: $('.goal small'), pr: $('.pr i'), hp: $('.hp i'), hpb: $('.hp'), t: $('.mid .t'), c: $('.mid .c'), combo: $('.combo'), arrow: $('.arrow'), red: $('.red'), c4: $('.act.c small'), cb: $('.act.c'), det: $('.act.d'), ring: $('.act.a circle'), a: $('.act.a'), b: $('.act.b'), joy: $('.joy'), toast: $('.toast') };
+  H = { small: $('.goal small'), pr: $('.pr i'), hp: $('.hp i'), hpb: $('.hp'), t: $('.mid .t'), c: $('.mid .c'), combo: $('.combo'), arrow: $('.arrow'), foe: $('.foe'), inf: $('.inf'), red: $('.red'), c4: $('.act.c small'), cb: $('.act.c'), det: $('.act.d'), ring: $('.act.a circle'), a: $('.act.a'), b: $('.act.b'), joy: $('.joy'), toast: $('.toast') };
   const hold = (el, k) => { const up = (e) => { if (e.pointerId !== el._p) return; el._p = undefined; inp[k] = false; el.classList.remove('dn'); }; el.onpointerdown = (e) => { e.preventDefault(); el._p = e.pointerId; try { el.setPointerCapture(e.pointerId); } catch { /* */ } inp[k] = true; el.classList.add('dn'); snd.init(); }; el.onpointerup = el.onpointercancel = up; };
   hold(H.a, 'a'); hold(H.b, 'b'); H.cb.onpointerdown = (e) => { e.preventDefault(); throwC4(); }; H.det.onpointerdown = (e) => { e.preventDefault(); boom(); }; $('.pau').onclick = pause; H.cache = {}; view._scorched = 0;
 }
-function throwC4() { if (mode !== 'play' || !G.live || machine.dead) return; if (G.c4 <= 0) { toast('SIN CARGAS'); return; } G.c4--; charges.throw(machine, view.yaw, view.pitch); snd.play('swing', 0.6); }
+function throwC4() { if (mode !== 'play' || !G.live || machine.dead) return; if (G.c4 <= 0) { toast('SIN CARGAS'); return; } G.c4--; G.used++; charges.throw(machine, view.yaw, view.pitch); snd.play('swing', 0.6); }
 function boom() { if (mode === 'play' && charges.list.length) charges.detonate(1 + save.up.c4 * 0.08); }
 let tt = 0; function toast(s) { if (!H.toast) return; H.toast.textContent = s; H.toast.style.opacity = 1; tt = 1.5; }
 function put(k, el, v, f) { if (H.cache[k] === v) return; H.cache[k] = v; f(el, v); }
@@ -140,24 +145,31 @@ const V = new THREE.Vector3();
 function drawHud(dt) {
   const m = G.m; if (!H.t) return; if (tt > 0 && (tt -= dt) <= 0) H.toast.style.opacity = 0;
   put('t', H.t, m.time ? fmt(G.t) : '', (e, v) => { txt(e, v); e.classList.toggle('low', !!m.time && G.t < 20); }); put('c', H.c, money(G.cash), txt);
-  put('s', H.small, m.goal === 'target' ? `${Math.round((G.p || 0) * 100)}% del objetivo` : m.goal === 'cash' ? `${Math.round((G.p || 0) * 100)}%` : m.goal === 'rush' ? (save.rush ? 'Récord ' + money(save.rush) : 'Sin récord todavía') : 'Blindaje de la máquina', txt);
+  put('s', H.small, m.goal === 'target' || m.goal === 'race' ? `${Math.round(G.p * 100)}% demolido` : m.goal === 'cash' ? `${Math.round(G.p * 100)}%` : m.goal === 'chain' ? `${G.i} de ${city.targets.length} demolidos` : m.goal === 'endless' ? (save.run ? `Récord ${save.run} edificios` : 'Sin récord todavía') : m.goal === 'rush' ? (save.rush ? 'Récord ' + money(save.rush) : 'Sin récord todavía') : 'Blindaje de la máquina', txt);
   if (H.pr) put('p', H.pr, +(G.p || 0).toFixed(3), sx); const h = machine.hp / machine.maxHp; put('h', H.hp, +h.toFixed(2), (e, v) => { sx(e, v); H.hpb.classList.toggle('low', v < 0.35); });
   put('co', H.combo, G.combo >= 6 ? `${G.combo} piezas  ×${G.mult}` : '', (e, v) => { if (v) txt(e, v); e.style.opacity = v ? 1 : 0; });
   put('n', H.c4, G.c4 === Infinity ? '∞' : G.c4, txt); put('d', H.det, charges.list.length > 0, (e, v) => (e.hidden = !v)); put('f', H.ring, Math.round(308 * (1 - (machine.type === 'dozer' ? machine.fuel : machine.type === 'crane' ? machine.charge : 0))), (e, v) => (e.style.strokeDashoffset = v));
+  const F = (m.ch || []).find((c) => c[0] === 'fast'), L = G.info(); if (F && !G.win && G.time < F[1]) L.push([`★ por tiempo: ${fmt(F[1] - G.time)}`, F[1] - G.time < 10]);
+  put('i', H.inf, L.map(([t, w]) => `<span class="${w ? 'w' : ''}">${t}</span>`).join(''), (e, v) => { e.innerHTML = v; const b = e.parentNode.getBoundingClientRect(); H.gr = b.right; H.gb = b.bottom; }); G.glow = Math.max(0, G.glow - dt * 1.4); put('g', H.hpb, G.glow > 0, (e, v) => e.classList.toggle('up', v));
   G.red *= Math.exp(-dt * 3); put('r', H.red, +G.red.toFixed(2), (e, v) => (e.style.opacity = v));
-  let best = null, bd = 1e9; const o = machine.tr.o; for (const b of city.targets) if (share(b) < m.pct) { const d = Math.hypot(b.x - o[0], b.z - o[2]); if (d < bd) { bd = d; best = b; } }
-  H.arrow.hidden = !best; if (best) { V.set(best.x, Math.min(best.h + 2.5, 9), best.z).project(view.cam); let x = V.x, y = V.y; if (V.z > 1) { x = -x; y = -0.9; x = x < 0 ? -1 : 1; } x = clamp(x, -0.8, 0.8); y = clamp(y, -0.1, 0.3); H.arrow.style.transform = `translate(${((x + 1) / 2) * innerWidth}px,${((1 - y) / 2) * innerHeight}px) translate(-50%,-100%)`; put('ar', H.arrow, `OBJETIVO ${Math.round(bd)} m`, txt); }
+  let best = null, bd = 1e9; const o = machine.tr.o; if (G.live && !G.win) for (const b of G.goals()) { const d = Math.hypot(b.x - o[0], b.z - o[2]); if (d < bd) { bd = d; best = b; } }
+  const point = (el, k, x0, y0, z0, s) => { V.set(x0, y0, z0).project(view.cam); let x = V.x, y = V.y; if (V.z > 1) { x = -x; y = -0.9; x = x < 0 ? -1 : 1; } x = clamp(x, -0.8, 0.8); y = clamp(y, -0.1, 0.3); const px = ((x + 1) / 2) * innerWidth; let py = ((1 - y) / 2) * innerHeight; if (px < H.gr + 56) py = Math.max(py, H.gb + 34); if (px > innerWidth - 270) py = Math.min(py, innerHeight - 192); el.style.transform = `translate(${px}px,${py}px) translate(-50%,-100%)`; put(k, el, s, txt); };
+  H.arrow.hidden = !best; if (best) point(H.arrow, 'ar', best.x, Math.min(best.h + 2.5, 9), best.z, `${G.active() ? 'SIGUIENTE' : 'OBJETIVO'} ${Math.round(bd)} m`);
+  let foe = null, fd = 60; if (m.rival && m.rival.hunt) for (const r of sim.rivals) if (!r.dead) { const q = r.tr.o, d = Math.hypot(q[0] - o[0], q[2] - o[2]); if (d < fd) { fd = d; foe = q; } } H.foe.hidden = !foe; if (foe) point(H.foe, 'fo', foe[0], foe[1] + 3.2, foe[2], `RIVAL ${Math.round(fd)} m`);
 }
 function pause() {
-  if (mode !== 'play') return; mode = 'pause'; inp.a = inp.b = false; inp.jx = inp.jy = 0; const d = document.createElement('div'); d.className = 'scr dim'; d.innerHTML = `<div class="sheet res"><header><h2>Pausa</h2></header><div class="body"><h3>${G.m.name}</h3><p>${G.m.brief}</p><div class="row"><button class="p" data-p="go">Continuar</button><button data-p="re">Reiniciar</button></div><div class="row" style="grid-template-columns:1fr"><button data-p="out">Salir al menú</button></div></div></div>`; ui.append(d);
+  if (mode !== 'play') return; mode = 'pause'; inp.a = inp.b = false; inp.jx = inp.jy = 0; const d = document.createElement('div'); d.className = 'scr dim'; d.innerHTML = `<div class="sheet res"><header><h2>Pausa</h2></header><div class="body"><h3>${G.m.name}</h3>${G.m.ch ? stars3(G.m, book(G.m)[G.m.id] || 0) : `<p>${G.m.brief}</p>`}<div class="row"><button class="p" data-p="go">Continuar</button><button data-p="re">Reiniciar</button></div><div class="row" style="grid-template-columns:1fr"><button data-p="out">Salir al menú</button></div></div></div>`; ui.append(d);
   on('[data-p]', (e) => { const k = e.dataset.p; if (k === 'go') resume(); else if (k === 're') loading(() => start(G.m, G.type)); else loading(() => { mode = 'x'; home(); }); });
 }
 function resume() { ui.querySelector('.scr.dim')?.remove(); mode = 'play'; last = performance.now(); }
-function result(stars, pay) {
-  const m = G.m, i = MISSIONS.indexOf(m), nx = G.ok && i >= 0 ? MISSIONS[i + 1] : null, rush = m.goal === 'rush';
-  set(`<div class="scr dim"><div class="sheet res"><header><h2>${rush ? 'Contrarreloj' : 'Acta de demolición'}</h2>${stars ? `<span class="st" style="font-size:28px">${starTxt(stars)}</span>` : ''}</header><div class="body"><h3>${m.name}</h3>${G.why ? `<p>${G.why}</p>` : ''}<dl><dt>Daños causados</dt><dd class="n">${money(G.cash)}</dd><dt>Mejor racha</dt><dd class="n">${G.best} piezas</dd>${G.ok && !rush ? `<dt>Tiempo restante</dt><dd class="n">${fmt(G.left)}</dd>` : ''}<dt>Pago recibido</dt><dd class="n">${money(pay)}</dd></dl>
-  ${G.ok && !rush && stars < 3 ? '<p style="margin-top:10px;color:#3e5442">Tres estrellas: termina con 35% del tiempo y la mitad del blindaje.</p>' : ''}<div class="row"><button class="p" data-e="${nx ? 'nx' : 're'}">${nx ? 'Siguiente contrato' : 'Repetir'}</button><button data-e="${nx ? 're' : 'out'}">${nx ? 'Repetir' : 'Salir al menú'}</button></div>${nx ? '<div class="row" style="grid-template-columns:1fr"><button data-e="out">Salir al menú</button></div>' : ''}</div><div class="stamp">${rush ? (G.rec ? 'RÉCORD' : 'CERRADO') : G.ok ? 'DEMOLIDO' : 'REVOCADO'}</div></div></div>`);
-  setTimeout(() => snd.play('stamp'), 380); on('[data-e]', (e) => { const k = e.dataset.e; if (k === 'nx') permit(nx); else if (k === 're') loading(() => start(m, G.type)); else loading(() => { mode = 'x'; home(); }); });
+function result(neu, pay) {
+  const m = G.m, all = m.goal === 'rush' || m.goal === 'endless', got = all ? 0 : G.mask(), have = all ? 0 : book(m)[m.id] || 0, i = MISSIONS.findIndex((q) => q.id === m.id);
+  const nx = G.ok && i >= 0 ? [...MISSIONS.slice(i + 1), ...MISSIONS.slice(0, i)].find((q) => isOpen(q) && !save.stars[q.id]) || null : null, opened = neu && CHAPTERS.find((c) => c.need && total() >= c.need && total() - bits(neu) < c.need);
+  set(`<div class="scr dim"><div class="sheet res"><header><h2>${all ? m.name : 'Acta de demolición'}</h2>${G.ok && !all ? `<span class="st" style="font-size:28px">${starTxt(have)}</span>` : ''}</header><div class="body"><h3>${all ? (m.goal === 'endless' ? `${G.i} ${G.i === 1 ? 'edificio' : 'edificios'}` : money(G.cash)) : m.name + (m.expert ? ' · Experto' : '')}</h3>${G.why ? `<p>${G.why}</p>` : ''}${opened ? `<p class="new">Se abrió la zona ${opened.name}.</p>` : ''}
+  ${!all && G.ok ? stars3(m, got) : ''}<dl><dt>Daños causados</dt><dd class="n">${money(G.cash)}</dd><dt>Mejor racha</dt><dd class="n">${G.best} piezas</dd><dt>Tiempo usado</dt><dd class="n">${fmt(G.time)}</dd><dt>Pago recibido</dt><dd class="n">${money(pay)}</dd></dl>
+  <div class="row"><button class="p" data-e="${nx ? 'nx' : 're'}">${nx ? 'Siguiente contrato' : 'Reintentar'}</button><button data-e="${nx ? 're' : all ? 'out' : 'li'}">${nx ? 'Repetir' : all ? 'Salir al menú' : 'Ver contratos'}</button></div>${nx ? '<div class="row" style="grid-template-columns:1fr"><button data-e="li">Ver contratos</button></div>' : ''}</div><div class="stamp">${all ? (G.rec ? 'RÉCORD' : 'CERRADO') : G.ok ? 'DEMOLIDO' : 'REVOCADO'}</div></div></div>`);
+  const menu = (f) => loading(() => { mode = 'x'; home(); if (f) f(); });
+  setTimeout(() => snd.play('stamp'), 380); on('[data-e]', (e) => { const k = e.dataset.e; if (k === 'nx') permit(nx); else if (k === 're') loading(() => start(m, G.type)); else menu(k === 'li' ? jobs : null); });
 }
 
 // ───────────── Entrada ─────────────
@@ -195,7 +207,7 @@ function frame(now) {
 }
 function tick(dt) {
   let ts = 1; const run = mode === 'play' || mode === 'end' || mode === 'menu';
-  if (G && mode === 'play') { drive(dt); G.slowCd -= dt; if (G.slow > 0) { G.slow -= dt; ts = G.slow > 0.35 ? 0.32 : 0.32 + (0.35 - G.slow) * 1.9; } G.ct -= dt * ts; if (G.ct <= 0) G.combo = 0; G.mult = Math.min(5, 1 + Math.floor(G.combo / 12) * 0.5); rules(dt * ts); }
+  if (G && mode === 'play') { drive(dt); G.slowCd -= dt; if (G.slow > 0) { G.slow -= dt; ts = G.slow > 0.35 ? 0.32 : 0.32 + (0.35 - G.slow) * 1.9; } G.tick(dt * ts); rules(dt * ts); }
   if (run && mode !== 'menu') { acc += dt * ts; let n = 0; const t0 = performance.now(); while (acc >= DT && n < 4) { step(); acc -= DT; n++; if (performance.now() - t0 > 22) break; } if (acc > DT) acc = DT; }
   if (mode !== 'pause') view.sync(mode === 'menu' ? 1 : clamp(acc / DT, 0, 1), dt * ts, charges, { marks: mode === 'play' });
   if (G && mode === 'play') drawHud(dt); snd.tick(dt, mode === 'play' && machine && !machine.dead, machine ? machine.throttle || 0 : 0, machine && machine.turbo); view.render();
@@ -208,7 +220,7 @@ function makeThumbs() { // retratos de las máquinas con el mismo render del jue
 (async () => {
   try {
     await RAPIER.init(); await document.fonts.load('900 20px "Big Shoulders Display"').catch(() => {}); view = new View(canvas, save.q); makeThumbs(); mode = 'x'; home();
-    window.__game = { get sim() { return sim; }, get machine() { return machine; }, get view() { return view; }, get G() { return G; }, get city() { return city; }, get mode() { return mode; }, inp, save, start, step, tick, MISSIONS, FREE, RUSH, permit, home, throwC4, boom };
+    window.__game = { get sim() { return sim; }, get machine() { return machine; }, get view() { return view; }, get G() { return G; }, get city() { return city; }, get mode() { return mode; }, inp, save, start, step, tick, MISSIONS, CHAPTERS, FREE, RUSH, ENDLESS, variant, permit, jobs, result, finish, home, throwC4, boom };
     const b = $('#boot'); b.style.opacity = 0; setTimeout(() => b.remove(), 500); requestAnimationFrame(frame);
   } catch (e) { console.error(e); $('#boot').innerHTML = `<b>No arrancó</b><i>Este dispositivo necesita WebGL 2 y WebAssembly. Detalle: ${String(e.message || e)}</i>`; }
 })();

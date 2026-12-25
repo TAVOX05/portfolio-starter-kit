@@ -39,8 +39,8 @@ const CARS = [0xc23b2e, 0xe5e2da, 0x2f3437, 0x3b6ea5, 0xd9a21b, 0x6f7a7d, 0x3f7a
 
 export function lotPos(bi, bj, li, lj) { return [bi * PITCH + (li ? 11 : -11), bj * PITCH + (lj ? 11 : -11)]; }
 
-export function buildCity(sim, { preset = 'mixta', seed = 1, force = {}, budget = 8600 }) {
-  const r = rng(seed * 977 + 13), out = { targets: [], protect: [], paint: [], lots: [] };
+export function buildCity(sim, { preset = 'mixta', seed = 1, force = {}, budget = 8600, tough = 1, goal, notank }) {
+  const r = rng(seed * 977 + 13), out = { targets: [], protect: [], rival: [], zones: [], paint: [], lots: [] };
   let els = 0; const bag = [];
   const draw = () => { if (!bag.length) { bag.push(...MIX[preset]); for (let i = bag.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; } } return bag.pop(); };
   const car = (x, z, yaw) => { const p = sim.addProp('car', { ...PROPS.car, color: r.pick(CARS) }, x, z, yaw); return p; };
@@ -55,10 +55,12 @@ export function buildCity(sim, { preset = 'mixta', seed = 1, force = {}, budget 
     out.paint.push({ x, z, k });
     if (k === 'parque') { for (let i = 0; i < 7; i++) sim.addProp('tree', { ...PROPS.tree, color: r.pick([0x4f7a3a, 0x64893f, 0x3f6b41]) }, x + r.range(-8, 8), z + r.range(-8, 8), r() * 6); continue; }
     if (k === 'cajones') { for (let i = 0; i < 4; i++) for (const s of [-1, 1]) if (r() < 0.75) car(x - 6 + i * 4, z + s * 5, r() < 0.5 ? 0 : Math.PI); continue; }
-    if (k === 'patio') { for (let i = 0; i < 2; i++) sim.addProp('tank', { ...PROPS.tank, color: 0xd9d4c8 }, x - 4 + i * 5, z + r.range(-4, 4)); for (let i = 0; i < 7; i++) sim.addProp('barrel', { ...PROPS.barrel, color: r.pick([0xc23b2e, 0x3b6ea5, 0xd9a21b]) }, x + r.range(-7, 7), z + (r() < 0.5 ? 7 : -7) + r.range(-1, 1)); continue; }
+    if (k === 'patio') { for (let i = 0; i < 2; i++) sim.addProp('tank', { ...PROPS.tank, color: 0xd9d4c8 }, x - 4 + i * 5, z + r.range(-4, 4)); if (!notank) for (let i = 0; i < 7; i++) sim.addProp('barrel', { ...PROPS.barrel, color: r.pick([0xc23b2e, 0x3b6ea5, 0xd9a21b]) }, x + r.range(-7, 7), z + (r() < 0.5 ? 7 : -7) + r.range(-1, 1)); continue; }
     if (k === 'gas') { const d = canopy({}); els += d.els.length; sim.addBuilding(d, x, z, 0, { kind: 'gas', name: 'Gasolinera' }); sim.addProp('tank', { ...PROPS.tank, color: 0xd9412b }, x - 6, z + 8); sim.addProp('tank', { ...PROPS.tank, color: 0xd9412b }, x - 2.5, z + 8); car(x, z, Math.PI / 2); continue; }
     const def = T[k](r); els += def.els.length;
-    const b = sim.addBuilding(def, x, z, def.w > 18 || def.d > 18 ? 0 : yaw, { kind: k, name: NAMES[k] });
+    const b = sim.addBuilding(def, x, z, def.w > 18 || def.d > 18 ? 0 : yaw, { kind: k, name: NAMES[k], tough: (F ? F.tough || (F.rival ? 1.8 : 1) : 1) * (F && (F.protect || F.tool || F.zone || F.rival) ? 1 : tough), tool: !!(F && F.tool) });
+    if (F && F.zone) out.zones.push({ b, x, z, r: F.zone === true ? 15 : F.zone });
+    if (F && F.rival) { b.meta.rival = true; out.rival.push(b); }
     if (F && F.target) { b.meta.target = true; out.targets.push(b); }
     if (F && F.protect) { b.meta.protect = true; out.protect.push(b); }
     if (k === 'nave' && r() < 0.8) for (let i = 0; i < 3; i++) sim.addProp('barrel', { ...PROPS.barrel, color: 0xc23b2e }, x + 9.4, z - 3 + i * 0.9);
@@ -79,6 +81,11 @@ export function buildCity(sim, { preset = 'mixta', seed = 1, force = {}, budget 
   sim.addProp('bus', { ...PROPS.bus, color: 0xd9a21b }, -PITCH / 2 + 3.4, 22, 0);
   sim.addProp('bus', { ...PROPS.bus, color: 0x3b6ea5 }, 20, PITCH / 2 - 3.4, Math.PI / 2);
   for (const s of [-1, 1]) { sim.addWall(s * (HALF + 2), 0, 1, HALF + 4); sim.addWall(0, s * (HALF + 2), HALF + 4, 1); }
+  const at = Object.keys(force).map((k) => lotPos(...k.split(',').map(Number)).join()); out.targets.sort((a, b) => at.indexOf([a.x, a.z].join()) - at.indexOf([b.x, b.z].join()));
+  if (goal === 'endless') { // ruta: cerca y bajo primero, luego cada vez más alto
+    const L = sim.buildings.filter((b) => b.meta.kind !== 'gas'); let x = -29, z = -8;
+    while (L.length) { const n = out.targets.length; let bi = 0, bc = 1e9; L.forEach((b, i) => { const c = Math.hypot(b.x - x, b.z - z) + Math.max(0, b.h - 6 - n * 2.4) * 4; if (c < bc) { bc = c; bi = i; } }); const b = L.splice(bi, 1)[0]; b.meta.target = true; out.targets.push(b); x = b.x; z = b.z; }
+  }
   out.els = els; out.spawn = { x: -PITCH / 2 - 1, z: -8, yaw: 0 };
   return out;
 }

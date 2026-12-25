@@ -13,7 +13,8 @@ export const SPEC = {
 };
 
 export class Machine {
-  constructor(sim, type, x, z, yaw, up = {}) {
+  constructor(sim, type, x, z, yaw, up = {}, opt = {}) {
+    this.rival = opt.rival || null; this.hurtK = opt.hurt || 1; this.ramCd = 0;
     this.sim = sim; this.type = type; this.spec = SPEC[type]; const R = sim.R, S = this.spec;
     this.up = Object.assign({ motor: 0, impact: 0, armor: 0 }, up);
     this.power = 1 + this.up.impact * 0.16;
@@ -39,20 +40,25 @@ export class Machine {
     }
     if (type === 'crane') {
       this.ropes = [13, 9.5, 6]; this.ropeI = 0; this.rope = 13;
-      const t = this.tip(), m = 4800 * (1 + this.up.impact * 0.14);
+      const t = this.tip(), m = 6400 * (1 + this.up.impact * 0.14);
       const body = sim.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(t.x, t.y - this.rope, t.z).setCcdEnabled(true).setCanSleep(false).setLinearDamping(0.04).setAngularDamping(0.8));
       this.ball = { body, mass: m, v: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 }, absorb: 0, restore: false, tr: null };
       const c = sim.world.createCollider(R.ColliderDesc.ball(0.95).setMass(m).setFriction(0.4).setRestitution(0.1).setCollisionGroups(groups.ball).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(900 / DT), body);
-      sim.ref.set(c.handle, { t: 'ball', mover: this.ball, power: this.power * 1.4 }); sim.movers.add(this.ball); this.ball.tr = new Tr(body); this.pt0 = t; this.charge = 0;
+      sim.ref.set(c.handle, { t: 'ball', mover: this.ball, power: this.power * 2.1 }); sim.movers.add(this.ball); this.ball.tr = new Tr(body); this.pt0 = t; this.charge = 0;
     }
-    sim.machine = this;
+    if (this.rival) sim.rivals.push(this); else sim.machine = this;
   }
   pos() { return this.body.translation(); }
   tip() { const p = this.body.translation(), q = this.body.rotation(), u = qRot(q, { x: 0, y: 1, z: 0 }), s = Math.sin(this.turret), c = Math.cos(this.turret); return { x: p.x + u.x * 5 + s * 9, y: p.y + 13.6, z: p.z + u.z * 5 + c * 9 }; }
-  hurt(n) { if (this.dead || this.god || n < 0.5) return; this.hp -= n; this.sim.emit('hurt', n, this); if (this.hp <= 0) { this.hp = 0; this.dead = true; const p = this.pos(); this.sim.emit('dead', p); this.sim.after(0.05, () => this.sim.explode(p.x, p.y, p.z, 6, 0.5)); } }
+  hurt(n) { if (this.dead || this.god || n < 0.5) return; this.hp -= n * this.hurtK; this.sim.emit('hurt', n, this); if (this.hp <= 0) { this.hp = 0; this.dead = true; const p = this.pos(); this.sim.emit('dead', p, this); this.sim.after(0.05, () => this.sim.explode(p.x, p.y, p.z, 6, 0.5)); } }
   struck(o, J) {
     // las orugas muelen el cascajo que queda bajo la panza
     if (o.t === 'shard' && J > 700 && o.tr.b[1] < this.tr.b[1] - 0.3) { o.hp -= 0.12; if (o.hp <= 0) o.crush = true; }
+    if (o.t === 'mach') { // choque entre máquinas: paga quien recibe la embestida
+      if (this.ramCd > 0) return; const a = o.mover, p = this.pos(), q = a.pos(), dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz) || 1, s = (a.v.x * dx + a.v.z * dz) / d;
+      if (s > 2.6) { this.ramCd = 0.8; this.hurt(Math.min(this.rival ? 20 : 10, (s - 1.6) * 1.9 * (a.turbo ? 1.3 : 1) * a.power) / Math.sqrt(this.hurtK)); this.sim.emit('ram', this, a, s); }
+      return;
+    }
     if (this.hurtCd > 0) return;
     const m = o.t === 'el' && o.e.state === 1 && o.e.holder ? o.e.holder.mass : 0;
     if (m > 1500 && J > 9000) { this.hurtCd = 0.3; this.hurt(Math.min(18, J / 9000)); }
@@ -64,17 +70,18 @@ export class Machine {
     this.sim.world.intersectionsWithShape(p, q, new R.Cuboid(...half), (c) => { const o = this.sim.ref.get(c.handle); if (o) hits.push(o); return hits.length < 40; }, undefined, groups.tool);
     let n = 0;
     for (const o of hits) {
-      if (o.t === 'el') { if (once) { if (once.has(o.e)) continue; once.add(o.e); } if (n++ < max && this.sim.hit(o.e, J * this.power, v.x * 0.5, v.y * 0.5, v.z * 0.5)) this.sim.emit('toolhit', p, o.e); }
+      if (o.t === 'el') { if (once) { if (once.has(o.e)) continue; once.add(o.e); } if (n++ < max && this.sim.hit(o.e, J * this.power, v.x * 0.5, v.y * 0.5, v.z * 0.5) && !this.rival) this.sim.emit('toolhit', p, o.e); }
       else if (o.t === 'prop') { this.sim.hitProp(o, J, { v, absorb: 0 }); if (!o.dead && o.free) this.kick(o, v); }
       else if (o.t === 'shard') this.kick(o, v);
     }
+    if (J > 6000 && !this.rival) for (const r of this.sim.rivals) { const c = r.pos(); if ((!once || !once.has(r)) && Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) < half[0] + 2.3) { if (once) once.add(r); r.hurt(Math.min(20, J * this.power / 700)); r.body.applyImpulse({ x: v.x * r.mass * 0.22, y: Math.abs(v.y) * r.mass * 0.12, z: v.z * r.mass * 0.22 }, true); this.sim.emit('ram', r, this, 6); } }
     return n;
   }
   kick(o, v) { const k = Math.min(1, 1500 / o.mass) * 0.4 * o.mass; o.body.applyImpulse({ x: v.x * k, y: v.y * k, z: v.z * k }, true); }
 
   step(dt) {
     const I = this.input, S = this.spec, b = this.body, W = this.sim.world, R = this.sim.R;
-    this.hurtCd -= dt;
+    this.hurtCd -= dt; this.ramCd -= dt;
     const p = b.translation(), q = b.rotation(), v = b.linvel(), w = b.angvel();
     const up = qRot(q, { x: 0, y: 1, z: 0 }), f0 = qRot(q, { x: 0, y: 0, z: 1 }), l = Math.hypot(f0.x, f0.z) || 1, f = { x: f0.x / l, z: f0.z / l }, yaw = Math.atan2(f.x, f.z);
     // suspensión por rayos
@@ -120,7 +127,7 @@ export class Machine {
     if (this.input.b && this.cool <= 0) {
       this.cool = 0.75; this.phase = 'lift'; this.pt = 0;
       const v = { x: f.x * 7, y: 13, z: f.z * 7 };
-      this.strike({ x: p.x + f.x * 4, y: p.y + 0.5, z: p.z + f.z * 4 }, q, [2.2, 1.3, 1.2], v, 24000); this.sim.emit('swing', 0.7);
+      this.strike({ x: p.x + f.x * 4, y: p.y + 0.5, z: p.z + f.z * 4 }, q, [2.2, 1.3, 1.2], v, 24000); if (!this.rival) this.sim.emit('swing', 0.7);
     }
     if (this.phase) { this.pt += dt; this.bladeUp = Math.sin(clamp(this.pt / 0.5, 0, 1) * Math.PI) * 1.5; if (this.pt > 0.5) { this.phase = null; this.bladeUp = 0; } this.blade.setTranslationWrtParent({ x: 0, y: -0.1 + this.bladeUp, z: 3.15 }); }
   }
@@ -151,14 +158,16 @@ export class Machine {
     if (I.b && !this.bWas) { this.ropeI = (this.ropeI + 1) % this.ropes.length; this.sim.emit('winch'); } this.bWas = I.b;
     const tl = this.ropes[this.ropeI]; this.rope += clamp(tl - this.rope, -5 * dt, 5 * dt);
     const s = Math.sin(this.turret), c = Math.cos(this.turret), v = B.linvel(), bp = B.translation(), t = this.tip();
-    if (I.a) { this.charge = Math.min(1, this.charge + dt / 0.9); const k = 17 * dt; v.x -= s * k; v.z -= c * k; }
-    else if (this.charge > 0) { const k = (7 + 13 * this.charge) * (1 + this.up.impact * 0.06); v.x += s * k; v.z += c * k; this.charge = 0; this.sim.emit('swing', 1.4); }
+    if (I.a) { this.charge = Math.min(1, this.charge + dt / 0.75); const k = 20 * dt; v.x -= s * k; v.z -= c * k; }
+    else if (this.charge > 0) { const k = (8 + 16 * this.charge) * (1 + this.up.impact * 0.06); v.x += s * k; v.z += c * k; this.charge = 0; this.sim.emit('swing', 1.4); }
     // cable inextensible: solo trabaja a tensión
     const o = this.pt0, tvx = (t.x - o.x) / dt, tvy = (t.y - o.y) / dt, tvz = (t.z - o.z) / dt; this.pt0 = t;
     let dx = bp.x - t.x, dy = bp.y - t.y, dz = bp.z - t.z; const d = Math.hypot(dx, dy, dz) || 1; dx /= d; dy /= d; dz /= d;
     v.y -= 0; const vr = (v.x - tvx) * dx + (v.y - 9.81 * dt - tvy) * dy + (v.z - tvz) * dz, ex = d + vr * dt - this.rope;
     this.taut = ex > -0.05;
     if (ex > 0) { const k = Math.min(ex / dt, Math.max(0, vr) + 14); v.x -= dx * k; v.y -= dy * k; v.z -= dz * k; }
+    const sp = Math.hypot(v.x, v.y, v.z); if (sp > 4) for (const r of this.sim.rivals) { const q = r.pos(); if (r.ramCd <= 0 && Math.hypot(q.x - bp.x, q.y - bp.y, q.z - bp.z) < 3) { r.ramCd = 0.6; r.hurt(Math.min(45, (sp - 3) * 3.4 * this.power)); r.body.applyImpulse({ x: v.x * this.ball.mass * 0.8, y: 2 * r.mass, z: v.z * this.ball.mass * 0.8 }, true); v.x *= 0.4; v.z *= 0.4; this.sim.emit('ram', r, this, sp); } }
+    if (sp > 7) { const T = this.sim.time; if (T - (this.bs || 0) > 0.35) this.swung = new Set(); this.bs = T; this.strike(bp, { x: 0, y: 0, z: 0, w: 1 }, [1.25, 1.25, 1.25], v, sp * 620, 6, this.swung ||= new Set()); }
     B.setLinvel(v, true); this.sim._track({ body: B, tr: this.ball.tr, awake: true });
   }
 }

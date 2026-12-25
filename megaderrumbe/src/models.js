@@ -20,7 +20,8 @@ const B = (w, h, d, c, x, y, z, rx, ry, rz) => paint(w > 0.24 && h > 0.24 && d >
 const Y = (r, h, c, x, y, z, rx, ry, rz, n = 12, r2 = r) => paint(new THREE.CylinderGeometry(r2, r, h, n), c, x, y, z, rx, ry, rz);
 const I = (r, c, x, y, z, sy = 1) => { const g = new THREE.IcosahedronGeometry(r, 1); g.scale(1, sy, 1); return paint(g, c, x, y, z); };
 const join = (l) => mergeGeometries(l);
-const YEL = 0xe3a511, DK = 0x24282b, GR = 0x5b6367, GL = 0x4a606b, ST = 0x9aa1a3, RED = 0xc8321f, W = 0xf1efe8;
+let YEL = 0xe3a511; // la flotilla es amarilla; las rivales se pintan aparte
+const DK = 0x24282b, GR = 0x5b6367, GL = 0x4a606b, ST = 0x9aa1a3, RED = 0xc8321f, W = 0xf1efe8;
 
 function car(suv) {
   const h = suv ? 0.1 : 0, wheel = (x, z) => [Y(0.35, 0.22, 0x101112, x, -0.35, z, 0, 0, Math.PI / 2, 14), Y(0.21, 0.235, 0xb9bdbf, x, -0.35, z, 0, 0, Math.PI / 2, 8), Y(0.07, 0.25, DK, x, -0.35, z, 0, 0, Math.PI / 2, 6)];
@@ -58,6 +59,9 @@ const between = (o, a, b, len) => { o.position.copy(a).add(b).multiplyScalar(0.5
 
 export class MachineView {
   constructor(m, scene, mat, trackMat) {
+    const own = YEL; if (m.rival) YEL = m.rival.hunt ? 0xa3161c : 0x1f6fa8; try { this._build(m, scene, mat, trackMat); } finally { YEL = own; }
+  }
+  _build(m, scene, mat, trackMat) {
     this.m = m; this.root = new THREE.Group(); scene.add(this.root); this.scene = scene; this.extra = [];
     const mesh = (g, parent = this.root) => { const o = new THREE.Mesh(g, mat); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o; };
     const world = (g) => { const o = mesh(g, scene); this.extra.push(o); return o; };

@@ -38,15 +38,15 @@ export class Sim {
     this.world.numSolverIterations = this.opts.iters;
     this.queue = new R.EventQueue(true);
     this.ref = new Map();
-    this.buildings = []; this.chunks = new Set(); this.shards = []; this.props = []; this.movers = new Set();
+    this.buildings = []; this.chunks = new Set(); this.shards = []; this.props = []; this.movers = new Set(); this.rivals = [];
     this.breakQ = []; this.timers = []; this.r = rng(this.opts.seed);
     this.time = 0; this.stamp = 1; this.handlers = {}; this.stats = { broken: 0, contacts: 0 };
     const g = this.world.createRigidBody(R.RigidBodyDesc.fixed());
     const c = this.world.createCollider(R.ColliderDesc.cuboid(400, 5, 400).setTranslation(0, -5, 0).setFriction(0.9).setCollisionGroups(groups.ground), g);
     this.ref.set(c.handle, { t: 'ground' });
   }
-  on(ev, f) { this.handlers[ev] = f; }
-  emit(ev, a, b, c, d) { const f = this.handlers[ev]; if (f) f(a, b, c, d); }
+  on(ev, f) { (this.handlers[ev] ||= []).push(f); }
+  emit(ev, a, b, c, d) { const L = this.handlers[ev]; if (L) for (const f of L) f(a, b, c, d); }
   after(t, f) { this.timers.push({ at: this.time + t, f }); }
   addWall(x, z, hx, hz) {
     const c = this.world.createCollider(this.R.ColliderDesc.cuboid(hx, 20, hz).setTranslation(x, 20, z).setCollisionGroups(groups.ground));
@@ -68,10 +68,23 @@ export class Sim {
     b.left = b.mass;
     this._link(b.els);
     this._loads(b, true);
+    if (meta.tough) this.harden(b, meta.tough);
     b.levels = [...new Set(b.els.filter((e) => e.k > 0).map((e) => e.level))].sort((a, c) => a - c);
     this.buildings.push(b);
     return b;
   }
+  // refuerzo: más resistencia al golpe y más reserva de carga
+  harden(b, k) { for (const e of b.els) { e.T *= k; if (e.cap) e.cap *= 1 + (k - 1) * 0.6; } b.hard = (b.hard || 1) * k; }
+  // réplica sísmica: fatiga todos los apoyos, sobre todo los de abajo
+  quake(pow) {
+    for (const b of this.buildings) {
+      const k = pow * (b.meta.target || b.meta.protect ? 1 : 0.55);
+      for (const e of b.els) { if (e.state !== 0 || e.q0) continue; const d = k * (e.k > 0 ? 1.2 - Math.min(0.8, e.level * 0.06) : 0.35) * (0.3 + this.r() * 1.1); e.hp -= d; e.vis = Math.max(e.vis, clamp(1 - e.hp, 0, 1)); if (e.hp <= 0) this._queueBreak(e, (this.r() - 0.5) * 3, 0, (this.r() - 0.5) * 3); }
+      b.visDirty = true;
+    }
+    for (const p of this.props) if (!p.dead && p.free) p.body.applyImpulse({ x: (this.r() - 0.5) * p.mass * 3, y: p.mass * (1 + this.r() * 1.5), z: (this.r() - 0.5) * p.mass * 3 }, true);
+  }
+  removeMachine(m) { this.movers.delete(m); this.rivals = this.rivals.filter((r) => r !== m); this.world.removeRigidBody(m.body); if (m.tool) this.world.removeRigidBody(m.tool); if (m.ball) { this.movers.delete(m.ball); this.world.removeRigidBody(m.ball.body); } if (this.machine === m) this.machine = null; }
   _collider(e, body, dynamic) {
     const R = this.R, s = 0.035;
     const d = R.ColliderDesc.cuboid(Math.max(e.w / 2 - s, 0.04), Math.max(e.h / 2 - s, 0.04), Math.max(e.t / 2 - s, 0.04))
@@ -227,9 +240,9 @@ export class Sim {
   // J = impulso recibido en el paso (N·s). Devuelve true si el elemento cede.
   hit(e, J, dx = 0, dy = 0, dz = 0) {
     if (e.state === 2 || e.q0) return true;
-    const x = J / (e.state === 1 ? e.T * e.tough : e.T);
+    const h = e.b.hard || 1, x = (J * h) / (e.state === 1 ? e.T * e.tough : e.T); // el refuerzo reparte el daño, no lo anula
     if (x < 0.3) return false;
-    e.hp -= x - 0.25;
+    e.hp -= (x - 0.25) / h;
     const nv = clamp(1 - e.hp, 0, 1);
     if (nv > e.vis + 0.04) { e.vis = nv; if (e.state === 0) e.b.visDirty = true; }
     if (e.hp <= 0) { this._queueBreak(e, dx, dy, dz); return true; }
@@ -330,7 +343,7 @@ export class Sim {
     for (const s of this.shards) push(s.body, s.mass, 1);
     for (const c of [...this.chunks]) { if (push(c.body, c.mass, 1.5) > 0 || c.mass > 20000) for (const e of c.els) { const p = this.worldPos(e), d = Math.hypot(p.x - x, p.y - y, p.z - z); if (d < R) this.hit(e, (1 - d / R) * 22000 * pow); } }
     for (const p of this.props) { if (p.dead) continue; const t = p.body.translation(), d = Math.hypot(t.x - x, t.y - y, t.z - z); if (d < R * 1.2) this.hitProp(p, (1 - d / (R * 1.2)) * 60000 * pow, null); if (!p.dead && p.free) push(p.body, p.mass, 0.6); }
-    if (this.machine) { const f = push(this.machine.body, this.machine.mass * 2.5, 1); if (f > 0) this.machine.hurt(f * 16); }
+    for (const m of [this.machine, ...this.rivals]) if (m) { const f = push(m.body, m.mass * 2.5, 1); if (f > 0) m.hurt(f * (m.rival ? 34 : 16)); }
   }
 
   // ───────────── Mobiliario urbano ─────────────
@@ -358,7 +371,7 @@ export class Sim {
     if (p.hp <= 0 && !p.wreck) {
       p.wreck = true; this.emit('cash', null, p.spec.cash || 100); this.emit('propwreck', p);
       if (p.spec.boom && (p.spec.boom >= 1 || this.r() < p.spec.boom)) {
-        this.after(0.08 + this.r() * 0.35, () => { if (p.dead) return; const t = p.body.translation(); p.dead = true; this.ref.delete(p.col.handle); this.world.removeRigidBody(p.body); this.explode(t.x, t.y, t.z, p.spec.R || 6, p.spec.pow || 0.6); });
+        this.after(0.08 + this.r() * 0.35, () => { if (p.dead) return; const t = p.body.translation(); p.dead = true; this.ref.delete(p.col.handle); this.world.removeRigidBody(p.body); this.emit('propboom', p); this.explode(t.x, t.y, t.z, p.spec.R || 6, p.spec.pow || 0.6); });
       }
     }
     return true;
@@ -370,6 +383,7 @@ export class Sim {
     this.time += DT;
     for (let i = 0; i < this.timers.length; i++) if (this.timers[i].at <= this.time) { const t = this.timers.splice(i--, 1)[0]; t.f(); }
     if (this.machine) this.machine.step(DT);
+    for (const m of this.rivals) m.step(DT);
     for (const m of this.movers) { m.absorb = 0; m.restore = false; if (!m.body.isSleeping()) { m.v = m.body.linvel(); m.w = m.body.angvel(); } }
     W.step(this.queue);
     const evs = [];
