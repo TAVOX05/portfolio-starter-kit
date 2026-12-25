@@ -82,6 +82,14 @@ class MainActivity : ComponentActivity() {
                 onRequestDoNotDisturb = {
                     open(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
                 },
+                onRequestSystemSettings = {
+                    open(
+                        Intent(
+                            Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                            Uri.fromParts("package", packageName, null),
+                        ),
+                    )
+                },
             )
         }
     }
@@ -122,6 +130,7 @@ private fun SetupScreen(
     onRequestMicrophone: () -> Unit,
     onRequestNotifications: () -> Unit,
     onRequestDoNotDisturb: () -> Unit,
+    onRequestSystemSettings: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -165,6 +174,13 @@ private fun SetupScreen(
                 body = R.string.setup_dnd_body,
                 granted = access.doNotDisturb,
                 onRequest = onRequestDoNotDisturb,
+            )
+            GroupDivider()
+            PermissionRow(
+                title = R.string.setup_vibration_title,
+                body = R.string.setup_vibration_body,
+                granted = access.systemSettings,
+                onRequest = onRequestSystemSettings,
             )
         }
         Text(

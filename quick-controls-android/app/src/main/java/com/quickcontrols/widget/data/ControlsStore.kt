@@ -14,6 +14,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.quickcontrols.widget.night.VibrationSnapshot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -31,6 +32,8 @@ data class NightSnapshot(
     val notificationVolume: Int,
     val mediaVolume: Int,
     val interruptionFilter: Int,
+    /** `null` si no había permiso para cambiar la vibración: entonces no se toca. */
+    val vibration: VibrationSnapshot? = null,
 )
 
 /** Única puerta de entrada a DataStore. */
@@ -67,6 +70,9 @@ class ControlsStore(context: Context) {
             mediaVolume = preferences[MEDIA_VOLUME] ?: 0,
             interruptionFilter = preferences[INTERRUPTION_FILTER]
                 ?: NotificationManager.INTERRUPTION_FILTER_ALL,
+            vibration = preferences[VIBRATION_MASTER]?.let { master ->
+                VibrationSnapshot(master = master, touch = preferences[VIBRATION_TOUCH] ?: 1)
+            },
         )
     }
 
@@ -84,6 +90,13 @@ class ControlsStore(context: Context) {
                 preferences[NOTIFICATION_VOLUME] = snapshot.notificationVolume
                 preferences[MEDIA_VOLUME] = snapshot.mediaVolume
                 preferences[INTERRUPTION_FILTER] = snapshot.interruptionFilter
+                if (snapshot.vibration == null) {
+                    preferences.remove(VIBRATION_MASTER)
+                    preferences.remove(VIBRATION_TOUCH)
+                } else {
+                    preferences[VIBRATION_MASTER] = snapshot.vibration.master
+                    preferences[VIBRATION_TOUCH] = snapshot.vibration.touch
+                }
                 preferences[NIGHT_ACTIVE] = true
             }
         }
@@ -102,5 +115,7 @@ class ControlsStore(context: Context) {
         val NOTIFICATION_VOLUME = intPreferencesKey("night_notification_volume")
         val MEDIA_VOLUME = intPreferencesKey("night_media_volume")
         val INTERRUPTION_FILTER = intPreferencesKey("night_interruption_filter")
+        val VIBRATION_MASTER = intPreferencesKey("night_vibration_master")
+        val VIBRATION_TOUCH = intPreferencesKey("night_vibration_touch")
     }
 }

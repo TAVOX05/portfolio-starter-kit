@@ -1,5 +1,6 @@
 package com.quickcontrols.widget
 
+import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.app.NotificationManager.INTERRUPTION_FILTER_ALL
 import android.app.NotificationManager.INTERRUPTION_FILTER_NONE
@@ -7,6 +8,8 @@ import android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY
 import android.content.Context
 import android.media.AudioManager
 import android.os.Build
+import android.os.Process
+import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import com.quickcontrols.widget.data.ControlsStore
 import com.quickcontrols.widget.night.NightModeStateManager
@@ -37,8 +40,20 @@ class NightModeStateManagerTest {
     private val store = ControlsStore(context)
     private val manager = NightModeStateManager(context)
 
+    private fun allowSystemSettings(allowed: Boolean) {
+        shadowOf(context.getSystemService(AppOpsManager::class.java)).setMode(
+            AppOpsManager.OPSTR_WRITE_SETTINGS,
+            Process.myUid(),
+            context.packageName,
+            if (allowed) AppOpsManager.MODE_ALLOWED else AppOpsManager.MODE_ERRORED,
+        )
+    }
+
+    private fun setting(key: String) = Settings.System.getInt(context.contentResolver, key, 1)
+
     @Before
     fun setUp() = runBlocking {
+        allowSystemSettings(true)
         shadowOf(notifications).setNotificationPolicyAccessGranted(true)
         notifications.setInterruptionFilter(INTERRUPTION_FILTER_ALL)
         store.endNight()
@@ -114,6 +129,30 @@ class NightModeStateManagerTest {
         val snapshot = store.activeNightSnapshot()!!
         assertEquals(AudioManager.RINGER_MODE_VIBRATE, snapshot.ringerMode)
         assertEquals(INTERRUPTION_FILTER_ALL, snapshot.interruptionFilter)
+    }
+
+    @Test
+    fun vibrationIsMutedAndRestoredExactly() = runBlocking {
+        Settings.System.putInt(context.contentResolver, "vibrate_on", 1)
+        Settings.System.putInt(context.contentResolver, "haptic_feedback_enabled", 0)
+
+        assertEquals(Result.ENABLED, manager.toggle())
+        assertEquals(0, setting("vibrate_on"))
+        assertEquals(0, setting("haptic_feedback_enabled"))
+
+        assertEquals(Result.DISABLED, manager.toggle())
+        assertEquals(1, setting("vibrate_on"))
+        assertEquals(0, setting("haptic_feedback_enabled"))
+    }
+
+    @Test
+    fun withoutSystemSettingsVibrationIsLeftAlone() = runBlocking {
+        allowSystemSettings(false)
+
+        assertEquals(Result.ENABLED_STILL_VIBRATING, manager.toggle())
+        assertNull(store.activeNightSnapshot()!!.vibration)
+        assertEquals(1, setting("vibrate_on"))
+        assertEquals(Result.DISABLED, manager.toggle())
     }
 
     @Test

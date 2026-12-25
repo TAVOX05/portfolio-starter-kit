@@ -21,6 +21,11 @@
     <string name="recording_text">Se guardará en Music/QuickRecordings</string>
     <string name="recording_stop">Detener</string>
 
+    <string name="night_channel">Modo noche</string>
+    <string name="night_working">Ajustando el modo noche</string>
+
+    <string name="toast_vibration_needed">Noche activado, pero falta permiso para quitar la vibración. Abre Quick Controls</string>
+    <string name="toast_vibration_not_restored">No se pudo devolver la vibración. Actívala en Ajustes</string>
     <string name="toast_recording_saved">Grabación guardada en Music/QuickRecordings</string>
     <string name="toast_recording_discarded">La grabación fue demasiado corta y no se guardó</string>
     <string name="toast_recording_failed">No se pudo usar el micrófono</string>
@@ -40,9 +45,11 @@
     <string name="setup_notifications_body">Muestra la grabación en curso con su botón Detener.</string>
     <string name="setup_dnd_title">Acceso a No molestar</string>
     <string name="setup_dnd_body">Necesario para el modo noche.</string>
+    <string name="setup_vibration_title">Modificar ajustes del sistema</string>
+    <string name="setup_vibration_body">Permite que el modo noche quite la vibración al tocar.</string>
     <string name="setup_nfc_title">Activación directa de NFC</string>
     <string name="setup_nfc_body">Se concede por ADB. Sin él, el botón abre los ajustes de NFC.</string>
-    <string name="setup_alarm_warning">El modo noche usa el silencio total de Android: las alarmas tampoco suenan mientras está activo.</string>
+    <string name="setup_alarm_warning">El modo noche usa el silencio total de Android: las alarmas tampoco suenan ni vibran mientras está activo.</string>
     <string name="setup_allow">Permitir</string>
     <string name="setup_granted">Concedido</string>
     <string name="setup_not_granted">No concedido</string>

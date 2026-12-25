@@ -14,14 +14,22 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Respalda el sonido del teléfono, aplica silencio total y lo devuelve a su estado previo. */
+/** Respalda sonido y vibración, aplica silencio total y lo devuelve todo a su estado previo. */
 class NightModeStateManager(context: Context) {
 
-    enum class Result { ENABLED, DISABLED, NEEDS_POLICY_ACCESS, REJECTED }
+    enum class Result {
+        ENABLED,
+        ENABLED_STILL_VIBRATING,
+        DISABLED,
+        DISABLED_WITHOUT_VIBRATION,
+        NEEDS_POLICY_ACCESS,
+        REJECTED,
+    }
 
     private val appContext = context.applicationContext
     private val store = ControlsStore(appContext)
     private val audio = appContext.getSystemService(AudioManager::class.java)
+    private val vibration = VibrationControl(appContext)
     private val notifications = appContext.getSystemService(NotificationManager::class.java)
 
     /**
@@ -41,14 +49,18 @@ class NightModeStateManager(context: Context) {
     private suspend fun enable(): Result {
         // Primero se persiste y después se silencia: si el proceso muere entre ambos pasos,
         // el siguiente toque todavía encuentra la instantánea original.
-        if (!store.beginNight(captureSnapshot())) return Result.ENABLED
+        val snapshot = captureSnapshot()
+        if (!store.beginNight(snapshot)) return Result.ENABLED
 
         val applied = setFilter(NotificationManager.INTERRUPTION_FILTER_NONE) && awaitUntil {
             notifications.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_NONE
         }
-        if (applied) return Result.ENABLED
+        if (applied) {
+            val muted = snapshot.vibration != null && vibration.mute()
+            return if (muted) Result.ENABLED else Result.ENABLED_STILL_VIBRATING
+        }
 
-        store.activeNightSnapshot()?.let { releaseSilence(it) }
+        releaseSilence(snapshot)
         store.endNight()
         return Result.REJECTED
     }
@@ -63,8 +75,9 @@ class NightModeStateManager(context: Context) {
         // Se le da tiempo y luego se corrige solo lo que no coincida.
         awaitUntil { soundMatches(snapshot) }
         restoreSound(snapshot)
+        val vibrationRestored = snapshot.vibration?.let(vibration::restore) ?: true
         store.endNight()
-        return Result.DISABLED
+        return if (vibrationRestored) Result.DISABLED else Result.DISABLED_WITHOUT_VIBRATION
     }
 
     private fun captureSnapshot(): NightSnapshot {
@@ -79,6 +92,7 @@ class NightModeStateManager(context: Context) {
             } else {
                 filter
             },
+            vibration = vibration.capture(),
         )
     }
 
