@@ -1,0 +1,222 @@
+extends SceneTree
+## Juega el día 1 completo con toques sintéticos que entran por Input, igual que
+## los del digitalizador: mercado, cocina, cobro, corte y de vuelta al mercado.
+##   godot --headless --fixed-fps 60 --path . -s tests/touch.gd
+var main: Node
+var _q: Array = []            ## [segundos de espera, "down"|"move"|"up", posición]
+var _wait := 0.0
+var _t := 0.0
+var _stage := "cortina"
+var _log := {}
+
+func _initialize() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://partida.json"))
+	# Sin pantalla la ventana es de 64x64: se estira para que el lienzo siga siendo 1600x720.
+	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+
+func _send(kind: String, pos: Vector2) -> void:
+	pos = root.get_final_transform() * pos
+	if kind == "move":
+		var d := InputEventScreenDrag.new()
+		d.position = pos
+		Input.parse_input_event(d)
+	else:
+		var e := InputEventScreenTouch.new()
+		e.position = pos
+		e.pressed = kind == "down"
+		Input.parse_input_event(e)
+
+func tap(pos: Vector2, hold := 0.06) -> void:
+	_q.append_array([[0.05, "down", pos], [hold, "up", pos]])
+
+func drag(points: Array, grip := 0.05) -> void:
+	_q.append([0.05, "down", points[0]])
+	for i in range(1, points.size()):
+		for s in 5:
+			_q.append([grip if i == 1 and s == 0 else 0.02, "move", (points[i - 1] as Vector2).lerp(points[i], (s + 1) / 5.0)])
+	_q.append([0.04, "up", points[-1]])
+
+func press(text: String) -> bool:
+	for b: Button in root.find_children("*", "Button", true, false):
+		if b.is_visible_in_tree() and not b.disabled and b.text.begins_with(text):
+			tap(b.get_global_rect().get_center())
+			#DBG
+			_log["boton"] = int(_log.get("boton", 0)) + 1
+			return true
+	return false
+
+func _process(dt: float) -> bool:
+	_t += dt
+	if OS.get_cmdline_user_args().has("traza") and int(_t) != int(_t - dt) and main.shift != null:
+		var s: Shift = main.shift
+		print("%d %s q=%d cl=%s plato=%s comal=%d fr=%d montones=%s racha=%d" % [int(_t), _stage, _q.size(), s.customers.map(func(c: Customer) -> String: return "%d:%d/%d" % [c.phase, c.order.pending.size(), int(c.patience)]), s.kitchen.plates[0].tacos.map(func(t: Taco) -> String: return t.meat.left(3) + str(t.toppings.size())), s.kitchen.comal.size(), s.kitchen.pieces.size(), s.kitchen.piles.map(func(p: ChopPile) -> String: return p.kind().left(3) + str(p.left)), s.streak])
+	if _t > 400.0 or _t > 40.0 and main.shift == null:
+		return _end("se acabó el tiempo en %s" % _stage)
+	if not _q.is_empty():
+		_wait += dt
+		if _wait >= float(_q[0][0]):
+			_wait = 0.0
+			var g: Array = _q.pop_front()
+			_send(g[1], g[2])
+		return false
+	_wait += dt
+	if _wait < 0.12:
+		return false
+	_wait = 0.0
+	match _stage:
+		"cortina":
+			if main.running:
+				_stage = "turno"
+			elif main.market.visible:
+				press("Abrir el puesto")
+		"turno":
+			if main.running:
+				_cook()
+			elif main.result.visible:
+				if press("Cerrar y contar"):
+					_stage = "corte"
+		"corte":
+			if press("Al mercado"):
+				_stage = "dia2"
+		"dia2":
+			if main.market.visible:
+				return _end("" if main.career.day == 2 and main.shift.served >= 12 else "números raros")
+	return false
+
+func _end(err: String) -> bool:
+	var s: Shift = main.shift
+	if s == null:
+		printerr("FALLA: nunca abrió el turno; ", err)
+		quit(1)
+		return true
+	print("tacto: servidos=%d perfectos=%d perdidos=%d racha=%d ventas=%s dinero=%s dia=%d botones=%d" % [s.served, s.perfects, s.lost, s.best_streak, s.cash.total(), main.career.money, main.career.day, _log.get("boton", 0)])
+	if err != "":
+		printerr("FALLA: ", err)
+	quit(1 if err != "" else 0)
+	return true
+
+func _cook() -> void:
+	var s: Shift = main.shift
+	var v: PuestoView = main.view
+	var k := s.kitchen
+	if s.busy > 0.0:
+		return
+	if s.event != "":
+		_event(s)
+		return
+	var panel: Control = main.hud._cobro
+	if panel.visible:
+		_charge(s, panel.customer)
+		return
+	for c in s.customers:
+		if c.phase == Customer.Phase.PAYING:
+			tap(v.customer_screen(c))
+			return
+	var c: Customer = null
+	for w in s.customers:
+		if w.phase == Customer.Phase.WAITING and (c == null or w.patience < c.patience):
+			c = w
+	if c == null:
+		return
+	if press("Ya no hay"):
+		return
+	# Sacar lo que ya está.
+	for p in k.pieces:
+		if p.cook >= CookModel.window(p.meat, "jugoso_sellado").x + 1.0:
+			var to := -1
+			for i in k.piles.size():
+				if to < 0 and k.piles[i].is_empty():
+					to = i
+			if to < 0:
+				to = 2
+				drag([v.screen(Layout.BLOCK + Layout.PILES[2]), main.touch.trash_rect.get_center()])
+				return
+			drag([v.screen(Layout.pot_slot(p.slot)), v.screen(Layout.BLOCK + Layout.PILES[to])], 0.2)
+			return
+	var pl := k.plates[0]
+	k.active_plate = 0
+	var need: Array = c.order.pending.duplicate()
+	for t in pl.tacos:
+		if t.is_filled():
+			for u: Order.Item in need:
+				if u.meat == t.meat:
+					need.erase(u)
+					break
+	need = need.slice(0, Plate.CAPACITY)
+	if need.is_empty() and not pl.tacos.is_empty():
+		for x: String in ["cebolla", "cilantro"]:
+			var path: Array = [v.screen(Layout.BOWLS[x] + Vector3(0, 0.05, 0))]
+			var spare := c.order.pending.duplicate()
+			for i in pl.tacos.size():
+				for u: Order.Item in spare:
+					if u.meat == pl.tacos[i].meat:
+						if x in u.toppings and x not in pl.tacos[i].toppings:
+							# Entra por abajo del plato para no rozar los demás.
+							var at := Layout.taco_slot(0, i)
+							path.append(v.screen(at + Vector3(0, 0.05, 0.0)))
+						spare.erase(u)
+						break
+			if path.size() > 1:
+				drag(path)
+				return
+		for x in c.order.extras:
+			if x not in pl.extras:
+				var from: Vector3 = Layout.EXTRAS[x]
+				drag([v.screen(from + Vector3(0, 0.05, 0)), v.screen(Layout.PLATES[0] + Vector3(0, 0.05, 0))])
+				return
+		drag([v.screen(Layout.PLATES[0] + Vector3(0, 0.05, 0)), v.customer_screen(c)])
+		return
+	for i in k.piles.size():
+		if k.piles[i].is_empty():
+			continue
+		var at := v.screen(Layout.BLOCK + Layout.PILES[i])
+		if not k.piles[i].is_chopped(k.chop_bonus()):
+			for _j in k.piles[i].required_hits(k.chop_bonus()):
+				_q.append_array([[0.16, "down", at], [0.06, "up", at]])
+			return
+		if need.any(func(u: Order.Item) -> bool: return u.meat == k.piles[i].kind()):
+			for j in pl.tacos.size():
+				if not pl.tacos[j].is_filled():
+					drag([at, v.screen(Layout.taco_slot(0, j) + Vector3(0, 0.05, 0))])
+					return
+	# Carne que falta.
+	for u: Order.Item in need:
+		if u.meat in Kitchen.FRY and not k.pieces.any(func(p: MeatPiece) -> bool: return p.meat == u.meat) and not k._in_piles(u.meat) and int(k.stock[u.meat]) > 0:
+			for _j in mini(3, need.filter(func(x: Order.Item) -> bool: return x.meat == u.meat).size()):
+				tap(v.screen(Layout.TRAYS[u.meat] + Vector3(0, 0.05, 0)))
+			return
+	# Tortillas en el orden del pedido.
+	var bare := pl.tacos.filter(func(t: Taco) -> bool: return not t.is_filled()).size()
+	for i in k.comal.size():
+		if k.comal[i].t >= Kitchen.TORTILLA_WARM + 0.2 and bare < need.size():
+			tap(v.screen(Layout.comal_slot(i)))
+			return
+	if bare + k.comal.size() < need.size():
+		tap(v.screen(Layout.STACK + Vector3(0, 0.05, 0)), 0.45 if (need[0] as Order.Item).tortilla == "con_copia" else 0.06)
+
+func _charge(s: Shift, c: Customer) -> void:
+	if c.bill == 0:
+		for d in str(c.due):
+			press(d)
+		press("Cobra")
+		return
+	var ch := s.cash.make_change(s.change_due(c))
+	if ch.has("imposible"):
+		press("Ir por feria")
+		return
+	for d: int in ch:
+		for _i in int(ch[d]):
+			press("$%d\n" % d)
+	press("Dar cambio")
+
+func _event(s: Shift) -> void:
+	var r: Rect2 = main.hud._event.get_global_rect()
+	match Db.events[s.event]["gesto"]:
+		"swipe":
+			drag([r.position + Vector2(40, 40), r.position + Vector2(340, 60)])
+		"hold":
+			tap(r.position + Vector2(60, 40), 2.4)
+		"tap":
+			press("Darle su")

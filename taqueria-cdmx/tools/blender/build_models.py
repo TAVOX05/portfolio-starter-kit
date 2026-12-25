@@ -1,0 +1,392 @@
+"""Modela el puesto completo y exporta GLB.
+   blender -b -P tools/blender/build_models.py -- assets/models
+Unidades en metros, Z arriba en Blender (el exportador lo pasa a Y arriba).
+Los nombres de material (M_*) se resuelven en view/material_lib.gd."""
+import bpy, bmesh, math, random, sys, os
+from mathutils import Vector, noise, Matrix
+
+OUT = sys.argv[sys.argv.index("--") + 1]; os.makedirs(OUT, exist_ok=True)
+random.seed(7)
+
+def reset():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+def mat(name):
+    return bpy.data.materials.get(name) or bpy.data.materials.new(name)
+
+def obj(name, bm, material, smooth=True, uv=None, loc=(0, 0, 0)):
+    me = bpy.data.meshes.new(name); bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4]); bm.normal_update(); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); o.location = loc
+    me.materials.append(mat(material))
+    for p in me.polygons: p.use_smooth = smooth
+    if uv: cube_uv(o, uv)
+    return o
+
+def cube_uv(o, size):
+    """UV por proyección cúbica en metros: densidad de texel pareja en todo el puesto."""
+    me = o.data; l = me.uv_layers.get("UVMap") or me.uv_layers.new(name="UVMap")
+    for p in me.polygons:
+        n = p.normal; ax = max(range(3), key=lambda i: abs(n[i]))
+        for li in p.loop_indices:
+            c = me.vertices[me.loops[li].vertex_index].co
+            u, v = ((c.y, c.z), (c.x, c.z), (c.x, c.y))[ax]
+            l.data[li].uv = (u / size, v / size)
+
+def lathe(name, prof, material, seg=64, uvscale=None, loc=(0, 0, 0), warp=None, cap=True, flip=False):
+    """Sólido de revolución con UV cilíndrica (u = vuelta, v = largo del perfil)."""
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.new("UVMap"); rows = []
+    lens = [0.0]
+    for a, b in zip(prof, prof[1:]): lens.append(lens[-1] + math.dist(a, b))
+    for r, z in prof:
+        row = []
+        for s in range(seg):
+            a = 2 * math.pi * s / seg; v = Vector((r * math.cos(a), r * math.sin(a), z))
+            if warp: v = warp(v, a, r, z)
+            row.append(bm.verts.new(v))
+        rows.append(row)
+    for i in range(len(rows) - 1):
+        for s in range(seg):
+            t = (s + 1) % seg
+            f = bm.faces.new((rows[i][s], rows[i][t], rows[i + 1][t], rows[i + 1][s]))
+            for lp, (uu, vv) in zip(f.loops, ((s, i), (s + 1, i), (s + 1, i + 1), (s, i + 1))):
+                lp[uvl].uv = (uu / seg, lens[vv] / (uvscale or lens[-1]))
+    if cap:
+        for row, flip in ((rows[0], True), (rows[-1], False)):
+            if prof[0 if flip else -1][0] > 1e-4:
+                f = bm.faces.new(list(reversed(row)) if flip else row)
+                for lp in f.loops: lp[uvl].uv = (lp.vert.co.x / .5 + .5, lp.vert.co.y / .5 + .5)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    if flip: bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    return obj(name, bm, material, loc=loc)
+
+def box(name, size, material, loc=(0, 0, 0), bevel=0.004, uv=0.5, seg=2, rot=None):
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
+    bmesh.ops.scale(bm, vec=size, verts=bm.verts)
+    if bevel: bmesh.ops.bevel(bm, geom=bm.edges[:], offset=bevel, segments=seg, affect='EDGES', profile=.5)
+    if rot: bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(rot[0], 3, rot[1]), verts=bm.verts)
+    return obj(name, bm, material, smooth=False, uv=uv, loc=loc)
+
+def tube(name, pts, radius, material, seg=10, loc=(0, 0, 0), rfun=None, uvs=(1, 1), closed=False):
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.new("UVMap"); rows = []; up = Vector((0, 0, 1)); n = len(pts)
+    for i, p in enumerate(pts):
+        a, b = (pts[(i - 1) % n], pts[(i + 1) % n]) if closed else (pts[max(i - 1, 0)], pts[min(i + 1, n - 1)])
+        t = (Vector(b) - Vector(a)).normalized(); s = t.cross(up)
+        s = s.normalized() if s.length > 1e-3 else Vector((1, 0, 0)); q = s.cross(t).normalized()
+        r = radius * (rfun(i / (n - 1)) if rfun else 1)
+        rows.append([bm.verts.new(Vector(p) + (s * math.cos(2 * math.pi * k / seg) + q * math.sin(2 * math.pi * k / seg)) * r) for k in range(seg)])
+    for i in range(n if closed else n - 1):
+        for k in range(seg):
+            j = (i + 1) % n
+            f = bm.faces.new((rows[i][k], rows[i][(k + 1) % seg], rows[j][(k + 1) % seg], rows[j][k]))
+            for lp, (a, b) in zip(f.loops, ((k, i), (k + 1, i), (k + 1, i + 1), (k, i + 1))): lp[uvl].uv = (a / seg * uvs[0], b / n * uvs[1])
+    if not closed:
+        for row in (list(reversed(rows[0])), rows[-1]):
+            f = bm.faces.new(row)
+            for lp in f.loops: lp[uvl].uv = (.5, .5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return obj(name, bm, material, loc=loc)
+
+def join(objs, name):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs: o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join(); objs[0].name = name; objs[0].data.name = name
+    return objs[0]
+
+def lump(name, size, material, sub=3, amp=.35, freq=30.0, seed=0, uv=.05, cut=False):
+    """Trozo irregular de carne: esfera subdividida con ruido, aristas de cuchillo."""
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1); off = Vector((seed * 13.1, seed * 7.7, seed * 3.3))
+    for v in bm.verts:
+        d = v.co.normalized(); m = max(abs(d.x), abs(d.y), abs(d.z)); p = d / (m ** .55)    # tira a cubo, como corte de cuchillo
+        k = 1 + amp * noise.noise(d * 1.6 + off) + amp * .45 * noise.noise(d * 4.5 + off)
+        v.co = Vector((p.x * size[0], p.y * size[1], p.z * size[2])) * k
+    if cut:                                             # caras planas: por aquí pasó el machete
+        rnd = random.Random(seed)
+        for _ in range(5):
+            n = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-.7, .7))).normalized(); d = rnd.uniform(.52, .74) * (abs(n.x) * size[0] + abs(n.y) * size[1] + abs(n.z) * size[2])
+            for v in bm.verts:
+                over = v.co.dot(n) - d
+                if over > 0: v.co -= n * over * .93
+    return obj(name, bm, material, uv=uv)
+
+def knife_cut(name, size, seed, cuts=4, bevel=.00045):
+    """Pedacito picado: bloque tajado por planos, con filo apenas matado. Sin curvas de frijol."""
+    rnd = random.Random(seed); bm = bmesh.new(); bmesh.ops.create_cube(bm, size=2)
+    for v in bm.verts: v.co = Vector(tuple(v.co[i] * size[i] * rnd.uniform(.72, 1.12) for i in range(3)))
+    for _ in range(cuts):
+        n = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))).normalized(); d = rnd.uniform(.50, .72) * sum(abs(n[i]) * size[i] for i in range(3))
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=n * d, plane_no=n, clear_outer=True)
+        bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=.0004)
+    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=bevel, segments=1, affect='EDGES'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = obj(name, bm, "M_carne", uv=.016); o.data.use_auto_smooth = True; o.data.auto_smooth_angle = math.radians(52); return o
+
+def export(name):
+    bpy.ops.export_scene.gltf(filepath=f"{OUT}/{name}.glb", export_format='GLB', export_apply=True, export_tangents=True, export_animations=False, export_materials='EXPORT', export_yup=True)
+    tri = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == 'MESH')
+    print(f"## {name}: {len(bpy.data.objects)} mallas, {tri} triángulos")
+
+# ---------------------------------------------------------------- puesto
+def build_puesto():
+    reset(); T = .95                                   # altura de la cubierta
+    # Cubierta de acero con ceja y frente de lámina pintada
+    top = box("Cubierta", (2.9, 1.02, .035), "M_acero", (0, .1, T - .0175), .006, .6)
+    lip = box("Ceja", (2.9, .025, .06), "M_acero", (0, .61, T + .012), .005, .6)
+    join([top, lip], "Cubierta")
+    parts = [box("f", (2.86, .02, .86), "M_lamina_roja", (0, .59, .48), .004, .9), box("l1", (.02, .98, .86), "M_lamina_roja", (-1.43, .1, .48), .004, .9), box("l2", (.02, .98, .86), "M_lamina_roja", (1.43, .1, .48), .004, .9)]
+    join(parts, "Cuerpo")
+    # Barra del cliente
+    box("Barra", (2.9, .24, .028), "M_acero", (0, .80, 1.06), .008, .6)
+    # Choricera: charola honda + bola al centro
+    R = .37
+    prof = [(R + .035, .0), (R + .045, .055), (R + .05, .075), (R + .03, .080), (R + .012, .072), (R - .02, .035), (R - .07, .018), (.21, .016), (.185, .024), (.17, .045), (.15, .072), (.118, .098), (.08, .115), (.04, .124), (.0001, .127)]
+    lathe("Choricera", prof, "M_acero_grasa", 96, .5, (-.12, .30, T), cap=False)
+    lathe("Manteca", [(.0001, .0), (.10, .0), (.2, .0), (.29, .0), (R + .004, .0)], "M_manteca", 72, .5, (-.12, .30, T + .052), cap=False, flip=True)
+    # Quemador bajo la choricera (se asoma)
+    lathe("AroQuemador", [(.40, -.05), (.41, -.05), (.41, .012), (.40, .012)], "M_fierro", 48, .3, (-.12, .30, T), cap=False)
+    # Trompo -------------------------------------------------------------
+    def tw(v, a, r, z):
+        k = 1 + .035 * math.sin(z * 205 + 2.2 * noise.noise(Vector((math.cos(a) * 1.3, math.sin(a) * 1.3, z * 9)))) + .075 * noise.noise(Vector((math.cos(a) * 2.1, math.sin(a) * 2.1, z * 13)))
+        return Vector((v.x * k, v.y * k, v.z))
+    pr = []; H = .44
+    for i in range(85):
+        t = i / 84; r = .055 + .088 * math.sin(math.pi * min(1, (t * .80 + .10))) ** .85 + .030 * t
+        if i in (0, 84): r *= .55
+        pr.append((r, .10 + H * t))
+    lathe("Trompo", pr, "M_trompo", 72, None, (0, 0, 0), tw)
+    base = [lathe("b1", [(.16, 0), (.165, .012), (.15, .02), (.03, .024), (.022, .06), (.02, .095)], "M_acero_grasa", 48, .4), lathe("b2", [(.0085, .02), (.0085, .82), (.001, .84)], "M_acero", 12, .2)]
+    join(base, "TrompoBase")
+    # Piña pelada arriba, con penacho
+    def pw(v, a, r, z): return v * 1 + Vector((v.x, v.y, 0)) * (.045 * math.sin(a * 9 + z * 120) * math.sin(z * 165))
+    pina = lathe("p0", [(.02, 0), (.047, .006), (.058, .03), (.060, .06), (.054, .088), (.038, .106), (.012, .112)], "M_pina", 36, .1, (0, 0, .545), pw)
+    leaves = []
+    for i in range(17):
+        a = i * 2.4; tilt = .25 + .75 * (i / 17); L = .075 - .02 * (i / 17)
+        pts = [(math.cos(a) * tilt * L * t * (1 + .6 * t) + .004 * math.cos(a), math.sin(a) * tilt * L * t * (1 + .6 * t) + .004 * math.sin(a), L * t * (1 - .35 * tilt * t)) for t in [j / 6 for j in range(7)]]
+        leaves.append(tube(f"h{i}", pts, .007, "M_hoja_pina", 6, (0, 0, .652), lambda t: (1 - t) ** .7 + .05))
+    join([pina] + leaves, "Pina")
+    # Quemador vertical del trompo
+    q = [box("q0", (.23, .05, .50), "M_acero_grasa", (0, 0, .30), .006, .4), box("q1", (.20, .012, .44), "M_radiante", (0, -.030, .31), .003, .08)]
+    for i in range(5): q.append(box(f"qb{i}", (.215, .008, .006), "M_fierro", (0, -.04, .12 + i * .095), 0, .2))
+    join(q, "QuemadorTrompo")
+    # Vaporera y tapa ------------------------------------------------------
+    lathe("Vaporera", [(.17, 0), (.205, .004), (.212, .02), (.212, .15), (.222, .156), (.222, .162), (.205, .162), (.203, .11), (.0001, .108)], "M_acero", 72, .4, cap=False)
+    lid = [lathe("t0", [(.226, 0), (.228, .012), (.20, .030), (.13, .052), (.05, .062), (.0001, .063)], "M_acero", 72, .4, cap=False), lathe("t1", [(.0001, .062), (.014, .062), (.010, .078), (.024, .086), (.026, .098), (.015, .106), (.0001, .108)], "M_baquelita", 24, .1, cap=False)]
+    join(lid, "Tapa")
+    # Tronco para picar ----------------------------------------------------
+    def bark(v, a, r, z):
+        k = 1 + (.030 * noise.noise(Vector((math.cos(a) * 3, math.sin(a) * 3, z * 5))) + .012 * noise.noise(Vector((math.cos(a) * 11, math.sin(a) * 11, z * 8)))) * (1 if r > .1 else 0)
+        dip = -.007 * math.exp(-(r / .12) ** 2) if z > .11 else 0
+        return Vector((v.x * k, v.y * k, v.z + dip))
+    side = lathe("Tronco", [(.238, 0), (.246, .01), (.246, .055), (.244, .104), (.236, .115)], "M_corteza", 72, .3, (0, 0, 0), bark, cap=False)
+    topo = lathe("tp", [(.236, .115), (.20, .118), (.13, .118), (.06, .118), (.0001, .118)], "M_madera", 72, None, (0, 0, 0), bark, cap=False)
+    l = topo.data.uv_layers.active
+    for p in topo.data.polygons:
+        for li in p.loop_indices:
+            c = topo.data.vertices[topo.data.loops[li].vertex_index].co; l.data[li].uv = (c.x / .5 + .5, c.y / .5 + .5)
+    join([side, topo], "Tronco")
+    # Machete / hacha taquera ------------------------------------------------
+    bm = bmesh.new(); outline = [(0, 0), (.005, .075), (.05, .088), (.20, .092), (.235, .080), (.245, .045), (.238, .004)]
+    f = [bm.verts.new((x, -.0018, z)) for x, z in outline]; b = [bm.verts.new((x, .0018, z)) for x, z in outline]
+    edge = {0, 6}; bm.faces.new(f); bm.faces.new(list(reversed(b)))
+    for i in range(7): bm.faces.new((f[i], b[i], b[(i + 1) % 7], f[(i + 1) % 7]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    blade = obj("hoja", bm, "M_acero_filo", False, .25)
+    handle = tube("mango", [(-.0, 0, .055), (-.03, 0, .055), (-.07, 0, .052), (-.115, 0, .050), (-.13, 0, .049)], .014, "M_madera_mango", 14, rfun=lambda t: .8 + .35 * math.sin(t * math.pi))
+    join([blade, handle], "Machete")
+    # Comal para tortillas, charolas, platos y recipientes ----------------------
+    box("Comal", (.44, .30, .012), "M_comal", (0, 0, .03), .004, .3)
+    def tray(name, w, d, h, m, lip=.012):
+        bm = bmesh.new(); th = .002
+        def ring(x, y, z): return [bm.verts.new((sx * x, sy * y, z)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        rs = [ring(w / 2 - .012, d / 2 - .012, 0), ring(w / 2, d / 2, h), ring(w / 2 + lip, d / 2 + lip, h), ring(w / 2 + lip, d / 2 + lip, h - th), ring(w / 2 - .001, d / 2 - .001, h - .006), ring(w / 2 - .013, d / 2 - .013, th)]
+        bm.faces.new(list(reversed(rs[0]))); bm.faces.new(rs[-1])
+        for A, B in zip([rs[0], rs[3], rs[2], rs[4]], [rs[3], rs[2], rs[4], rs[5]]):
+            for i in range(4): bm.faces.new((A[i], A[(i + 1) % 4], B[(i + 1) % 4], B[i]))
+        bmesh.ops.delete(bm, geom=[v for v in rs[1]], context='VERTS')
+        bmesh.ops.bevel(bm, geom=bm.edges[:], offset=.0015, segments=2, affect='EDGES'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        return obj(name, bm, m, uv=.3)
+    tray("Charola", .17, .24, .045, "M_acero")
+    # Plato ovalado de plástico y su bolsa
+    pl = lathe("Plato", [(.0001, .004), (.085, .004), (.105, .008), (.128, .020), (.134, .021), (.134, .018), (.108, .002), (.09, 0), (.0001, 0)], "M_plastico", 64, .2, cap=False, flip=True); pl.scale = (1.22, .92, 1)
+    def bag(v, a, r, z):
+        n = noise.noise(Vector((math.cos(a) * 3, math.sin(a) * 3, r * 30))) + .5 * noise.noise(Vector((math.cos(a) * 9, math.sin(a) * 9, r * 60)))
+        return Vector((v.x, v.y, z + .0022 * n + .001))
+    bo = lathe("Bolsa", [(.0001, .005), (.03, .005), (.06, .005), (.085, .005), (.105, .0092), (.118, .0148), (.129, .0215), (.137, .0225), (.140, .014), (.137, .004)], "M_bolsa", 96, .2, (0, 0, 0), bag, cap=False, flip=True); bo.scale = (1.22, .92, 1)
+    lathe("Bote", [(.050, 0), (.056, .003), (.072, .062), (.076, .064), (.075, .066), (.069, .063), (.054, .008), (.0001, .006)], "M_acero", 48, .2, cap=False)
+    lathe("SalseraContenido", [(.0001, .0), (.03, .001), (.055, .0), (.066, .0)], "M_salsa", 40, .1, cap=False, flip=True)
+    # Tortilla
+    def tor(v, a, r, z): return Vector((v.x, v.y, z + .0028 * noise.noise(Vector((v.x * 38, v.y * 38, 1))) * (r / .06)))
+    t = lathe("Tortilla", [(.0001, .0018), (.02, .0018), (.04, .0018), (.055, .0016), (.0605, .0006), (.0605, 0), (.055, -.0006), (.03, -.0006), (.0001, -.0006)], "M_tortilla", 40, None, (0, 0, 0), tor, cap=False, flip=True)
+    l = t.data.uv_layers.active
+    for p in t.data.polygons:
+        for li in p.loop_indices:
+            c = t.data.vertices[t.data.loops[li].vertex_index].co; l.data[li].uv = (c.x / .125 + .5, c.y / .125 + .5)
+    # Servilletero, refrescos y tanque: lo que siempre hay en la barra
+    sv = [box("s0", (.10, .07, .11), "M_acero", (0, 0, .055), .006, .2), box("s1", (.082, .076, .07), "M_papel", (0, 0, .055), .002, .1)]
+    join(sv, "Servilletero")
+    lathe("Refresco", [(.026, 0), (.030, .004), (.030, .05), (.027, .085), (.030, .115), (.026, .145), (.014, .185), (.0125, .215), (.0145, .217), (.0145, .224), (.0001, .225)], "M_refresco", 32, .2, cap=False)
+    lathe("Tanque", [(.14, 0), (.15, .02), (.15, .05), (.145, .06), (.152, .09), (.152, .62), (.13, .68), (.07, .71), (.05, .72), (.05, .74), (.10, .75), (.10, .83), (.095, .83), (.0001, .74)], "M_tanque", 48, .6, cap=False)
+    # Foco colgante: socket, cable y bulbo
+    fo = [lathe("f0", [(.0001, -.058), (.018, -.054), (.029, -.036), (.030, -.022), (.021, -.004), (.0135, .010), (.013, .016)], "M_foco", 32, .1, cap=False), lathe("f1", [(.0145, .012), (.017, .016), (.017, .05), (.006, .058), (.003, .06), (.003, .62)], "M_baquelita", 20, .1, cap=False)]
+    join(fo, "Foco")
+    export("puesto")
+
+# ---------------------------------------------------------------- comida
+def build_comida():
+    reset()
+    lump("Suadero", (.031, .021, .0105), "M_carne", 3, .72, seed=1, uv=.07, cut=True)
+    knife_cut("Bit", (.0092, .0058, .0042), 11, bevel=.0008)
+    lump("Cabeza", (.05, .035, .022), "M_carne", 3, .35, seed=9, uv=.08)
+    # Longaniza: tramo curvo con amarre y piel arrugada
+    pts = [(math.sin(t * 1.5 - .75) * .042, math.cos(t * 1.5 - .75) * .042 - .037, 0) for t in [i / 16 for i in range(17)]]
+    o = tube("Longaniza", pts, .0155, "M_carne", 18, rfun=lambda t: max(.12, min(1, math.sin(math.pi * t) * 3.2)) * (1 + .05 * math.sin(t * 40)), uvs=(2, 3))
+    for v in o.data.vertices: v.co += v.normal * .0009 * noise.noise(v.co * 260)
+    # Tripa: tubo rizado, hueco en las puntas
+    pts = [(math.cos(t * 7.2) * (.017 + .008 * t), math.sin(t * 7.2) * (.017 + .008 * t), .006 * math.sin(t * 17)) for t in [i / 46 for i in range(47)]]
+    o = tube("Tripa", pts, .0078, "M_carne", 14, rfun=lambda t: 1 + .22 * math.sin(t * 90) + .15 * math.sin(t * 37), uvs=(1, 8))
+    for v in o.data.vertices: v.co += v.normal * .0016 * noise.noise(v.co * 330)
+    # Lengua entera, tajada
+    lump("Lengua", (.075, .032, .020), "M_carne", 4, .16, seed=12, uv=.1)
+    # Cebolla: cuadritos con cara curva
+    bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=2, y_segments=2, size=.0034)
+    for v in bm.verts: v.co.z = -60 * (v.co.x ** 2)
+    r = bmesh.ops.extrude_face_region(bm, geom=bm.faces[:]); bmesh.ops.translate(bm, vec=(0, 0, .0018), verts=[e for e in r["geom"] if isinstance(e, bmesh.types.BMVert)])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); obj("Cebolla", bm, "M_cebolla", False, .02)
+    # Cilantro picado: hojita trilobulada con doblez
+    bm = bmesh.new(); c = bm.verts.new((0, 0, 0)); ring = []
+    for i in range(15):
+        a = 2 * math.pi * i / 15; rr = .0052 * (.62 + .38 * abs(math.cos(a * 1.5))); ring.append(bm.verts.new((rr * math.cos(a), rr * math.sin(a), .0012 * math.sin(a * 3) + .0008 * math.cos(a))))
+    for i in range(15): bm.faces.new((c, ring[i], ring[(i + 1) % 15]))
+    obj("Cilantro", bm, "M_cilantro", True, .02)
+    # Rebanada de piña y limón partido
+    bm = bmesh.new(); vs = []
+    for z in (-.002, .002):
+        vs.append([bm.verts.new((r * math.cos(a), r * math.sin(a), z)) for r, a in ((.006, -.5), (.030, -.42), (.033, 0), (.030, .42), (.006, .5))])
+    bm.faces.new(list(reversed(vs[0]))); bm.faces.new(vs[1])
+    for i in range(5): bm.faces.new((vs[0][i], vs[0][(i + 1) % 5], vs[1][(i + 1) % 5], vs[1][i]))
+    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=.0007, segments=2, affect='EDGES'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    obj("PinaRebanada", bm, "M_pina", True, .03)
+    lathe("Limon", [(.0001, -.016), (.010, -.013), (.0165, -.005), (.018, 0), (.0168, .0006), (.0001, .0002)], "M_limon", 24, .04, cap=False)
+    # Taco abierto: tortilla ahuecada donde se sienta la carne
+    export("comida")
+
+# ---------------------------------------------------------------- clientes
+def build_clientes():
+    """Torso y manos. La cámara del taquero corta a la altura del cuello: ves manos, no caras."""
+    reset()
+    variants = {"A": (1.0, 0), "B": (1.12, .3), "C": (.92, -.25)}
+    for key, (w, lean) in variants.items():
+        mb = bpy.data.metaballs.new("mb" + key); mb.resolution = .022; mb.threshold = .28
+        mo = bpy.data.objects.new("mb" + key, mb); bpy.context.collection.objects.link(mo)
+        def ball(p, r, s=(1, 1, 1)):
+            e = mb.elements.new(); e.type = 'ELLIPSOID'; e.co = p; e.radius = r * 1.55; e.size_x, e.size_y, e.size_z = s
+        def limb(a, b, ra, rb, n=8):
+            a, b = Vector(a), Vector(b)
+            for i in range(n + 1): t = i / n; ball(a.lerp(b, t), ra + (rb - ra) * t)
+        ball((0, 0, .98), .17, (w, .72, .8)); ball((0, .005, 1.12), .175, (w, .72, .9)); ball((0, .01, 1.27), .185, (1.08 * w, .70, .8)); ball((0, .015, 1.36), .13, (1.45 * w, .75, .6)); ball((0, -.03, .84), .17, (w, .8, .8))
+        shl, shr = (-.205 * w, .01, 1.37), (.205 * w, .01, 1.37); el, er = (-.265 * w, -.05, 1.12), (.27 * w, -.04 + lean * .1, 1.12); hl, hr = (-.115, -.245, 1.100), (.125 + lean * .12, -.265, 1.104)
+        limb(shl, el, .068, .054); limb(shr, er, .068, .054); limb(el, hl, .052, .040); limb(er, hr, .052, .040)
+        limb((0, .02, 1.40), (0, .012, 1.47), .062, .058, 3)
+        bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(mo.evaluated_get(dg))
+        body = bpy.data.objects.new("Ropa" + key, me); bpy.context.collection.objects.link(body); bpy.data.objects.remove(mo)
+        me.materials.clear(); me.materials.append(mat("M_tela")); 
+        for p in me.polygons: p.use_smooth = True
+        # pliegues: tensión hacia codos, axilas y cintura
+        for v in me.vertices:
+            c = v.co; arm = sm(.17 * w, .24 * w, abs(c.x)); f = 9 if arm > .5 else 6
+            # Pliegue = cresta filosa y valle ancho; el ruido parejo se ve como barro.
+            q = Vector((c.x * f * .5, c.y * f * .5, c.z * 13 + abs(c.x) * 17)); k = (1 - 2.4 * abs(noise.noise(q))) + .35 * (1 - 2.4 * abs(noise.noise(q * 2.3 + Vector((7, 3, 1)))))
+            v.co += v.normal * k * (.0022 + .0040 * arm + .0020 * sm(1.10, .92, c.z))
+        cube_uv(body, .35)
+        # cierre, cuello y puños: sin costuras la ropa parece barro
+        skin = [tube("ci", [(0, -.137 * (1 if z < 1.3 else .93) - .012 * math.sin((z - .9) * 6.5), z) for z in [.86 + i * .052 for i in range(11)]], .0042, "M_baquelita", 6)]
+        skin.append(tube("cl", [(.082 * math.sin(a), .012 - .078 * math.cos(a), 1.425 - .020 * math.cos(a)) for a in [i * math.pi / 9 for i in range(18)]], .015, "M_tela", 10, closed=True))
+        for hx, el_ in ((hl, el), (hr, er)):
+            h = Vector(hx); d = (h - Vector(el_)).normalized(); skin.append(tube("pu", [h - d * .032, h - d * .022, h - d * .008, h + d * .004], .047, "M_tela", 18, rfun=lambda t: 1.0 - .10 * abs(t - .5)))
+        # manos y cuello
+        for hx, el_ in ((hl, el), (hr, er)):
+            h = Vector(hx); d = (h - Vector(el_)).normalized(); side = d.cross(Vector((0, 0, 1))).normalized(); inward = -1 if h.x > 0 else 1
+            skin.append(tube("m", [h - d * .01 + d * t * .085 for t in [i / 7 for i in range(8)]], .031, "M_piel", 16, rfun=lambda t: .82 + .32 * math.sin(min(1, t * 1.25) * math.pi * .72)))
+            for k in range(4):
+                base = h + d * .068 + side * (k - 1.5) * .0165; L = (.062, .072, .068, .052)[k]
+                pts = [base + d * L * t - Vector((0, 0, 1)) * (.010 * t * t) for t in [i / 8 for i in range(9)]]
+                skin.append(tube("d", pts, .0088, "M_piel", 10, rfun=lambda t: (1.08 - .22 * t + .07 * math.sin(t * 9)) * (1 if t < .95 else .62)))
+            b0 = h + d * .022 + side * .026 * inward; skin.append(tube("p", [b0 + (d * .75 + side * .65 * inward) * .055 * t - Vector((0, 0, .016 * t)) for t in [i / 6 for i in range(7)]], .0108, "M_piel", 10, rfun=lambda t: 1.05 - .28 * t))
+        skin.append(lathe("cu", [(.066, 1.40), (.058, 1.45), (.056, 1.50), (.060, 1.56)], "M_piel", 28, .3, (0, .012, 0), cap=False))
+        # cabeza en penumbra, solo volumen: casi nunca entra a cuadro
+        bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=4, radius=.098); bmesh.ops.scale(bm, vec=(.80, .98, 1.2), verts=bm.verts); skin.append(obj("ca", bm, "M_piel", uv=.3, loc=(0, -.005, 1.635)))
+        bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=4, radius=.108); bmesh.ops.scale(bm, vec=(.82, .98, 1.08), verts=bm.verts)
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < -.035 and v.co.z < .055], context='VERTS')
+        for v in bm.verts: v.co += v.co.normalized() * .007 * noise.noise(v.co * 60)
+        skin.append(obj("pe", bm, "M_pelo", uv=.1, loc=(0, .01, 1.665)))
+        for o in skin:
+            if not o.data.uv_layers: cube_uv(o, .3)
+        m = join([body] + skin, "Cliente" + key)
+        # LOD: el importador de Godot genera los niveles; aquí solo limitamos la base
+        dec = m.modifiers.new("d", 'DECIMATE'); dec.ratio = min(1.0, 9000 / max(1, sum(len(p.vertices) - 2 for p in m.data.polygons)))
+    # Accesorio: gafete de godín
+    g = [box("g0", (.055, .003, .08), "M_plastico", (0, -.142, 1.13), .002, .1), tube("g1", [(-.07, -.03, 1.42), (-.045, -.115, 1.32), (0, -.142, 1.172), (.045, -.115, 1.32), (.07, -.03, 1.42)], .004, "M_liston", 6)]
+    join(g, "Gafete")
+    export("clientes")
+
+def sm(a, b, x):
+    t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t)
+
+# ---------------------------------------------------------------- calle
+def build_calle():
+    reset()
+    bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=8, y_segments=8, size=1); bmesh.ops.scale(bm, vec=(16, 6.2, 1), verts=bm.verts)
+    obj("Asfalto", bm, "M_asfalto", uv=2.4, loc=(0, 9.0, -.14))
+    # Banqueta, guarnición amarilla despintada
+    box("Banqueta", (32, 4.6, .14), "M_banqueta", (0, .5, -.07), 0, 1.9)
+    box("Guarnicion", (32, .16, .15), "M_guarnicion", (0, 2.86, -.068), .012, 1.2)
+    # Fachadas de enfrente con cortinas metálicas
+    parts = [box("w", (32, .3, 7), "M_pared", (0, 15.4, 3.3), 0, 2.6)]
+    join(parts, "Fachada")
+    slats = []
+    for cx in (-7.5, -2.2, 3.4, 8.8):
+        for i in range(26): slats.append(box("s", (3.4, .03, .092), "M_cortina", (cx, 15.2, .05 + i * .098), .012, .7, 1))
+    join(slats, "Cortinas")
+    win = []
+    for i, cx in enumerate((-8.4, -5.9, -1.2, 1.4, 4.6, 7.9)): win.append(box("v", (1.1, .06, 1.35), "M_ventana" if i % 3 else "M_ventana_fria", (cx, 15.23, 4.3), .01, 1))
+    join(win, "Ventanas")
+    # Poste de concreto con su maraña de cables
+    po = [lathe("p", [(.15, -.1), (.145, 1), (.11, 7)], "M_concreto", 20, 1.2, (-3.0, 3.35, 0))]
+    for i in range(9):
+        y = 3.3 + .05 * (i % 3); z = 5.2 + .13 * i; sag = .5 + .14 * (i % 4)
+        po.append(tube("c", [(-16 + 32 * t, y, z - sag * 4 * ((t * 2.0) % 1) * (1 - (t * 2.0) % 1)) for t in [k / 48 for k in range(49)]], .011, "M_cable", 5))
+    join(po, "PosteCables")
+    # Vochito no: taxi actual, sedán genérico blanco y rosa visto de costado
+    bm = bmesh.new(); prof = [(-2.05, .32), (-2.1, .55), (-2.0, .78), (-1.25, .90), (-.72, 1.33), (-.2, 1.44), (.55, 1.42), (1.22, 1.0), (1.95, .88), (2.12, .70), (2.1, .34)]
+    rows = []
+    for k, (yy, s) in enumerate(((-.84, .93), (-.80, 1.0), (.80, 1.0), (.84, .93))): rows.append([bm.verts.new((x * (1 if s == 1 else .985), yy * (1 if z < .95 else .82), .32 + (z - .32) * (1 if s == 1 else .985))) for x, z in prof])
+    for A, B in zip(rows, rows[1:]):
+        for i in range(len(prof)): j = (i + 1) % len(prof); bm.faces.new((A[i], A[j], B[j], B[i]))
+    bm.faces.new(list(reversed(rows[0]))); bm.faces.new(rows[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=.05, segments=3, affect='EDGES'); car = obj("ch", bm, "M_taxi", uv=1.0)
+    ps = [car]
+    for x in (-1.3, 1.32):
+        for y in (-.80, .80):
+            w = lathe("r", [(.10, -.10), (.24, -.11), (.315, -.09), (.325, 0), (.315, .09), (.24, .11), (.10, .10)], "M_llanta", 32, .5); w.rotation_euler = (math.pi / 2, 0, 0); w.location = (x, y, .325); ps.append(w)
+    for x0, x1 in ((-.70, .02), (.10, .82)): ps.append(box("vd", (x1 - x0, 1.40, .30), "M_vidrio", ((x0 + x1) / 2, 0, 1.16), .03, 1))
+    ps += [box("fl", (.05, 1.25, .11), "M_faro_rojo", (2.10, 0, .74), .02, 1), box("fd", (.05, 1.30, .11), "M_faro", (-2.07, 0, .70), .02, 1), box("co", (.22, .55, .12), "M_faro", (-.05, 0, 1.50), .03, 1)]
+    bpy.context.view_layer.update(); join(ps, "Taxi")
+    # Lona del puesto y estructura
+    bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=60, y_segments=30, size=1)
+    for v in bm.verts:
+        x, y = v.co.x * 1.75, v.co.y * 1.15; sag = .10 * (1 - v.co.x ** 2) * (1 - v.co.y ** 2) + .018 * noise.noise(Vector((x * 2.4, y * 2.4, 0))); drop = .16 * max(0, abs(v.co.y) - .92) / .08
+        v.co = Vector((x, y, -sag - drop - .10 * (v.co.y + 1)))
+    obj("Lona", bm, "M_lona", uv=1.1, loc=(0, .25, 2.42))
+    fr = [tube("t", p, .014, "M_acero", 10) for p in ([(-1.55, 1.12, 0), (-1.55, 1.12, 2.28)], [(1.55, 1.12, 0), (1.55, 1.12, 2.28)], [(-1.55, -.8, 0), (-1.55, -.8, 2.4)], [(1.55, -.8, 0), (1.55, -.8, 2.4)], [(-1.6, 1.12, 2.28), (1.6, 1.12, 2.28)])]
+    join(fr, "Estructura")
+    # Perro mestizo echado: el Firulais
+    mb = bpy.data.metaballs.new("dog"); mb.resolution = .016; mb.threshold = .28; mo = bpy.data.objects.new("dog", mb); bpy.context.collection.objects.link(mo)
+    for p, r, s in [((0, 0, .34), .10, (1.7, .8, .85)), ((.16, 0, .36), .095, (1, .85, 1)), ((-.17, 0, .33), .085, (1, .85, .95)), ((.27, 0, .46), .055, (1, .8, 1.2)), ((.33, 0, .54), .066, (1.05, .85, .9)), ((.41, 0, .515), .036, (1.5, .8, .75)), ((-.27, 0, .42), .022, (1, 1, 2.2)), ((-.30, 0, .50), .018, (1, 1, 2.2))] + [((x, y, z), r, (1, 1, 1.6)) for x in (.17, -.19) for y in (-.055, .055) for z, r in ((.24, .034), (.17, .025), (.10, .022), (.035, .024))] + [((.305, y, .61), .020, (.6, 1, 1.9)) for y in (-.045, .045)]:
+        e = mb.elements.new(); e.type = 'ELLIPSOID'; e.co = p; e.radius = r * 1.55; e.size_x, e.size_y, e.size_z = s
+    bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(mo.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(mo)
+    for v in me.vertices: v.co += v.normal * .004 * noise.noise(Vector((v.co.x * 30, v.co.y * 70, v.co.z * 70)))
+    d = bpy.data.objects.new("Perro", me); bpy.context.collection.objects.link(d); me.materials.clear(); me.materials.append(mat("M_pelaje")); cube_uv(d, .2)
+    for p in me.polygons: p.use_smooth = True
+    export("calle")
+
+build_puesto(); build_comida(); build_clientes(); build_calle()

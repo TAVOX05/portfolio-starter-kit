@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Sintetiza el audio diegético interino. Mono, 32 kHz, 16 bits; los *_loop cierran sin clic.
+Uso: python3 tools/make_audio.py [assets/audio]"""
+import sys, os, wave
+import numpy as np
+OUT = sys.argv[1] if len(sys.argv) > 1 else "assets/audio"; SR = 32000; rng = np.random.default_rng(3)
+os.makedirs(OUT, exist_ok=True)
+
+def save(name, x, peak=.8):
+    x = x / (np.abs(x).max() + 1e-9) * peak
+    with wave.open(f"{OUT}/{name}.wav", "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x * 32767).astype("<i2").tobytes())
+
+def band(n, lo, hi, tilt=0.0):
+    """Ruido filtrado en frecuencia: por construcción es periódico, o sea que ya es loop."""
+    f = np.fft.rfftfreq(n, 1 / SR); s = np.exp(2j * np.pi * rng.random(len(f)))
+    s *= 1 / (1 + (lo / np.maximum(f, 1)) ** 6) / (1 + (f / hi) ** 6) * np.maximum(f, 20) ** tilt
+    x = np.fft.irfft(s, n); return x / x.std()
+
+def env(n, a, d): t = np.arange(n) / SR; return np.minimum(t / a, 1) * np.exp(-t / d)
+
+def crackle(n, rate, lo, hi, dur):
+    out = np.zeros(n); k = int(dur * SR)
+    for _ in range(int(rate * n / SR)):
+        i = rng.integers(0, n); m = int(k * rng.uniform(.4, 1.6)); f = rng.uniform(lo, hi); t = np.arange(m) / SR
+        g = np.sin(2 * np.pi * f * t * (1 + rng.uniform(-.1, .3) * t / dur)) * np.exp(-t / (dur * .22)) * rng.pareto(2.6)
+        out[(i + np.arange(m)) % n] += np.clip(g, -6, 6)
+    return out / (out.std() + 1e-9)
+
+n = SR * 4
+# Manteca suave: burbuja húmeda y grave. Dorado: truena más agudo y seco. Son capas que se mezclan.
+save("sizzle_low_loop", .7 * band(n, 500, 2600, -.3) * (1 + .25 * band(n, .4, 5)) + .5 * crackle(n, 170, 700, 2200, .012), .6)
+save("sizzle_high_pitch_crisp", .45 * band(n, 4200, 11000) + 1.0 * crackle(n, 330, 3800, 9800, .005), .6)
+save("sizzle_burn_loop", .8 * band(n, 1500, 5200, -.2) + .5 * crackle(n, 60, 900, 2500, .02), .6)
+m = int(SR * .9); save("sizzle_drop", band(m, 1200, 9000) * env(m, .012, .26) + .6 * crackle(m, 420, 1800, 7000, .008) * env(m, .02, .3))
+m = int(SR * .35); save("sizzle_pull", band(m, 2500, 9000) * env(m, .03, .08))
+for i in range(4):      # machete sobre tronco: golpe grave de madera + clic de acero
+    m = int(SR * .28); t = np.arange(m) / SR; f = 142 + 12 * i
+    body = np.sin(2 * np.pi * f * t * (1 - .35 * t)) * np.exp(-t / .045) + .55 * np.sin(2 * np.pi * f * 2.63 * t) * np.exp(-t / .022)
+    steel = sum(np.sin(2 * np.pi * q * (1 + .01 * i) * t) for q in (3110, 4670, 6890)) * np.exp(-t / .018) * .10
+    save(f"chop_{i}", body + steel + .5 * band(m, 600, 5000) * np.exp(-t / .006), .9)
+m = int(SR * .30); save("slice", band(m, 2200, 8000) * np.sin(np.pi * np.arange(m) / m) ** 2, .5)
+m = int(SR * .35); save("whoosh", band(m, 400, 1800) * np.sin(np.pi * np.arange(m) / m) ** 2, .5)
+m = int(SR * .22); t = np.arange(m) / SR; save("catch", np.sin(2 * np.pi * (300 + 900 * t) * t) * np.exp(-t / .05) + .7 * band(m, 500, 3000) * np.exp(-t / .012))
+m = int(SR * .9); t = np.arange(m) / SR; save("lid", sum(a * np.sin(2 * np.pi * f * t) * np.exp(-t / d) for f, a, d in ((523, 1, .25), (1312, .7, .3), (2230, .5, .2), (3470, .3, .15))) + .5 * band(m, 1000, 6000) * np.exp(-t / .01), .5)
+m = int(SR * .45); t = np.arange(m) / SR; save("coin", sum(a * np.sin(2 * np.pi * f * np.maximum(t - o, 0)) * np.exp(-np.maximum(t - o, 0) / .08) * (t > o) for o in (0, .07, .12) for f, a in ((4180, 1), (6630, .6), (9100, .3))), .5)
+m = int(SR * .5); t = np.arange(m) / SR; save("bill", band(m, 2500, 9000) * (np.sin(2 * np.pi * 9 * t) ** 8 + .1) * np.exp(-t / .2), .35)
+m = int(SR * .4); t = np.arange(m) / SR; save("fail", (np.sign(np.sin(2 * np.pi * 116 * t)) * .3 + np.sin(2 * np.pi * 110 * t)) * np.exp(-t / .12), .5)
+m = int(SR * .7); t = np.arange(m) / SR; save("perfect", sum(np.sin(2 * np.pi * f * np.maximum(t - o, 0)) * np.exp(-np.maximum(t - o, 0) / .18) * (t > o) for f, o in ((784, 0), (988, .07), (1175, .14), (1568, .21))), .45)
+# Calle: rumor de motores, murmullo y cláxones lejanos, 16 s
+n = SR * 16; t = np.arange(n) / SR
+bed = band(n, 40, 260, -.6) * (1 + .3 * band(n, .05, .3)); hum = .20 * band(n, 280, 1100, -.4) * (1 + .5 * band(n, 1.5, 5))
+for o, f, d in ((2.1, 415, .22), (2.45, 415, .5), (9.3, 349, .9), (13.2, 494, .16), (13.45, 494, .16)):
+    e = np.clip((t - o) / .02, 0, 1) * np.clip((o + d - t) / .05, 0, 1); bed += .10 * e * (np.sign(np.sin(2 * np.pi * f * t)) + np.sign(np.sin(2 * np.pi * f * 1.26 * t)))
+save("calle_loop", bed + hum, .5)
+n = SR * 4; save("lluvia_loop", band(n, 900, 9000, -.35) + .4 * crackle(n, 500, 1500, 5000, .004), .5)
+print(sorted(os.listdir(OUT)))

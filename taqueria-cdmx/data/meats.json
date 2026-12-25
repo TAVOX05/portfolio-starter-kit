@@ -1,0 +1,12 @@
+{
+  "pastor":     {"nombre": "Pastor",     "estacion": "trompo",    "precio": 20, "costo": 6.5,  "antojo": 4, "conserva": 0,  "golpes": 0, "ventana_dorado": [0.55, 1.05]},
+  "suadero":    {"nombre": "Suadero",    "estacion": "choricera", "precio": 22, "costo": 7.5,  "antojo": 3, "conserva": 0.8,  "golpes": 5,
+                 "fases": {"cruda": 5.0, "jugoso_sellado": 11.5, "seca": 17.0}},
+  "longaniza":  {"nombre": "Longaniza",  "estacion": "choricera", "precio": 22, "costo": 6.5,  "antojo": 2, "conserva": 0.9,  "golpes": 5,
+                 "fases": {"deshecha": 7.5, "jugoso_sellado": 13.0, "seca": 16.0}},
+  "tripa":      {"nombre": "Tripa",      "estacion": "choricera", "precio": 28, "costo": 9, "antojo": 1.5, "conserva": 0.7, "golpes": 4,
+                 "fases": {"chiclosa": 6.0, "suave": 10.5, "a_medias": 14.0, "bien_dorada": 18.5, "pasada": 20.5}},
+  "campechano": {"nombre": "Campechano", "estacion": "tronco",    "precio": 25, "costo": 7,  "antojo": 2.5, "conserva": 0,  "golpes": 8},
+  "cabeza":     {"nombre": "Cabeza",     "estacion": "vaporera",  "precio": 24, "costo": 7.5,  "antojo": 1.2, "conserva": 0.5,  "golpes": 3},
+  "lengua":     {"nombre": "Lengua",     "estacion": "vaporera",  "precio": 38, "costo": 16, "antojo": 0.5, "conserva": 0.75,  "golpes": 3}
+}

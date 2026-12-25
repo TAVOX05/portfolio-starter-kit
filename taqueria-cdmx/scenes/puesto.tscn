@@ -1,0 +1,87 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://view/puesto_view.gd" id="1"]
+
+[sub_resource type="Environment" id="env"]
+background_mode = 1
+background_color = Color(0.010, 0.014, 0.024, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.36, 0.46, 0.66, 1)
+ambient_light_energy = 0.34
+reflected_light_source = 1
+tonemap_mode = 4
+tonemap_exposure = 1.05
+glow_enabled = true
+glow_intensity = 0.55
+glow_strength = 0.9
+glow_bloom = 0.04
+glow_blend_mode = 1
+glow_hdr_threshold = 1.05
+fog_enabled = true
+fog_light_color = Color(0.09, 0.12, 0.19, 1)
+fog_light_energy = 0.7
+fog_density = 0.028
+adjustment_enabled = true
+adjustment_contrast = 1.06
+adjustment_saturation = 1.04
+
+
+[node name="Puesto" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Ambiente" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Camera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.798636, 0.601815, 0, -0.601815, 0.798636, 0, 1.93, 0.93)
+fov = 47.0
+near = 0.08
+far = 40.0
+
+[node name="Luces" type="Node3D" parent="."]
+
+[node name="Foco" type="OmniLight3D" parent="Luces"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.10, 1.90, -0.36)
+light_color = Color(1, 0.86, 0.69, 1)
+light_energy = 2.6
+light_specular = 0.32
+light_size = 0.03
+shadow_enabled = true
+shadow_bias = 0.045
+shadow_normal_bias = 2.2
+shadow_blur = 1.4
+omni_range = 5.0
+omni_attenuation = 1.15
+omni_shadow_mode = 0
+
+[node name="LumbreTrompo" type="OmniLight3D" parent="Luces"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.03, 1.25, -0.42)
+light_color = Color(1, 0.33, 0.09, 1)
+light_energy = 0.7
+omni_range = 0.8
+
+[node name="LuzCliente" type="SpotLight3D" parent="Luces"]
+transform = Transform3D(1, 0, 0, 0, 0.422618, -0.906308, 0, 0.906308, 0.422618, 0, 2.20, 0.20)
+light_color = Color(1, 0.92, 0.82, 1)
+light_energy = 1.1
+light_specular = 0.15
+spot_range = 4.0
+spot_angle = 62.0
+
+[node name="Arbotante" type="SpotLight3D" parent="Luces"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -3.2, 6.6, -5.2)
+light_color = Color(0.62, 0.76, 1, 1)
+light_energy = 26.0
+spot_range = 16.0
+spot_angle = 52.0
+
+[node name="Contraluz" type="DirectionalLight3D" parent="Luces"]
+transform = Transform3D(-0.866025, 0.25, -0.433013, 0, 0.866025, 0.5, 0.5, 0.433013, -0.75, 0, 4, -4)
+light_color = Color(0.50, 0.64, 0.95, 1)
+light_energy = 0.32
+
+[node name="ReflejoCalle" type="ReflectionProbe" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, -6)
+size = Vector3(34, 9, 22)
+max_distance = 40.0
+update_mode = 0

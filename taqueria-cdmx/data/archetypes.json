@@ -1,0 +1,8 @@
+{
+  "godin":      {"nombre": "Godín de oficina",   "paciencia": 62, "propina": 0.10, "billetes": [100, 200, 500],     "turnos": ["tarde", "noche"], "peso": 3, "saludo": ["Buenas, jefe,", "Rapidito, jefe, que ando en mi hora de comida:"], "vip": false},
+  "crudo":      {"nombre": "Crudo dominguero",   "paciencia": 78, "propina": 0.12, "billetes": [100, 200],          "turnos": ["manana"],         "peso": 4, "saludo": ["Ay, joven… sálveme:", "Con harto limón, por favor:"], "vip": false},
+  "antrero":    {"nombre": "Saliendo del antro", "paciencia": 48, "propina": 0.22, "billetes": [200, 500, 500],     "turnos": ["antro", "noche"], "peso": 4, "saludo": ["¡Qué onda, jefe!, échame", "Carnal, carnal, échame"], "vip": false},
+  "vecina":     {"nombre": "Doña de la cuadra",  "paciencia": 82, "propina": 0.05, "billetes": [20, 50, 100],       "turnos": ["manana", "tarde", "noche"], "peso": 2, "saludo": ["Buenas, joven, me da", "Oiga, güero, póngame"], "vip": false},
+  "taxista":    {"nombre": "Taxista en doble fila", "paciencia": 42, "propina": 0.15, "billetes": [50, 100, 200],   "turnos": ["noche", "antro", "manana"], "peso": 2, "saludo": ["Rápido, jefe, que me lleva la grúa:", "Échame de volada"], "vip": false},
+  "conocedor":  {"nombre": "El que sí sabe",     "paciencia": 66, "propina": 0.35, "billetes": [200, 500],          "turnos": ["noche", "antro", "tarde"], "peso": 1, "saludo": ["Vengo desde la Portales nomás por esto:", "Me dijeron que aquí sí la saben hacer:"], "vip": true}
+}

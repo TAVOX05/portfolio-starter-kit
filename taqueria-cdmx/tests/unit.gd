@@ -1,0 +1,99 @@
+extends SceneTree
+## godot --headless --path . -s tests/unit.gd   (sale con código 1 si algo falla)
+var _fails := 0
+var _n := 0
+
+func ok(cond: bool, what: String) -> void:
+	_n += 1
+	if not cond:
+		_fails += 1
+		printerr("FALLA: ", what)
+
+func item(meat: String, state: String, tops: Array, tortilla := "con_copia") -> Order.Item:
+	var i := Order.Item.new()
+	i.meat = meat
+	i.state = state
+	i.tortilla = tortilla
+	i.toppings.assign(tops)
+	return i
+
+func taco(meat: String, state: String, tops: Array, tortilla := "con_copia") -> Taco:
+	var t := Taco.new()
+	t.meat = meat
+	t.state = state
+	t.tortilla = tortilla
+	t.toppings.assign(tops)
+	t.chop_quality = 1.0
+	t.suadero_ratio = 0.5
+	return t
+
+func order(items: Array, extras: Array) -> Order:
+	var o := Order.new()
+	o.pending.assign(items)
+	o.extras.assign(extras)
+	return o
+
+func plate(tacos: Array, extras: Array) -> Plate:
+	var p := Plate.new()
+	p.tacos.assign(tacos)
+	p.extras.assign(extras)
+	return p
+
+func _init() -> void:
+	# El pedido del ejemplo: 2 de tripa bien dorada con todo, 1 campechano sin cilantro, limones.
+	var want := func() -> Order: return order([item("tripa", "bien_dorada", ["cebolla", "cilantro"]), item("tripa", "bien_dorada", ["cebolla", "cilantro"]), item("campechano", "jugoso_sellado", ["cebolla"])], ["limon"])
+	var good := OrderEvaluator.evaluate(want.call(), plate([taco("campechano", "jugoso_sellado", ["cebolla"]), taco("tripa", "bien_dorada", ["cebolla", "cilantro"]), taco("tripa", "bien_dorada", ["cilantro", "cebolla"])], ["limon"]))
+	ok(good["perfect"] and is_equal_approx(good["tip_mult"], 1.25) and good["reputation"] == 10, "pedido exacto: +25 % de propina y +10 de fama")
+	var raw := OrderEvaluator.evaluate(want.call(), plate([taco("tripa", "chiclosa", ["cebolla", "cilantro"])], []))
+	ok(raw["reputation"] == -15 and raw["rejected"].size() == 1 and "Está chiclosa, carnal." in raw["quotes"], "tripa cruda: -15 y se tira")
+	var cil := OrderEvaluator.evaluate(want.call(), plate([taco("campechano", "jugoso_sellado", ["cebolla", "cilantro"]), taco("tripa", "bien_dorada", ["cebolla", "cilantro"]), taco("tripa", "bien_dorada", ["cilantro", "cebolla"])], ["limon"]))
+	ok(is_equal_approx(cil["tip_mult"], 0.6) and cil["breaks_streak"], "cilantro donde no iba: -40 % y se rompe la racha")
+	# Ventanas de la tripa.
+	ok(CookModel.window("tripa", "bien_dorada").is_equal_approx(Vector2(14.0, 18.5)), "ventana bien dorada 14.0-18.5 s")
+	for pair: Array in [[3.0, "chiclosa"], [8.0, "suave"], [12.0, "a_medias"], [16.0, "bien_dorada"], [19.5, "pasada"], [25.0, "quemada"]]:
+		ok(CookModel.phase("tripa", pair[0]) == pair[1], "tripa a %.1f s = %s" % pair)
+	# Caja: el cambio sale de piezas reales.
+	var box := CashBox.new()
+	box.add(100, 1)
+	box.add(20, 2)
+	ok(box.make_change(40) == {20: 2} or box.make_change(40).get(20, 0) == 2, "cambio exacto con dos de 20")
+	ok(box.make_change(30).has("imposible"), "30 no sale con 100 y 20s")
+	ok(not box.give({50: 1}) and box.total() == 140, "no se puede dar un billete que no hay")
+	# Los pesos no se crean ni se destruyen al cobrar, y nadie regala un $500 por hartarse.
+	var career := Career.new()
+	var s := Shift.new(career, Db.level(5), {"suadero": 10, "tortilla": 20}, 3)
+	var c := s.spawn_customer()
+	c.phase = Customer.Phase.PAYING
+	c.due = 100
+	c.eaten = 4
+	c.data = c.data.duplicate()
+	c.data["billetes"] = [500.0]
+	var before := s.cash.total()
+	ok(not s.charge(c, 130) and c.bill == 0, "cobrar de más no pasa")
+	ok(s.charge(c, 100) and c.bill == 500, "paga con uno de 500")
+	ok(s.give_change(c, {200: 1}) == "falta", "cambio incompleto se reclama")
+	s._walk_out(c)
+	ok(s.cash.total() - before - s.fines == 0, "si se harta, recoge su billete")
+	# Compras y banca.
+	ok(career.purchase({"lengua": 999}).is_empty() and career.money == Career.START_MONEY, "sin dinero no hay mandado")
+	var st := career.purchase({"suadero": 10, "tortilla": 20})
+	ok(st == {"suadero": 10, "tortilla": 20} and is_equal_approx(career.money, 700.0 - 75.0 - 14.0), "el mandado cuesta lo que dice")
+	var copy := Career.new()
+	career.upgrades.append("focos_led")
+	copy.from_dict(JSON.parse_string(JSON.stringify(career.to_dict())))
+	ok(copy.to_dict()["upgrades"] == career.to_dict()["upgrades"] and is_equal_approx(copy.money, career.money), "la partida guardada regresa igual")
+	# Todos los pedidos generados se pueden cocinar ese día.
+	for day in range(1, 13):
+		var lv := Db.level(day)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = day
+		var gen := OrderGenerator.new(rng)
+		for i in 60:
+			for id: String in Db.archetypes:
+				if lv["turno"] in Db.archetypes[id]["turnos"]:
+					var o := gen.make(lv, Db.archetypes[id], i % 5 == 0)
+					var bad := o.pending.filter(func(u: Order.Item) -> bool: return u.meat not in lv["carnes"])
+					if o.pending.is_empty() or not bad.is_empty() or o.dialogue == "":
+						ok(false, "pedido imposible el día %d: %s" % [day, o.dialogue])
+	print("%d comprobaciones, %d fallas" % [_n, _fails])
+	quit(1 if _fails > 0 else 0)

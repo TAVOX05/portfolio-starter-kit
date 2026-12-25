@@ -1,0 +1,70 @@
+extends Node
+## Audio diegético. La manteca es la interfaz: tres capas en loop cuyo volumen
+## sale de la tanda que está más cerca de pasarse. En nivel 4+ es la única ayuda.
+
+const LOOPS := {"low": "sizzle_low_loop", "crisp": "sizzle_high_pitch_crisp", "burn": "sizzle_burn_loop", "calle": "calle_loop", "lluvia": "lluvia_loop"}
+const SHOTS := ["sizzle_drop", "sizzle_pull", "chop_0", "chop_1", "chop_2", "chop_3", "slice", "whoosh", "catch", "lid", "coin", "bill", "fail", "perfect"]
+
+var _loops := {}
+var _streams := {}
+var _pool: Array[AudioStreamPlayer] = []
+var _next := 0
+
+func _ready() -> void:
+	for id: String in SHOTS:
+		_streams[id] = load("res://assets/audio/%s.wav" % id)
+	for id: String in LOOPS:
+		var st := (load("res://assets/audio/%s.wav" % LOOPS[id]) as AudioStreamWAV).duplicate() as AudioStreamWAV
+		st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		st.loop_end = int(st.get_length() * st.mix_rate)
+		var p := AudioStreamPlayer.new()
+		p.stream = st
+		p.volume_db = -80.0
+		add_child(p)
+		_loops[id] = p
+	for _i in 10:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_pool.append(p)
+
+func play(id: String, db := -4.0) -> void:
+	if id == "chop":
+		id = "chop_%d" % (randi() % 4)
+	if not _streams.has(id):
+		return
+	var p := _pool[_next]
+	_next = (_next + 1) % _pool.size()
+	p.stream = _streams[id]
+	p.pitch_scale = randf_range(0.95, 1.06)
+	p.volume_db = db
+	p.play()
+
+func stop_ambience() -> void:
+	for id: String in _loops:
+		(_loops[id] as AudioStreamPlayer).stop()
+
+func _fade(id: String, linear: float) -> void:
+	var p := _loops[id] as AudioStreamPlayer
+	var goal := linear_to_db(maxf(linear, 0.0001))
+	p.volume_db = lerpf(p.volume_db, goal, 0.12)
+	if linear > 0.001 and not p.playing:
+		p.play(randf() * 2.0)
+	elif linear <= 0.001 and p.playing and p.volume_db < -60.0:
+		p.stop()
+
+## `focus`: la tanda que trae el jugador en la pinza; acercar el oído cuenta.
+func update_kitchen(k: Kitchen, focus: MeatPiece) -> void:
+	var low := 0.05 * k.heat
+	var crisp := 0.0
+	var burn := 0.0
+	for p in k.pieces:
+		var d := CookModel.shader_doneness(p.meat, p.cook)
+		var near := 1.0 if p == focus else (0.55 if focus == null else 0.25)
+		low += near * 0.20 * k.heat * (1.0 - smoothstep(0.45, 0.75, d))
+		crisp = maxf(crisp, near * k.heat * smoothstep(0.58, 0.66, d) * (1.0 - smoothstep(0.78, 0.90, d)))
+		burn = maxf(burn, near * smoothstep(0.76, 0.92, d))
+	_fade("low", minf(low, 0.8))
+	_fade("crisp", crisp * 0.8)
+	_fade("burn", burn * 0.8)
+	_fade("calle", 0.35)
+	_fade("lluvia", 0.5 if k.wet else 0.0)

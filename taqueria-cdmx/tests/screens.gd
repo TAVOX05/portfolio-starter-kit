@@ -1,0 +1,79 @@
+extends SceneTree
+## Captura las pantallas del juego con estado preparado.
+##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [mercado,turno,cobro,evento,ultima,corte]
+var main: Node
+var _dir := "."
+var _todo: Array = ["mercado", "turno", "cobro", "evento", "ultima", "corte"]
+var _settle := 0
+var _now := ""
+
+func _initialize() -> void:
+	var a := OS.get_cmdline_user_args()
+	if a.size() > 0:
+		_dir = a[0]
+	if a.size() > 1:
+		_todo = Array(a[1].split(","))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://partida.json"))
+	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+
+func _process(_dt: float) -> bool:
+	if main.curtain.visible:
+		if Time.get_ticks_msec() < 25000:
+			main._calm = 0.0
+		return false
+	if _now != "":
+		_settle += 1
+		main.running = false
+		if _settle < 4:
+			return false
+		root.get_texture().get_image().save_png("%s/%s.png" % [_dir, _now])
+		print("captura ", _now, " ", Time.get_ticks_msec())
+		_now = ""
+	if _todo.is_empty():
+		OS.kill(OS.get_process_id())
+		return true
+	_now = _todo.pop_front()
+	_settle = 0
+	_stage(_now)
+	return false
+
+func _stage(id: String) -> void:
+	if id == "mercado":
+		main.market.visible = true
+		return
+	if main.shift == null:
+		main.career.day = 2 if "turno" in OS.get_cmdline_user_args()[0] else 6
+		main._start_shift({"tortilla": 0})
+		main.shift.kitchen.stock = {"suadero": 14, "longaniza": 12, "tripa": 10, "pastor": 20, "cabeza": 8, "lengua": 4, "tortilla": 60}
+		Showcase.fill(main.shift)
+		main.shift.streak = 7
+		main.shift.tips = 186.0
+		for c in main.shift.customers:
+			(main.view._seats[c] as Node3D).position = Vector3(Layout.SEATS[c.seat], 0, Layout.SEAT_Z)
+			c.heard_ago = c.seat * 1.4
+	var s: Shift = main.shift
+	match id:
+		"cobro":
+			var c: Customer = s.customers[1]
+			c.phase = Customer.Phase.PAYING
+			c.due = 150
+			c.eaten = 6
+			c.data = c.data.duplicate()
+			c.data["billetes"] = [500.0]
+			s.charge(c, 150)
+			main.hud._cobro.open(s, c)
+			main.hud._cobro._pick(200)
+			main.hud._cobro._pick(100)
+		"evento":
+			main.hud._cobro.close()
+			s.start_event("lluvia")
+		"ultima":
+			main.hud._event.visible = false
+			main.result.ask_encore(s)
+		"corte":
+			s.served = 41
+			s.perfects = 9
+			s.lost = 2
+			s.best_streak = 14
+			main._close_shift()

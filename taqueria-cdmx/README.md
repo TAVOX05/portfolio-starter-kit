@@ -1,0 +1,50 @@
+# La Última y Nos Vamos
+
+Puesto de tacos de la Ciudad de México para Android 12+. Godot 4.7.2, renderer Mobile (Vulkan), GDScript.
+
+![Captura](docs/captura-puesto.png)
+
+El diseño completo está en [docs/GDD.md](docs/GDD.md).
+
+## Jugar en la computadora
+
+Abre `project.godot` con Godot 4.7.2 y presiona F5. El ratón hace de dedo.
+
+## Exportar el APK
+
+1. Instala JDK 17 y el SDK de Android (plataforma 36, build-tools 36.1.0) y pon sus rutas en *Editor > Configuración del editor > Exportar > Android*.
+2. Descarga las plantillas: *Editor > Administrar plantillas de exportación*.
+3. Define tu llave:
+
+   ```bash
+   export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=/ruta/llave.jks
+   export GODOT_ANDROID_KEYSTORE_RELEASE_USER=alias
+   export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=...
+   ```
+
+4. Exporta. Necesita pantalla (o `xvfb-run`) porque precompila los shaders en Vulkan:
+
+   ```bash
+   godot --path . --rendering-method mobile --editor --install-android-build-template \
+         --export-release Android build/la-ultima-y-nos-vamos.apk
+   BUILD_TOOLS=$ANDROID_HOME/build-tools/36.1.0 tests/check_apk.sh build/la-ultima-y-nos-vamos.apk
+   adb install -r build/la-ultima-y-nos-vamos.apk
+   ```
+
+## Pruebas
+
+```bash
+GODOT=godot tests/run_all.sh            # reglas y un día completo jugado con toques
+GODOT=godot tests/run_balance.sh 20 12  # dificultad: tres bots, 20 carreras de 12 días
+godot --path . --rendering-method mobile --resolution 1600x720 -s tests/capture.gd -- salida.png   # presupuesto gráfico
+```
+
+## Regenerar los recursos
+
+```bash
+python3 tools/textures/make_textures.py
+blender -b --python tools/blender/build_models.py -- "$PWD/assets/models"
+python3 tools/make_audio.py
+```
+
+Modelos, texturas y sonidos se generan con esos scripts. Las fuentes Passion One y Barlow Condensed tienen licencia OFL.

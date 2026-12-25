@@ -1,0 +1,541 @@
+# La Última y Nos Vamos: documento de diseño
+
+Simulador de puesto de tacos de la Ciudad de México para Android 12+. Godot 4.7.2, renderer Mobile (Vulkan), GDScript y Godot Shading Language. Los números de este documento son los que usa el juego; viven en `data/*.json` y se pueden cambiar sin tocar código.
+
+![El puesto en el motor](captura-puesto.png)
+
+## 1. Investigación Taquera CDMX
+
+### Las siete carnes
+
+El juego comprime el tiempo: una tripa real tarda de 12 a 15 minutos en dorarse por tanda; aquí son 14 segundos con la manteca a punto. Se conserva el orden de las fases y qué tan angosta es cada ventana. Los segundos son «segundos-lumbre»: si echas mucha carne fría de golpe, la manteca baja de temperatura y todo tarda más.
+
+| Carne | Estación | Punto crítico | Error fatal | Truco del maestro |
+|---|---|---|---|---|
+| **Pastor** | Trompo, con la piña arriba y la lumbre atrás | Orilla dorada; la cara que da al cuchillo ya pasó por la lumbre | Rebanar crudo por la prisa, o tajo chueco que saca un cacho grueso y gasta doble ración | Cortar vertical y pegado, empezar por donde ya doró, y bajar la lumbre entre rachas para no quemar el trompo |
+| **Suadero** | Choricera (cazo con bola al centro) | 5.0 a 11.5 s: jugoso y sellado | Dejarlo hasta que se seca (después de 11.5 s) | Confitar en manteca y sellar en la orilla solo lo que se va a picar |
+| **Longaniza** | Choricera | 7.5 a 13.0 s: tronada por fuera, jugosa por dentro | Sacarla antes de tiempo: se deshace en el tronco | Suelta su grasa roja y sazona la manteca donde va el suadero |
+| **Campechano** | Tronco (suadero y longaniza picados juntos) | Mitad y mitad, con tolerancia de ±18 puntos | «Este campechano trae pura longaniza» | Picar las dos carnes en el mismo montón para que se mezclen |
+| **Cabeza** | Vaporera | Caliente y húmeda, con la tapa puesta | Dejar la tapa abierta: se va el vapor y se enfría | Destapar, servir lo de varios tacos y tapar de inmediato |
+| **Lengua** | Vaporera | Suave, sin orilla seca | Comprar de más: cuesta $16 la ración | Comprar poca y guardarla para quien sí sabe pedirla |
+| **Tripa** | Choricera | **Suave** 6.0 a 10.5 s; **bien dorada** 14.0 a 18.5 s | Antes de 6 s está chiclosa y se tira; pasando 20.5 s es carbón | Dorar en tandas chicas y guiarse por el sonido: cuando truena agudo, ya está |
+
+Entre suave y dorada hay un hueco (10.5 a 14.0 s) donde la tripa no le sirve a nadie que la pidió con término. Es la trampa principal del juego.
+
+### El puesto
+
+- **Trompo.** Piña con penacho arriba, quemador vertical atrás. Doce caras que se doran por separado mientras gira.
+- **Choricera.** Cazo ancho con la bola al centro y la manteca hirviendo en el canal. Ahí conviven suadero, longaniza y tripa.
+- **Vaporera.** Cabeza y lengua, siempre tapada.
+- **Tronco.** Rodaja de madera con el machete y tres montones a la vez.
+- **Comal y montón de tortillas.** Fría se rompe (menos de 2.2 s), pasada truena (más de 11 s).
+- **Barra.** Cebolla picada, cilantro, limones, verde cruda, roja asada y de árbol. Los platos son de plástico y llevan su bolsa.
+
+### Reglas de armado
+
+Con todo es cebolla y cilantro; existe «pura cebolla», «puro cilantro» y «sin verdura». «Con copia» son dos tortillas y cuesta $2 más. La piña es del pastor. Salsa y limones van por plato.
+
+### Riesgos y folklore de banqueta
+
+La ráfaga que llega junta, el cliente que cambia a medio corte, el conteo de memoria («¿Cuántos fueron, güero?»), el billete de $500 a las 11 de la noche, la lluvia y la lona, el tanque en reserva, la verificación, el perro que ronda el tronco y el apagón. Los públicos cambian con la hora: godínez en la tarde, crudos el domingo, salida del antro de madrugada.
+
+Quedan fuera a propósito la extorsión y la alerta sísmica: no dan una mecánica que valga lo que costaría tratarlas a la ligera.
+
+### Fuentes
+
+- Tripa, término y tiempos: [Gran Receta](https://granreceta.com/tacos-de-tripa), [Chilango](https://www.chilango.com/comida-y-tragos/mejores-tacos-de-tripa-en-la-cdmx), [El Economista](https://www.eleconomista.com.mx/bistronomie/receta-tacos-tripa-secreto-limpieza-lograr-dorado-perfecto-20260413-808319.html), [Animal Gourmet](https://www.animalgourmet.com/2018/11/14/como-reconocer-unas-tripas-bien-cocinadas)
+- Suadero y choricera: [Grupo Animal](https://grupoanimal.mx/gastronomia/recetas/como-preparar-suadero-como-taqueros), [Chilango](https://www.chilango.com/comida/mejores-tacos-de-suadero-de-la-cdmx/)
+- Pastor y trompo: [Milenio](https://www.milenio.com/estilo/gastronomia/sabes-cuantos-kilos-de-carne-tiene-un-trompo-de-tacos-al-pastor), [El Universal](https://www.eluniversal.com.mx/menu/como-nacieron-los-tacos-al-pastor-orgullo-gastronomico-mexicano/)
+- Cabeza: [Chilango](https://www.chilango.com/comida-y-tragos/los-mejores-tacos-de-cabeza-en-la-cdmx/)
+- Jornada del taquero: [Posta](https://www.posta.com.mx/cdmx/video-lo-que-nadie-ve-de-los-taqueros-en-cdmx-desde-armar-el-trompo-hasta-atender-a-los-clientes/v-vl2238666). Taquero y chalán: [Eater](https://www.eater.com/2016/3/21/11150664/mexico-city-taco-stand-how-order). Platos con bolsa: [tesis UNAM](https://ru.dgb.unam.mx/server/api/core/bitstreams/ebad8a4e-0acb-43bb-b97e-bcb637c9fd9f/content)
+- Precios 2026: [Sabor Ciudad](https://saborciudad.com/guia/cuanto-cuesta-un-taco). Costos y merma: [Parrot](https://parrotsoftware.com.mx/blog/negocio-de-tacos), [Repos](https://repos.mx/contenido/costo-de-una-orden-de-tacos)
+- Permisos y vía pública: [Chilango](https://www.chilango.com/noticias/vender-en-la-calle-sin-permiso/), [El Economista](http://www.eleconomista.com.mx/bistronomie/3-000-20-000-pesos-disputa-puestos-comida-callejera-cdmx-20261021-839575.html)
+
+Sin fuente publicada: la temperatura exacta de la manteca, el detalle de las verificaciones y la técnica para cachar la piña. Son decisiones de diseño y conviene validarlas con un taquero.
+
+## 2. Core Loop, Mecánicas Táctiles y Curva de Dificultad
+
+### Un turno
+
+1. **Preparación (sin reloj).** Compras el mandado por ración y las mejoras. Los días 1 y 2 la marchanta sugiere cantidades; desde el 3 calculas tú. Lo que no compres no lo vendes.
+2. **Servicio (150 a 240 s).** Llegan clientes a la barra (4 lugares, 6 con local propio). Dicen su pedido, corre la paciencia y cocinas para todos a la vez.
+3. **Caos.** La hora pico cae al 60 % del turno. Desde el día 3 hay ráfagas de dos pedidos grandes con 1.5 s de diferencia. Los eventos de la calle se enciman.
+4. **Cobro.** El cliente come 7 s y pide la cuenta. Tecleas el total de memoria y das el cambio con los billetes y monedas que de veras hay en la caja. El turno no se detiene.
+5. **«¿La última y nos vamos?»** Al cerrar decides si arriesgas el bote de propinas.
+6. **Corte de caja.** Ventas, propinas, cuota del lugar, multas y merma en pesos. Una parte de la carne aguanta a mañana; el pastor no.
+
+### Gestos
+
+| Acción | Gesto | Falla posible |
+|---|---|---|
+| Echar carne | Tocar la charola; toques seguidos hacen una tanda de hasta 3 | Enfriar la manteca |
+| Sacar carne | Sostener 0.16 s, arrastrar al tronco y soltar. El término se congela al salir de la manteca | Soltar fuera de la ventana |
+| Picar | Tocar el montón con ritmo, un golpe cada 0.15 a 0.48 s | Aporrear lo vuelve puré; picar lento no cuenta como buen golpe |
+| Rebanar pastor | Deslizar hacia abajo, rectitud mayor a 0.86 y entre 0.08 y 0.55 s | Tajo chueco: doble ración |
+| Piña | Deslizar arriba del trompo y tocar el plato a los 0.62 a 0.88 s de vuelo | Se cae y llama al perro |
+| Tortilla | Tocar el montón; sostener 0.32 s la saca con copia | Fría se rompe, pasada truena |
+| Verdura | Arrastrar desde el tazón por encima de los tacos | Cae en todo taco que cruces, también en el «sin cebolla» |
+| Entregar | Arrastrar el plato hasta el cliente | Plato equivocado |
+| Volver a preguntar | Tocar al cliente | Cuesta 9 s de paciencia y ese pedido suma menos racha |
+
+Cada dedo lleva su propio gesto: se puede picar con una mano mientras la otra sostiene la tripa.
+
+### Curva
+
+| Día | Turno | Carnes nuevas | Pedido visible | Anillos de cocción | Llega cliente cada | Máx. tacos | Cuota |
+|---|---|---|---|---|---|---|---|
+| 1 Martes flojo | Noche | Suadero, longaniza | Siempre | Completos | 17 s | 3 | $120 |
+| 2 Miércoles de campechano | Tarde | Campechano | 12 s | Completos | 15 s | 4 | $130 |
+| 3 Jueves de trompo | Tarde | Pastor | 7 s | Al 40 %; sin ayuda en el cobro | 13.5 s | 5 | $145 |
+| 4 Viernes de quincena | Noche | Tripa | **4 s** | **Ninguno** | 13 s | 5 | $165 |
+| 5 Domingo de crudos | Mañana | Cabeza | 4 s | Ninguno | 13.5 s | 5 | $180 |
+| 6 Salida del antro | Madrugada | Lengua | 4 s | Ninguno | 13.5 s | 6 | $200 |
+| 7 en adelante | Rota | Todas | 4 s | Ninguno | Baja 0.25 s por día, hasta 10.5 s | 6 | +$12 por día |
+
+Desde el día 4 la cocción se lee en la comida: el color, el humo y el chisporroteo.
+
+### Eventos chilangos
+
+| Evento | Señal | Qué haces | Si fallas |
+|---|---|---|---|
+| Se soltó el agua | Lluvia sobre la calle | Deslizar la lona 3 veces en 6 s. Si sale, se refugian más clientes | 25 s con la manteca fría y el trompo casi parado |
+| Tanque en reserva | Aviso de 14 s | Sostener 2.2 s para cambiarlo | Se apaga la lumbre hasta que lo cambies |
+| Perro en el tronco | Solo si tiraste comida al piso | Aventarle un pellejo en 5 s | Se lleva una ración. A la cuarta vez que le das, se queda: el Firulais cuida el puesto |
+| «No, espérame, mejor…» | El cliente habla | Memorizar el cambio | Taco equivocado |
+| Verificación | 8 s para decidir | Guardar todo (12 s sin manos) o «refresco» de $100 | Multa de $350 |
+| Apagón | 18 s a oscuras | Cocinar de oído | Tanda quemada |
+| Sin feria | Billete de $500 | Armar el cambio, o ir por feria (8 s sin manos) | El cliente recoge su billete y no paga |
+
+### Consecuencias
+
+| Resultado | Propina | Fama | Racha |
+|---|---|---|---|
+| Pedido exacto | +25 % | +10 | +2 de memoria, +1 si volviste a preguntar |
+| Tripa cruda o quemada | −40 % | −15, y la ración se tira | Se pierde |
+| Verdura donde no iba | −40 % | −5 | Se pierde |
+| Tripa en el término equivocado | −50 % | −8 | Se pierde |
+| Cobrar de más | −50 % | −6 | Se pierde |
+| Cobrar de menos | Igual | Igual | Igual. El corte te dice cuánto regalaste |
+| Cliente que se va | Pierdes la venta | −5 | Se pierde |
+| «Ya no hay, joven» a tiempo | −15 % | −1 | No suma |
+
+La racha sube la propina 8 % por punto, hasta 15 puntos. El conocedor (VIP, propina de 35 %) aparece con 60 de fama y siempre pide tripa o lengua si están en el menú: sin ellas, se va.
+
+### Progresión
+
+Empiezas con $700. Si quedas en ceros, el compadre presta $800 una sola vez y le debes $1000. La segunda quiebra termina la carrera.
+
+| Mejora | Precio | Efecto |
+|---|---|---|
+| Machete de acero al carbón | $450 | Un golpe menos por montón |
+| Tanque de respaldo | $700 | Doble tiempo para cambiar el gas |
+| Permiso en regla | $900 | La verificación ya no te para |
+| Barra más larga | $1100 | Un plato más |
+| Focos LED con batería | $1300 | Sin apagones |
+| El Chalán | $1600 y $90 por turno | Calienta tortillas y va por la feria |
+| Doble bola | $2400 | 9 tandas a la vez y manteca más estable |
+| Local propio en la esquina | $9000 | Dos lugares más: de puesto a taquería de culto |
+
+### La última y nos vamos
+
+Con el puesto cerrado, el juego ofrece 45 s más con clientes 15 % más impacientes. El bote de propinas pasa a x1.5, x2, x2.5 y x3. Si pierdes dos clientes en esa ronda, el bote se rompe y te vas sin nada. Es la razón para jugar otro turno.
+
+### Dificultad medida
+
+Tres jugadores artificiales usan las mismas acciones que los dedos. 20 carreras de 12 días cada uno (`tests/run_balance.sh 20 12`):
+
+| Jugador | Cómo juega | Quiebra | Fama media | Neto día 1 | Neto día 6 | Neto día 12 |
+|---|---|---|---|---|---|---|
+| Machacador | Toca 6 veces por segundo sin mirar | 20 de 20 | 0 | −$256 | n/d | n/d |
+| Aprendiz | Falla la tripa por más de 1 s y olvida verduras | 15 de 20 | 42 | +$64 | −$120 | −$335 |
+| Maestro | 3 acciones por segundo, lee la carne | 0 de 20 | 296 | +$114 | +$133 | −$4 |
+
+Los bots no juegan «la última», así que el maestro deja propinas sobre la mesa: para llegar al local propio hay que arriesgar el bote. Falta validarlo con personas.
+
+## 3. Pipeline Gráfico Fotorrealista
+
+### Materiales
+
+Todo es PBR metálico-rugoso con albedo, normal y ORM (oclusión en R, rugosidad en G, metálico en B). Siete shaders propios:
+
+| Shader | Qué resuelve |
+|---|---|
+| `carne_grasa` | Cocción progresiva y película de grasa, un estado distinto por trozo |
+| `manteca` | Aceite con espuma y burbujas alrededor de cada tanda |
+| `trompo` | Doce caras con dorado independiente y merma de volumen |
+| `tortilla` | Cruda, moteada y quemada |
+| `vapor` | Humo suave que cambia con la humedad y la lluvia |
+| `asfalto_mojado` | Charcos que reflejan la luz del poste |
+| `lluvia` | Gotas por GPU, sin partículas de CPU |
+
+Se escriben en Godot Shading Language, el dialecto de GLSL ES 3.0 que Godot compila a SPIR-V para Vulkan. Un `.glsl` suelto no funciona como material en Godot.
+
+### `shaders/carne_grasa.gdshader` completo
+
+```glsl
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+// Carne en manteca: cruda -> suave -> dorada -> carbón, con película de grasa caliente.
+// Un solo material para tripa, suadero, longaniza, cabeza, lengua y pastor picado: cada
+// trozo es una instancia de MultiMesh y trae su estado en INSTANCE_CUSTOM:
+//   x = cocción 0..1   y = grasa 0..1   z = índice de carne / 8   w = semilla
+// Lenguaje: Godot Shading Language (dialecto de GLSL ES 3.0 que Godot compila a SPIR-V).
+
+const int CARNES = 6;   // 0 tripa, 1 suadero, 2 longaniza, 3 cabeza, 4 lengua, 5 pastor
+
+uniform vec3 color_crudo[CARNES] : source_color;
+uniform vec3 color_suave[CARNES] : source_color;
+uniform vec3 color_dorado[CARNES] : source_color;
+uniform vec3 color_carbon : source_color = vec3(0.020, 0.015, 0.012);
+uniform sampler2D tex_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex_orm : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform float relieve : hint_range(0.0, 2.0) = 1.0;
+uniform float burbujeo : hint_range(0.0, 1.0) = 0.0;   // lo sube la temperatura de la manteca
+
+varying flat vec4 v_estado;
+varying vec3 v_pos;
+
+void vertex() {
+	v_estado = INSTANCE_CUSTOM;
+	v_pos = VERTEX;
+	// La carne se encoge y se enrosca al dorarse; el carbón ya no brinca en la manteca.
+	float encoge = 1.0 - 0.16 * smoothstep(0.35, 1.0, v_estado.x);
+	VERTEX *= encoge;
+	float brinca = burbujeo * v_estado.y * (1.0 - smoothstep(0.75, 1.0, v_estado.x));
+	VERTEX.y += brinca * 0.0011 * sin(TIME * 31.0 + v_estado.w * 57.0);
+}
+
+void fragment() {
+	float coccion = v_estado.x;
+	float grasa = v_estado.y;
+	int k = int(v_estado.z * 8.0 + 0.5);
+	vec2 uv = UV + v_estado.w * vec2(3.7, 5.3);
+	vec3 det = texture(tex_albedo, uv).rgb;
+	vec3 orm = texture(tex_orm, uv).rgb;
+
+	// Las crestas se doran antes que los valles: el dorado avanza desigual, no como tinte.
+	float cresta = det.g * 0.65 + orm.r * 0.35;
+	float local = clamp(coccion + (cresta - 0.62) * 0.34 * smoothstep(0.05, 0.5, coccion), 0.0, 1.0);
+	vec3 base = mix(color_crudo[k], color_suave[k], smoothstep(0.05, 0.36, local));
+	base = mix(base, color_dorado[k], smoothstep(0.40, 0.68, local));
+	float carbon = smoothstep(0.76, 0.98, local);
+	base = mix(base, color_carbon, carbon);
+	// Ningún pedazo es igual a otro: unos más grasos, otros más tostados.
+	float lote = fract(v_estado.w * 7.31);
+	base = mix(base, color_suave[k] * 1.15, 0.45 * smoothstep(0.70, 1.0, lote) * (1.0 - carbon));
+	ALBEDO = base * mix(0.45, 1.25, det.g) * mix(0.68, 1.16, fract(v_estado.w * 3.17));
+
+	// Curva de rugosidad pedida por diseño: 0.22 manteca -> 0.35 dorado -> 0.85 carbón.
+	float rug = mix(0.58, 0.22, smoothstep(0.02, 0.30, coccion));
+	rug = mix(rug, 0.35, smoothstep(0.42, 0.66, local));
+	rug = mix(rug, 0.85, carbon);
+	rug = mix(mix(0.60, rug, 0.55), rug, grasa);              // sin grasa pierde el brillo
+	ROUGHNESS = clamp(rug + (orm.g - 0.55) * 0.22, 0.06, 1.0);
+	SPECULAR = mix(0.45, 0.72, grasa * (1.0 - carbon));       // IOR de la grasa, ~1.46
+	METALLIC = 0.0;
+	AO = orm.r;
+
+	NORMAL_MAP = texture(tex_normal, uv).rgb;
+	// La película de grasa rellena el relieve; lo crujiente lo devuelve con creces.
+	NORMAL_MAP_DEPTH = relieve * mix(0.55, 1.45, smoothstep(0.40, 0.85, local));
+
+}
+```
+
+Curva de rugosidad: 0.22 en la manteca, 0.35 al dorar, 0.85 en carbón.
+
+### Iluminación
+
+- Foco cálido colgado (única luz omni con sombra) contra noche fría y luz de poste sobre banqueta mojada.
+- Lumbre naranja del trompo, que parpadea con ruido y baja con la perilla.
+- Una sonda de reflejos que se captura una vez. El renderer Mobile no tiene SSR: los charcos usan esa sonda más rugosidad.
+- La cámara es la del taquero. Encuadra manos y torso; las caras quedan fuera para no caer en muñecos de cera.
+
+### Presupuesto
+
+| Concepto | Límite | Medido |
+|---|---|---|
+| Draw calls por cuadro | 120 | **97** |
+| Triángulos por cuadro, con pasadas de sombra | 300 000 | **238 219** |
+| Memoria de texturas | 120 MB | **78.8 MB** |
+| Memoria de video total | 200 MB | **111.2 MB** |
+| Cuadros por segundo | 60 | **Sin medir en teléfono** |
+
+Medido en Godot 4.7.2 con el renderer Mobile a 1600x720, puesto lleno y cuatro clientes, sobre un Vulkan por software. Conteos y memoria son válidos ahí; los FPS no, y hay que medirlos en un Snapdragon.
+
+- **Instanciado:** carne, cebolla, cilantro, tortillas, piña y limón son `MultiMesh`: cada tipo cuesta un solo draw call aunque haya mil pedazos.
+- **LOD:** los genera el importador de Godot; los clientes usan `lod_bias` 0.8.
+- **Texturas:** ASTC 4x4 (8 bpp) en lo que se ve de cerca: carne, trompo, tortilla, madera y salsa. ETC2 en el entorno. **Godot no exporta ASTC 6x6**, solo 4x4 y 8x8; ETC2 RGB (4 bpp) queda casi igual de ligero que 6x6 (3.56 bpp).
+- **Ritmo estable:** `scenes/ritmo.gd` topa el 3D a 1080 líneas y baja la resolución interna a 85 % y 72 % si el cuadro no llega. La interfaz sigue nítida.
+- **Sin tirones de shaders:** el exportador los precompila (Shader Baker) y una cortina de carga dibuja un puesto lleno antes de empezar.
+
+### `export_presets.cfg`
+
+```ini
+[preset.0]
+
+name="Android"
+platform="Android"
+runnable=true
+advanced_options=true
+dedicated_server=false
+custom_features=""
+export_filter="all_resources"
+include_filter="data/*.json"
+exclude_filter="tests/*, tools/*, docs/*"
+export_path="build/la-ultima-y-nos-vamos.apk"
+patches=PackedStringArray()
+encryption_include_filters=""
+encryption_exclude_filters=""
+seed=0
+encrypt_pck=false
+encrypt_directory=false
+script_export_mode=2
+
+[preset.0.options]
+
+custom_template/debug=""
+custom_template/release=""
+gradle_build/use_gradle_build=true
+gradle_build/gradle_build_directory="res://android"
+gradle_build/android_source_template=""
+gradle_build/compress_native_libraries=false
+gradle_build/export_format=0
+gradle_build/min_sdk="31"
+gradle_build/target_sdk="35"
+architectures/armeabi-v7a=false
+architectures/arm64-v8a=true
+architectures/x86=false
+architectures/x86_64=false
+version/code=1
+version/name="0.1.0"
+package/unique_name="mx.barrio.laultimaynosvamos"
+package/name="La Última y Nos Vamos"
+package/signed=true
+package/app_category=2
+package/retain_data_on_uninstall=false
+package/exclude_from_recents=false
+package/show_in_android_tv=false
+package/show_in_app_library=true
+package/show_as_launcher_app=false
+launcher_icons/main_192x192="res://assets/icon/icon_192.png"
+launcher_icons/adaptive_foreground_432x432="res://assets/icon/adaptive_fg_432.png"
+launcher_icons/adaptive_background_432x432="res://assets/icon/adaptive_bg_432.png"
+graphics/opengl_debug=false
+shader_baker/enabled=true
+xr_features/xr_mode=0
+gesture/swipe_to_dismiss=false
+screen/immersive_mode=true
+screen/edge_to_edge=false
+screen/support_small=false
+screen/support_normal=true
+screen/support_large=true
+screen/support_xlarge=true
+user_data_backup/allow=true
+command_line/extra_args=""
+apk_expansion/enable=false
+permissions/custom_permissions=PackedStringArray()
+permissions/internet=false
+permissions/vibrate=true
+```
+
+La firma de publicación se pasa por variables de entorno (`GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER`, `_PASSWORD`) y nunca va al repositorio.
+
+**Sobre `targetSdk 35`:** es lo pedido y sirve para instalar el APK directo. Desde el 31 de agosto de 2026 [Google Play exige API 36](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en) a las apps nuevas; para publicar hay que cambiar esa línea a `"36"` y volver a probar. Las bibliotecas ya cumplen con [páginas de 16 KB](https://developer.android.com/guide/practices/page-sizes).
+
+## 4. Arquitectura del Proyecto en Godot 4.3+
+
+La cocina es una simulación pura (`core/`, sin nodos). La vista, el tacto, los bots y las pruebas usan las mismas funciones, así que lo que se prueba es lo que se juega.
+
+```text
+taqueria-cdmx/
+├── project.godot               Vulkan Mobile, 1600x720 expandible, horizontal
+├── export_presets.cfg          Android 12+, arm64-v8a, Gradle
+├── data/                       meats, levels, archetypes, events, upgrades (JSON)
+├── core/                       Simulación sin nodos
+│   ├── shift.gd                Turno: llegadas, entregas, cobro, eventos, «la última»
+│   ├── kitchen.gd              Choricera, tronco, comal, platos
+│   ├── cook_model.gd           Fases y ventanas de cocción
+│   ├── trompo.gd  vaporera.gd  chop_pile.gd  meat_piece.gd
+│   ├── order.gd                Pedido y contrato JSON
+│   ├── order_generator.gd      Pedidos y diálogo chilango
+│   ├── order_evaluator.gd      Compara plato contra pedido
+│   ├── customer.gd             Paciencia y memoria
+│   ├── cash_box.gd             Billetes y monedas reales
+│   └── career.gd               Dinero, fama, mejoras, préstamo, guardado
+├── view/                       puesto_view, layout, swarm, material_lib, touch_input
+├── ui/                         hud, bubble, coach, overlay, cobro, mercado, corte
+├── autoload/sfx.gd             Mezcla diegética
+├── scenes/                     main.tscn, puesto.tscn, ritmo.gd
+├── shaders/                    7 .gdshader
+├── assets/                     models, textures, audio, fonts, icon
+├── tools/                      Generadores: Blender, texturas, audio
+└── tests/                      unit, touch, balance, capturas, check_apk.sh
+```
+
+```text
+Main (Node, main.gd)
+├── Puesto (Node3D, puesto_view.gd)
+│   ├── Ambiente (WorldEnvironment)
+│   ├── Camera (Camera3D)
+│   ├── Luces: Foco, LumbreTrompo, LuzCliente, Arbotante, Contraluz
+│   ├── ReflejoCalle (ReflectionProbe)
+│   └── Enjambres MultiMesh: Bit, Suadero, Tripa, Longaniza, Tortilla, Cebolla…
+├── Tacto (Node, touch_input.gd)
+└── Capa (CanvasLayer)
+    ├── Hud, Mercado, Resultado
+    └── Cortina (precompila shaders)
+```
+
+### Gestor de pedidos (`core/shift.gd`, extracto)
+
+```gdscript
+func deliver(plate_i: int, c: Customer) -> Dictionary:
+	var plate := kitchen.plates[plate_i]
+	if c.phase != Customer.Phase.WAITING or plate.tacos.is_empty():
+		return {}
+	var res := OrderEvaluator.evaluate(c.order, plate)
+	for spec: Order.Item in res["accepted"]:
+		c.order.pending.erase(spec)
+		c.due += Order.price_of(spec.meat, spec.tortilla)
+		c.eaten += 1
+	for t: Taco in (res["rejected"] as Array) + (res["unasked"] as Array):
+		_on_wasted(t.meat if t.is_filled() else "tortilla", t.cost(), "Taco devuelto")
+	c.tip_mult *= res["tip_mult"]
+	reputation += int(res["reputation"])
+	if res["complete"] and not res["perfect"] and (res["rejected"] as Array).is_empty():
+		reputation += 4   # salió con detalles, pero salió
+	if res["breaks_streak"]:
+		c.flawless = false
+		_set_streak(0)
+	for q: String in res["quotes"]:
+		spoke.emit(c, q)
+	plate.clear()
+	if c.order.pending.is_empty():
+		c.phase = Customer.Phase.EATING
+		c.eat_left = EAT_SEC
+		if c.flawless:
+			perfects += 1
+			# De memoria vale doble: preguntar de nuevo cumple, pero no luce.
+			_set_streak(streak + (1 if c.asked_repeat else 2))
+	else:
+		c.patience = minf(c.patience + 3.0 * (res["accepted"] as Array).size(), c.patience_max)
+	return res
+```
+
+### Memoria del cliente (`core/customer.gd`)
+
+```gdscript
+class_name Customer
+extends RefCounted
+## Cliente parado en la barra: paciencia, memoria del pedido y cobro.
+
+enum Phase { WAITING, EATING, PAYING, GONE }
+
+const REPEAT_COST := 9.0   ## segundos de paciencia que cuesta «¿de qué me dijo, joven?»
+
+var archetype := ""
+var data := {}
+var order: Order
+var phase := Phase.WAITING
+var patience := 60.0
+var patience_max := 60.0
+var heard_ago := 0.0       ## segundos desde que dijo (o repitió) el pedido
+var eat_left := 0.0
+var seat := 0
+var due := 0               ## lo que se comió, en pesos
+var eaten := 0
+var tip_mult := 1.0
+var flawless := true
+var bill := 0
+var asked_repeat := false
+var rain := false
+
+func _init(p_arch: String, p_order: Order, p_seat: int, patience_mult: float) -> void:
+	archetype = p_arch
+	data = Db.archetypes[p_arch]
+	order = p_order
+	seat = p_seat
+	# Quien pide siete tacos sabe que se va a tardar más que quien pide uno.
+	patience_max = (float(data["paciencia"]) + 7.0 * order.taco_count()) * patience_mult
+	patience = patience_max
+
+## Qué tan legible está el pedido: 1 completo, 0 ya se te fue de la cabeza.
+func memory_alpha() -> float:
+	if order.memory_fade_sec <= 0.0:
+		return 1.0
+	return clampf(1.0 - (heard_ago - order.memory_fade_sec) / 0.8, 0.0, 1.0)
+
+func repeat_order() -> void:
+	heard_ago = 0.0
+	asked_repeat = true
+	patience -= REPEAT_COST
+
+func tick(dt: float) -> void:
+	heard_ago += dt
+	match phase:
+		Phase.WAITING:
+			patience -= dt
+		Phase.PAYING:
+			patience -= dt * 0.7
+		Phase.EATING:
+			eat_left -= dt
+			if eat_left <= 0.0:
+				phase = Phase.PAYING
+				patience = maxf(patience, 22.0)
+```
+
+### Contrato de un pedido
+
+```json
+{
+  "order_id": "ORD_ANTRO_07",
+  "archetype": "antrero",
+  "dialogue_cdmx": "¡Qué onda, jefe!, échame dos de tripa bien dorada con todo y un campechano con pura cebolla. Y limones.",
+  "memory_fade_sec": 4.0,
+  "items": [
+    {"meat": "tripa", "qty": 2, "cook_state_required": "bien_dorada", "cook_window_sec": [14.0, 18.5], "tortilla": "sencilla", "toppings": ["cebolla", "cilantro"]},
+    {"meat": "campechano", "qty": 1, "cook_state_required": "jugoso_sellado", "ratio_suadero_longaniza": [0.5, 0.5], "tortilla": "sencilla", "toppings": ["cebolla"]}
+  ],
+  "extras": ["limon"]
+}
+```
+
+### Sonido
+
+El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando está cruda, agudo y crujiente (`sizzle_high_pitch_crisp`) cuando la tripa pasa de 14 s, y áspero cuando se quema. Los audios actuales son sintéticos y las frases chilangas salen en texto; faltan las grabaciones.
+
+## 5. Reporte del Árbitro Adversarial
+
+| Falla encontrada | Corrección |
+|---|---|
+| **Cultura.** La piña aparecía enterrada en la base del trompo, no arriba | Corregida la posición; ahora corona el trompo, con penacho, y también es el icono de la app |
+| **Trampa económica.** Dejar esperando a quien pagó con $500 te dejaba el billete completo | Si se harta, recoge su billete y no paga. Hay prueba automática |
+| **Dificultad injusta.** El trompo se quemaba solo en 20 s y no había forma de limpiarlo | La cara dorada aguanta, hay perilla de lumbre y un tajo sin tortilla quita lo quemado |
+| **Avance imposible.** Desde el día 6 hasta el jugador experto perdía dinero y fama | Demanda por antojo real (pastor y suadero mandan), ajuste de merma, llegadas y fama. El experto pasó de perder dinero casi todos los días desde el 6, con fama en 0, a no quebrar en 20 carreras y promediar 296 de fama |
+| **Sin salida.** Si se acababa una carne, el cliente se iba furioso sin que pudieras avisar | Botón «Ya no hay, joven» |
+| **Realismo.** La carne picada parecía frijoles | Trozos con caras de cuchillo y tono distinto por pedazo |
+| **Realismo.** Materiales negros mientras compilaban los shaders | Cortina con el puesto lleno y precompilado al exportar |
+| **Android.** El APK aceptaba teléfonos sin Vulkan y caía a OpenGL | Vulkan obligatorio en el manifiesto y sin respaldo a GLES |
+| **Android.** En 16:9 se cortaban el trompo y el cilantro | La cámara fija el ancho del puesto y gana altura hacia el mostrador |
+| **Memoria.** 443 MB de video | 111 MB con texturas comprimidas y una sola sonda |
+| **Retención.** Cerrar la app deshacía un mal turno | La compra se guarda al abrir: pierdes el turno, no el mandado |
+
+## 6. Hoja de Ruta hacia el APK (Vertical Slice)
+
+Hecho:
+
+1. Simulación completa con pruebas y bots de dificultad.
+2. Puesto 3D, siete shaders e instanciado dentro del presupuesto.
+3. Tacto, mercado, cobro, eventos, «la última», corte y guardado. Una prueba juega el día 1 entero con toques.
+4. APK firmado para Android 12+, verificado con `tests/check_apk.sh`.
+
+Falta, en este orden:
+
+1. **Teléfono real.** Instalar en un Snapdragon 7 y uno 8. Medir 20 minutos con AGI o Perfetto. Aprobado: 60 FPS sostenidos y percentil 99 bajo 20 ms.
+2. **Sensación del tacto.** Diez personas que no conozcan el juego. Aprobado: 8 terminan el día 1 sin ayuda y 6 quieren jugar el día 2.
+3. **Taquero de verdad.** Una sesión con un taquero y otra con clientes de banqueta para corregir léxico, tiempos y colores.
+4. **Sonido grabado.** Choricera, machete y calle en campo; 40 frases con actores de la ciudad.
+5. **Escaneos.** Sustituir texturas procedurales por fotogrametría de carne, tortilla y acero.
+6. **Publicación.** `target_sdk="36"`, formato AAB, llave propia, ficha de Play y prueba cerrada.
