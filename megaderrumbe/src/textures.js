@@ -13,7 +13,7 @@ float ln(float x, float w){ float f=abs(fract(x-.5)-.5); return smoothstep(w*1.6
 void mat(vec2 u, out vec3 c, out float h, out float r, out float tint){
   float big=fbm(u,3.), mid=fbm(u+.37,9.), fine=fbm(u+.11,48.); tint=1.; c=vec3(1.); h=.5; r=.85;
   if(id==0){ // concreto colado
-    vec3 w=wor(u,46.); float pit=step(w.z,.16)*smoothstep(.34,.1,w.x); float st=vn(vec2(u.x*22.,u.y*2.)+big, vec2(22.,2.));
+    vec3 w=wor(u,46.); float pit=step(w.z,.10)*smoothstep(.24,.06,w.x); float st=vn(vec2(u.x*22.,u.y*2.)+big, vec2(22.,2.));
     float seam=max(ln(u.x*2.,.006),ln(u.y*2.,.006)); vec2 q=abs(fract(u*4.-.5)-.5); float hole=smoothstep(.055,.035,length(q));
     c=vec3(.78+.36*big)*(.9+.2*fine); c*=1.-.28*smoothstep(.55,.95,st)*mid*1.3; c*=1.-.35*pit-.3*seam-.45*hole; c*=mix(vec3(1.),vec3(1.05,1.,.92),mid);
     h=.6+.12*fine+.1*mid-.35*pit-.3*seam-.55*hole; r=.8+.15*fine;
@@ -23,8 +23,8 @@ void mat(vec2 u, out vec3 c, out float h, out float r, out float tint){
     c=vec3(.72+.62*k)*mix(vec3(1.08,.95,.88),vec3(.9,1.03,1.1),k2)*(.82+.36*fine); c*=1.-.5*step(.93,k); c*=1.-.25*chip; vec3 mo=vec3(.30,.275,.245)*(.7+.6*fine);
     c=mix(mo,c,m); tint=m; h=mix(.12+.14*fine,.7+.16*k+.14*fine-.25*chip,m); r=mix(.95,.78+.12*fine,m);
   } else if(id==2){ // aplanado
-    vec3 w=wor(u+vec2(big,mid)*.06,5.); float cr=smoothstep(.028,.0,w.y-w.x)*smoothstep(.5,.66,fbm(u+.7,3.)); float st=vn(vec2(u.x*26.,u.y*2.)+mid,vec2(26.,2.)); float pat=smoothstep(.71,.74,fbm(u+.23,4.));
-    c=vec3(.86+.24*big)*(.94+.12*fine); c*=1.-.24*smoothstep(.6,1.,st)*big*1.5; c*=1.-.5*cr; vec3 bare=vec3(.33,.30,.27)*(.75+.5*fine); c=mix(c,bare,pat*.85); tint=1.-pat*.85; h=.6+.22*fine+.1*mid-.4*cr-.2*pat; r=.9;
+    vec3 w=wor(u+vec2(big,mid)*.06,5.); float cr=smoothstep(.016,.0,w.y-w.x)*smoothstep(.56,.70,fbm(u+.7,3.)); float st=vn(vec2(u.x*26.,u.y*2.)+mid,vec2(26.,2.)); float pat=smoothstep(.71,.74,fbm(u+.23,4.));
+    c=vec3(.86+.24*big)*(.94+.12*fine); c*=1.-.24*smoothstep(.6,1.,st)*big*1.5; c*=1.-.35*cr; vec3 bare=vec3(.33,.30,.27)*(.75+.5*fine); c=mix(c,bare,pat*.85); tint=1.-pat*.85; h=.6+.22*fine+.1*mid-.2*cr-.16*pat; r=.9;
   } else if(id==3){ // lámina acanalada
     float s=.5+.5*cos(u.x*6.2832*11.); float rs=smoothstep(.6,.74,fbm(u+.4,4.)*.75+.3*vn(vec2(u.x*22.,u.y*2.),vec2(22.,2.))); float bolt=smoothstep(.02,.012,length(vec2(fract(u.x*5.5)-.5,(fract(u.y*2.)-.5)*2.75)*.36)); c=vec3(.88+.2*big)*(.8+.24*s); vec3 ru=mix(vec3(.26,.10,.035),vec3(.13,.05,.025),fine); c=mix(c,ru,rs*.9); c*=1.-.4*bolt; tint=1.-rs*.9; h=s*.9+.06*fine+.1*bolt; r=mix(.42+.15*mid,.95,rs);
   } else if(id==4){ // asfalto
