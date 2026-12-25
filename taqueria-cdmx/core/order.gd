@@ -55,4 +55,5 @@ func to_dict(archetype: String) -> Dictionary:
 	for it in items:
 		out.append(it.to_dict())
 	return {"order_id": id, "archetype": archetype, "dialogue_cdmx": dialogue,
-		"memory_fade_sec": memory_fade_sec, "items": out, "extras": extras}
+		"memory_fade_sec": memory_fade_sec, "items": out, "extras": extras,
+		"payment_trap": {"bill_mxn": int((Db.archetypes[archetype]["billetes"] as Array).max()), "requires_exact_change_minigame": true}}

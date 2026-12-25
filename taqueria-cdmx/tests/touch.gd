@@ -10,6 +10,8 @@ var _stage := "cortina"
 var _log := {}
 
 func _initialize() -> void:
+	# Mismo turno en cada corrida; TURNO=n prueba otra clientela.
+	seed(int(OS.get_environment("TURNO")) if OS.has_environment("TURNO") else 1)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://partida.json"))
 	# Sin pantalla la ventana es de 64x64: se estira para que el lienzo siga siendo 1600x720.
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
@@ -42,7 +44,6 @@ func press(text: String) -> bool:
 	for b: Button in root.find_children("*", "Button", true, false):
 		if b.is_visible_in_tree() and not b.disabled and b.text.begins_with(text):
 			tap(b.get_global_rect().get_center())
-			#DBG
 			_log["boton"] = int(_log.get("boton", 0)) + 1
 			return true
 	return false

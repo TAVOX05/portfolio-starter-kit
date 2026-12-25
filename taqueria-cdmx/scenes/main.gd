@@ -2,7 +2,7 @@ extends Node
 ## Flujo: cortina (precompila shaders) -> mercado -> turno -> la última -> corte.
 
 const SAVE := "user://partida.json"
-const WARMUP_MIN := 1.5
+const WARMUP_MIN := 4.0   # el contador de pipelines sube al pedirlos, no al terminarlos
 const WARMUP_MAX := 25.0
 
 @onready var view: PuestoView = $Puesto

@@ -2,7 +2,7 @@ class_name Hud
 extends Control
 ## Todo lo que flota sobre el puesto durante el turno.
 
-const DISPLAY := {"suadero": "suadero", "longaniza": "longaniza", "tripa": "tripa", "pastor": "pastor", "cabeza": "cabeza", "lengua": "lengua"}
+const GREET := ["¿Qué va a llevar, joven?", "Pásele, ¿de qué le doy?", "¿De qué va a querer, güerita?", "¿Con todo, jefe?"]
 
 var view: PuestoView
 var touch: TouchInput
@@ -187,6 +187,8 @@ func _on_arrived(c: Customer) -> void:
 	move_child(b, 1)
 	b.setup(c, float(shift.level["anillo"]), func() -> void: shift.say_sold_out(c))
 	_bubbles[c] = b
+	if int(shift.level["dia"]) > 1 and _hint_left <= 0.0:
+		show_hint(GREET[randi() % GREET.size()])
 
 func _on_left(c: Customer, happy: bool) -> void:
 	var b: Bubble = _bubbles.get(c)

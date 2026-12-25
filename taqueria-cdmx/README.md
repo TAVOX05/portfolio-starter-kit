@@ -43,8 +43,9 @@ godot --path . --rendering-method mobile --resolution 1600x720 -s tests/capture.
 
 ```bash
 python3 tools/textures/make_textures.py
+python3 tools/textures/import_scans.py carpeta_con_scans   # después del anterior: encima van los escaneos
 blender -b --python tools/blender/build_models.py -- "$PWD/assets/models"
 python3 tools/make_audio.py
 ```
 
-Modelos, texturas y sonidos se generan con esos scripts. Las fuentes Passion One y Barlow Condensed tienen licencia OFL.
+Modelos, texturas y sonidos se generan con esos scripts. El acero, el asfalto, la banqueta, la pared y la tela usan materiales de [ambientCG](https://ambientcg.com) con licencia CC0: Metal009, Asphalt031, Concrete034, PaintedPlaster015 y Fabric066 (versión 1K-JPG). Las fuentes Passion One y Barlow Condensed tienen licencia OFL.

@@ -109,6 +109,8 @@ func _build_change() -> void:
 	_root.add_child(row)
 
 func _pick(d: int) -> void:
+	if int(_hand.get(d, 0)) >= int(shift.cash.count[d]):
+		return
 	_hand[d] = int(_hand.get(d, 0)) + 1
 	Sfx.play("bill" if d >= 20 else "coin", -10.0)
 	_rebuild()

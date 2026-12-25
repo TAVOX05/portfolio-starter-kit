@@ -156,7 +156,7 @@ Los bots no juegan «la última», así que el maestro deja propinas sobre la me
 
 ### Materiales
 
-Todo es PBR metálico-rugoso con albedo, normal y ORM (oclusión en R, rugosidad en G, metálico en B). Siete shaders propios:
+Todo es PBR metálico-rugoso con albedo, normal y ORM (oclusión en R, rugosidad en G, metálico en B). El acero, el asfalto, la banqueta, la pared y la tela usan materiales CC0 de ambientCG; carne, trompo, tortilla, salsa, madera, lona y lámina son procedurales. Siete shaders propios:
 
 | Shader | Qué resuelve |
 |---|---|
@@ -258,8 +258,8 @@ Curva de rugosidad: 0.22 en la manteca, 0.35 al dorar, 0.85 en carbón.
 |---|---|---|
 | Draw calls por cuadro | 120 | **97** |
 | Triángulos por cuadro, con pasadas de sombra | 300 000 | **238 219** |
-| Memoria de texturas | 120 MB | **78.8 MB** |
-| Memoria de video total | 200 MB | **111.2 MB** |
+| Memoria de texturas | 120 MB | **81.5 MB** |
+| Memoria de video total | 200 MB | **113.9 MB** |
 | Cuadros por segundo | 60 | **Sin medir en teléfono** |
 
 Medido en Godot 4.7.2 con el renderer Mobile a 1600x720, puesto lleno y cuatro clientes, sobre un Vulkan por software. Conteos y memoria son válidos ahí; los FPS no, y hay que medirlos en un Snapdragon.
@@ -268,7 +268,7 @@ Medido en Godot 4.7.2 con el renderer Mobile a 1600x720, puesto lleno y cuatro c
 - **LOD:** los genera el importador de Godot; los clientes usan `lod_bias` 0.8.
 - **Texturas:** ASTC 4x4 (8 bpp) en lo que se ve de cerca: carne, trompo, tortilla, madera y salsa. ETC2 en el entorno. **Godot no exporta ASTC 6x6**, solo 4x4 y 8x8; ETC2 RGB (4 bpp) queda casi igual de ligero que 6x6 (3.56 bpp).
 - **Ritmo estable:** `scenes/ritmo.gd` topa el 3D a 1080 líneas y baja la resolución interna a 85 % y 72 % si el cuadro no llega. La interfaz sigue nítida.
-- **Sin tirones de shaders:** el exportador los precompila (Shader Baker) y una cortina de carga dibuja un puesto lleno antes de empezar.
+- **Sin tirones de shaders:** el exportador los precompila (Shader Baker) y una cortina de carga de al menos 4 s dibuja un puesto lleno antes de empezar. Mientras un pipeline compila, Godot pinta con un shader genérico que en Vulkan por software deja la comida negra; hay que revisar en teléfono que la cortina alcance a taparlo.
 
 ### `export_presets.cfg`
 
@@ -498,7 +498,8 @@ func tick(dt: float) -> void:
     {"meat": "tripa", "qty": 2, "cook_state_required": "bien_dorada", "cook_window_sec": [14.0, 18.5], "tortilla": "sencilla", "toppings": ["cebolla", "cilantro"]},
     {"meat": "campechano", "qty": 1, "cook_state_required": "jugoso_sellado", "ratio_suadero_longaniza": [0.5, 0.5], "tortilla": "sencilla", "toppings": ["cebolla"]}
   ],
-  "extras": ["limon"]
+  "extras": ["limon"],
+  "payment_trap": {"bill_mxn": 500, "requires_exact_change_minigame": true}
 }
 ```
 
@@ -519,7 +520,7 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 | **Realismo.** Materiales negros mientras compilaban los shaders | Cortina con el puesto lleno y precompilado al exportar |
 | **Android.** El APK aceptaba teléfonos sin Vulkan y caía a OpenGL | Vulkan obligatorio en el manifiesto y sin respaldo a GLES |
 | **Android.** En 16:9 se cortaban el trompo y el cilantro | La cámara fija el ancho del puesto y gana altura hacia el mostrador |
-| **Memoria.** 443 MB de video | 111 MB con texturas comprimidas y una sola sonda |
+| **Memoria.** 443 MB de video | 114 MB con texturas comprimidas y una sola sonda |
 | **Retención.** Cerrar la app deshacía un mal turno | La compra se guarda al abrir: pierdes el turno, no el mandado |
 
 ## 6. Hoja de Ruta hacia el APK (Vertical Slice)
@@ -537,5 +538,5 @@ Falta, en este orden:
 2. **Sensación del tacto.** Diez personas que no conozcan el juego. Aprobado: 8 terminan el día 1 sin ayuda y 6 quieren jugar el día 2.
 3. **Taquero de verdad.** Una sesión con un taquero y otra con clientes de banqueta para corregir léxico, tiempos y colores.
 4. **Sonido grabado.** Choricera, machete y calle en campo; 40 frases con actores de la ciudad.
-5. **Escaneos.** Sustituir texturas procedurales por fotogrametría de carne, tortilla y acero.
+5. **Escaneos de comida.** Sustituir las texturas procedurales de carne, trompo, tortilla y salsa por fotogrametría propia. El acero, el asfalto, la banqueta, la pared y la tela ya usan materiales CC0 de ambientCG.
 6. **Publicación.** `target_sdk="36"`, formato AAB, llave propia, ficha de Play y prueba cerrada.

@@ -54,7 +54,7 @@ static func _make(id: String) -> Material:
 			var m := _pbr("lona", Color(0.72, 0.05, 0.035))
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 			return m
-		"M_tela": return _pbr("lona", Color(0.16, 0.19, 0.26), 1.9)
+		"M_tela": return _pbr("tela", Color(0.16, 0.19, 0.26))
 		"M_piel": return _flat(Color(0.50, 0.30, 0.20), 0.50)
 		"M_pelo": return _flat(Color(0.018, 0.013, 0.010), 0.55)
 		"M_pelaje": return _pbr("carne", Color(0.42, 0.28, 0.15), 1.5)

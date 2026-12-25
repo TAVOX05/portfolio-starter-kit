@@ -63,8 +63,8 @@ func _stage(id: String) -> void:
 			c.data["billetes"] = [500.0]
 			s.charge(c, 150)
 			main.hud._cobro.open(s, c)
-			main.hud._cobro._pick(200)
 			main.hud._cobro._pick(100)
+			main.hud._cobro._pick(50)
 		"evento":
 			main.hud._cobro.close()
 			s.start_event("lluvia")

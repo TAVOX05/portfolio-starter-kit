@@ -26,11 +26,12 @@ func _setup() -> void:
 func _process(_dt: float) -> bool:
 	_frames += 1
 	# Hay que esperar a los pipelines especializados: mientras compilan, el ubershader
-	# de respaldo pinta casi todo negro en Vulkan por software.
+	# de respaldo pinta casi todo negro en Vulkan por software. El contador sube al pedir
+	# la compilación, no al terminarla: por eso además hay una espera fija.
 	var spec := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION)
 	_calm = _calm + 1 if spec == _last_spec and spec > 0 else 0
 	_last_spec = spec
-	if (_calm < 14 or Time.get_ticks_msec() < 34000) and Time.get_ticks_msec() < 50000:
+	if _calm < 14 or Time.get_ticks_msec() < 80000:
 		return false
 	var img := root.get_texture().get_image()
 	img.save_png(_out)
