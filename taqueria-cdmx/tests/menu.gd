@@ -7,7 +7,7 @@ var _clock_at := 0.0
 
 func _process(dt: float) -> bool:
 	_t += dt
-	if _t > 90.0:
+	if _t > 110.0:
 		return _bad("se atoró en el paso %d" % _step)
 	if not _q.is_empty():
 		_wait += dt
@@ -50,6 +50,8 @@ func _process(dt: float) -> bool:
 			if main.shift.customers.is_empty():
 				return false
 			main.shift.earned = 40
+			if not main.hud._lesson.visible or main.shift.tasks.size() < 6:
+				return _bad("el tutorial no dice qué se va a aprender")
 			press("Saltar tutorial")
 			_step = 5
 		5:
@@ -69,11 +71,21 @@ func _process(dt: float) -> bool:
 		7:
 			if main.shift.time != _clock_at or not sfx._music.playing:
 				return _bad("en pausa corre el reloj o se calla la música")
-			press("Puntos de ayuda: sí")
-			_step = 8
-		8:
+			press("Opciones")
+			_step = 80
+		80:
+			if not main.options.visible or main._pause.visible or main.options._restart.visible:
+				return _bad("en la pausa no salen las opciones como deben")
+			pick("ayuda_false")
+			_step = 81
+		81:
 			if main.career.help:
 				return _bad("la ayuda no se apaga")
+			press("Listo")
+			_step = 8
+		8:
+			if main.options.visible or not main._pause.visible or not paused:
+				return _bad("al cerrar las opciones no regresa a la pausa")
 			press("Seguir vendiendo")
 			_step = 9
 		9:
@@ -101,9 +113,64 @@ func _process(dt: float) -> bool:
 				return _bad("no regresa al inicio")
 			if _had != 40.0 or main.career.money != _had or main.career.help:
 				return _bad("se perdió el dinero o el ajuste: %d" % main.career.money)
+			press("Opciones")
+			_step = 110
+		110:                     # cada nivel de gráficos cambia algo de verdad y queda guardado
+			if not main.options.visible:
+				return _bad("no abre Opciones en el inicio")
+			var seen := {}
+			for id: String in Calidad.available():
+				main.options._choose("calidad", id)
+				seen["%s %s %s" % [main.get_viewport().msaa_3d, main.view.bulb.shadow_enabled, PuestoView.detail]] = true
+			if seen.size() < 3:
+				return _bad("los niveles de gráficos no cambian nada: %s" % str(seen.keys()))
+			pick("calidad_minimo")
+			_step = 111
+		111:
+			var cfg := ConfigFile.new()
+			cfg.load("user://ajustes.cfg")
+			if cfg.get_value("video", "calidad", "") != "minimo" or main.view.bulb.shadow_enabled:
+				return _bad("el nivel de gráficos no se guarda")
+			pick("fps_30")
+			_step = 112
+		112:
+			if Engine.max_fps != 30:
+				return _bad("no cambian los cuadros por segundo")
+			main.options._choose("fps", 60)
+			pick("efectos_no")
+			_step = 113
+		113:
+			if root.get_node("Ajustes").efectos != "no":
+				return _bad("los sonidos no se apagan")
+			main.options._choose("efectos", "normal")
+			main.options._choose("calidad", "auto")
+			main.career.day = 4
+			main.options.open(true, false, false)
+			_step = 114
+		114:
+			press("Empezar de cero")
+			_step = 115
+		115:
+			if main.career.day != 4 or not press("¿Seguro?"):
+				return _bad("empezar de cero no pregunta antes")
+			_step = 116
+		116:
+			if main.career.day != 1 or not main.title.visible or main.options.visible:
+				return _bad("no empieza de cero")
+			press("¡Pásele!")
+			_step = 117
+		117:                     # de cero es de cero: otra vez el tutorial
+			if not main.shift is Practice:
+				return _bad("al empezar de cero no sale el tutorial")
+			if main.shift.customers.is_empty():
+				return false
+			main._quit_to_title()
+			main.career.learn("tutorial")
 			main.career.day = 3
 			main.career.stars.assign([3, 1])
 			main.career.best.assign([2000, 600])
+			_step = 118
+		118:
 			press("¡Pásele!")
 			_step = 12
 		12:                      # quien ya jugó llega a las mejoras y puede repetir un día
@@ -123,6 +190,9 @@ func _process(dt: float) -> bool:
 				quit(0)
 				return true
 	return false
+
+func pick(id: String) -> void:
+	tap((main.options.find_child(id, true, false) as Control).get_global_rect().get_center())
 
 func _bad(why: String) -> bool:
 	printerr("FALLA: ", why)

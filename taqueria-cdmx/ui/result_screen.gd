@@ -149,7 +149,7 @@ func _process(dt: float) -> void:
 	while _seen < won and _t >= STAR_AT[_seen]:
 		_seen += 1
 		Sfx.play("star", -2.0, pow(2.0, [0, 4, 7][_seen - 1] / 12.0))
-		Input.vibrate_handheld(40)
+		Ajustes.buzz(40)
 		_juice.confetti(26 * _seen)
 	var k := clampf((_t - COUNT[0]) / (COUNT[1] - COUNT[0]), 0.0, 1.0)
 	var eased := 1.0 - pow(1.0 - k, 2.4)

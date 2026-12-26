@@ -168,7 +168,7 @@ static func _start(s: Shift) -> Array:
 		if not k.vaporera.open:
 			out.append(_p("La %s está al vapor. Toca el plástico para destapar." % m, "tap", Layout.STEAMER + Vector3(0, Layout.STEAM_TOP, 0)))
 		else:
-			out.append(_p("Toca la %s para pasarla al tronco." % m, "tap", Layout.STEAMER + Vector3(-0.10 if m == "cabeza" else 0.10, Layout.STEAM_TOP, 0.03)))
+			out.append(_p("Toca la %s para pasarla al tronco." % m, "tap", Layout.STEAMER + Vector3(-0.10 if m == "cabeza" else 0.10, Layout.STEAM_TOP, 0.045)))
 	if k.vaporera.open and not steam:
 		out.append(_p("Tapa la carne con el plástico, que se va el vapor.", "tap", Layout.LID_OPEN))
 	if k.trompo.low_flame and TacoQueue.wanted_taco(s, "pastor", "dorado") != null:

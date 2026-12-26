@@ -119,7 +119,7 @@ func _buy(id: String) -> void:
 	_at = _cards.scroll_horizontal
 	Sfx.play("cash", -2.0, 1.0)
 	Sfx.play("star", -5.0, 1.0)
-	Input.vibrate_handheld(50)
+	Ajustes.buzz(50)
 	rebuild()
 	var j := Juice.new()
 	get_parent().add_child(j)

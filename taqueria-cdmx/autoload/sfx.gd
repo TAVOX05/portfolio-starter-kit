@@ -7,10 +7,10 @@ const SHOTS := ["sizzle_drop", "sizzle_pull", "chop_0", "chop_1", "chop_2", "cho
 
 ## Canciones del autor del juego.
 const SONGS := {"el_sazon_de_la_esquina": "El sazón de la esquina", "noche_en_san_felipe": "Noche en San Felipe", "fiesta_en_la_esquina": "Fiesta en la esquina"}
-const SETTINGS := "user://ajustes.cfg"
 const MUSIC_DB := -15.0      ## por debajo de la manteca: el chisporroteo avisa cuándo sacar la carne
 
-var music_on := true
+var music_on: bool:
+	get: return Ajustes.musica != "no"
 var _music := AudioStreamPlayer.new()
 var _song := "el_sazon_de_la_esquina"
 var _music_db := MUSIC_DB
@@ -20,9 +20,8 @@ var _pool: Array[AudioStreamPlayer] = []
 var _next := 0
 
 func _ready() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(SETTINGS) == OK:
-		music_on = bool(cfg.get_value("audio", "musica", true))
+	Ajustes.changed.connect(_on_settings)
+	_heard = Ajustes.musica
 	_music.process_mode = Node.PROCESS_MODE_ALWAYS      # en la pausa sigue sonando la bocina
 	add_child(_music)
 	_music.finished.connect(next_song)
@@ -39,6 +38,7 @@ func _ready() -> void:
 		_loops[id] = p
 	for _i in 10:
 		var p := AudioStreamPlayer.new()
+		p.process_mode = Node.PROCESS_MODE_ALWAYS       # los botones suenan aunque el puesto esté en pausa
 		add_child(p)
 		_pool.append(p)
 
@@ -53,16 +53,16 @@ func music(db := MUSIC_DB, song := "") -> void:
 		_music.stop()
 		return
 	if _music.playing:
-		create_tween().tween_property(_music, "volume_db", db, 0.8)
+		create_tween().tween_property(_music, "volume_db", db + _trim(), 0.8)
 		return
-	_music.volume_db = db
+	_music.volume_db = db + _trim()
 	_music.stream = load("res://assets/music/%s.ogg" % _song)
 	_music.play()
 
 ## La bocina a todo lo que da mientras dure la Fiesta.
 func party(on: bool) -> void:
 	var tw := create_tween().set_parallel()
-	tw.tween_property(_music, "volume_db", MUSIC_DB + (8.0 if on else 0.0), 0.4)
+	tw.tween_property(_music, "volume_db", MUSIC_DB + _trim() + (8.0 if on else 0.0), 0.4)
 	tw.tween_property(_music, "pitch_scale", 1.07 if on else 1.0, 0.4)
 
 func next_song() -> void:
@@ -72,24 +72,32 @@ func next_song() -> void:
 func song_title() -> String:
 	return SONGS[_song]
 
+func _trim() -> float:
+	return maxf(Ajustes.VOLUME[Ajustes.musica], -20.0)
+
 func set_music(on: bool) -> void:
-	music_on = on
-	var cfg := ConfigFile.new()
-	cfg.set_value("audio", "musica", on)
-	cfg.save(SETTINGS)
-	music(_music_db)
+	Ajustes.put("musica", "normal" if on else "no")
+
+var _heard := "normal"
+
+func _on_settings() -> void:
+	if _heard != Ajustes.musica:
+		_heard = Ajustes.musica
+		music(_music_db)
+	if Ajustes.efectos == "no":
+		stop_ambience()
 
 ## `pitch` en 0 varía tantito cada vez; con valor fijo sirve para que la escala suba con el combo.
 func play(id: String, db := -4.0, pitch := 0.0) -> void:
 	if id == "chop":
 		id = "chop_%d" % (randi() % 4)
-	if not _streams.has(id):
+	if not _streams.has(id) or Ajustes.efectos == "no":
 		return
 	var p := _pool[_next]
 	_next = (_next + 1) % _pool.size()
 	p.stream = _streams[id]
 	p.pitch_scale = pitch if pitch > 0.0 else randf_range(0.95, 1.06)
-	p.volume_db = db
+	p.volume_db = db + float(Ajustes.VOLUME[Ajustes.efectos])
 	p.play()
 
 func stop_ambience() -> void:
@@ -98,7 +106,9 @@ func stop_ambience() -> void:
 
 func _fade(id: String, linear: float) -> void:
 	var p := _loops[id] as AudioStreamPlayer
-	var goal := linear_to_db(maxf(linear, 0.0001))
+	if Ajustes.efectos == "no":
+		return
+	var goal := linear_to_db(maxf(linear, 0.0001)) + float(Ajustes.VOLUME[Ajustes.efectos])
 	p.volume_db = lerpf(p.volume_db, goal, 0.12)
 	if linear > 0.001 and not p.playing:
 		p.play(randf() * 2.0)

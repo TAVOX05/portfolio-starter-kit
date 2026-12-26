@@ -37,7 +37,7 @@ func _on_landed(at: Vector2, hit: bool) -> void:
 	Sfx.play("splash", -2.0 if hit else -7.0)
 	if hit:
 		_said = "¡Le diste!" if chase.hits < chase.need else ("¡Puro tino!" if chase.is_perfect() else "¡Córrele, perro!")
-		Input.vibrate_handheld(60)
+		Ajustes.buzz(60)
 		_t = 0.0
 	elif chase.hits == 0 and chase.throws >= 2:
 		_said = "Tírale más adelante"

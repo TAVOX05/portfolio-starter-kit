@@ -18,8 +18,8 @@ var career := Career.new()
 var shift: Shift
 var running := false
 var _pause: PanelContainer
-var _help_button: Button
-var _music_button: Button
+var options := OptionsScreen.new()
+var pace := Ritmo.new()
 var cinema: Cinema
 var _backdrop: Shift             ## el puesto lleno que se ve detrás del inicio
 var _warm := 0.0
@@ -41,7 +41,7 @@ func _ready() -> void:
 	view.add_child(cinema)
 	view.camera.make_current()
 	cinema.cut.connect(title.veil)
-	title.restart.connect(func() -> void: _reset_career(); title.open(career))
+	title.options.connect(func() -> void: options.open(career.help, false, career.is_new()))
 	shop.back.connect(_open_title)
 	hud.pause_pressed.connect(_set_paused.bind(true))
 	shop.opened.connect(func(day: int) -> void: _save_game(); _start_shift(day))
@@ -50,7 +50,9 @@ func _ready() -> void:
 	result.shop.connect(_open_shop)
 	result.again.connect(func() -> void: _start_shift(int(shift.level["dia"])))
 	_build_pause()
+	_build_options()
 	_load_game()
+	Calidad.apply(Ajustes.calidad, Ajustes.fps, view)      # antes de la cortina: se compila lo que de verdad se va a ver
 	view.show_crew(true)
 	# Un puesto lleno detrás de la cortina obliga a compilar cada pipeline una vez.
 	_show_backdrop()
@@ -90,7 +92,7 @@ func _warm_up(dt: float) -> void:
 	if ((_warm > WARMUP_MIN and _calm > 0.7) or _warm > WARMUP_MAX) and Rotulo.clock > Rotulo.READY:
 		view.dog_scene.stop()
 		view.show_crew(true)
-		add_child(Ritmo.new())   # hasta aquí: compilar shaders no cuenta como lentitud
+		add_child(pace)   # hasta aquí: compilar shaders no cuenta como lentitud
 		_open_title()
 		cinema.start(0, FIRST_LOOK)      # la misma imagen que el fondo de la carga: al abrirse cobra vida
 		title.lend_logo(true)
@@ -126,14 +128,13 @@ func _close_title() -> void:
 	view.camera.make_current()
 	Sfx.stop_ambience()
 
-## La primera vez se juega de inmediato: un toque y ya hay cliente. Después, a las mejoras.
+## Quien abre el puesto por primera vez, o empezó de cero, pasa por el tutorial. Después, a las mejoras.
 func _play() -> void:
 	_close_title()
-	if career.day == 1 and career.stars_of(1) == 0:
-		if "tutorial" in career.learned:
-			_start_shift(1)
-		else:
-			_start_practice()
+	if "tutorial" not in career.learned and career.is_new():
+		_start_practice()
+	elif career.day == 1 and career.stars_of(1) == 0:
+		_start_shift(1)
 	else:
 		_open_shop()
 
@@ -161,7 +162,10 @@ func _run(p_shift: Shift) -> void:
 
 func _start_practice() -> void:
 	_run(Practice.new(career))
-	hud.juice.shout("¡Llegó cliente!", "Toca donde te señala el dedo", Ui.FOSFO, 110, 1.6)
+	(shift as Practice).lesson.connect(_on_lesson)
+
+func _on_lesson(n: int) -> void:
+	hud.juice.shout("Lección %d" % n if n > 1 else "¡Te enseño!", "%s. Toca donde te señala el dedo." % Practice.LESSONS[n - 1][1] if n > 1 else "Toca donde te señala el dedo. Aquí nada se quema.", Ui.FOSFO, 100, 1.6)
 
 ## Terminó o lo saltó. La primera vez se queda con lo que ganó y pasa directo al día 1.
 func _end_practice() -> void:
@@ -177,6 +181,8 @@ func _end_practice() -> void:
 		career.learn("tutorial")
 	_save_game()
 	_play()
+	if first and running:
+		hud.juice.shout("¡Ahora sí, de verdad!", "Día 1  ·  junta %s" % Ui.money(shift.goal(1)), Ui.FOSFO, 110, 1.9)
 
 func _shift_over() -> void:
 	if shift is Practice:
@@ -209,11 +215,7 @@ func _close_shift() -> void:
 	result.show_report(report, career)
 
 func _reset_career() -> void:
-	var known := career.learned
-	var helped := career.help
-	career = Career.new()
-	career.learned = known
-	career.help = helped
+	career = Career.new()             # de cero es de cero: también vuelve el tutorial
 	_save_game()
 
 func _notification(what: int) -> void:
@@ -221,7 +223,9 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_CLOSE_REQUEST:
 			get_tree().quit()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if running and not get_tree().paused:
+			if options.visible:
+				options.close()
+			elif running and not get_tree().paused:
 				_set_paused(true)
 			elif get_tree().paused:
 				_set_paused(false)
@@ -240,19 +244,24 @@ func _build_pause() -> void:
 	var v := Ui.vbox(12)
 	v.add_child(Ui.label("Puesto en pausa", 48, Ui.FOSFO, true))
 	v.add_child(Ui.button("Seguir vendiendo", _set_paused.bind(false), 32, Ui.FOSFO, Vector2(320, 70)))
-	_help_button = Ui.button("", _toggle_help, 28, Ui.PAPEL, Vector2(320, 64))
-	v.add_child(_help_button)
-	_music_button = Ui.button("", func() -> void: Sfx.set_music(not Sfx.music_on); _music_button.text = TitleScreen.music_text(), 28, Ui.PAPEL, Vector2(320, 64))
-	v.add_child(_music_button)
+	v.add_child(Ui.button("Opciones", func() -> void: _pause.visible = false; options.open(career.help, true, false), 28, Ui.PAPEL, Vector2(320, 64)))
 	v.add_child(Ui.button("Salir al inicio", _quit_to_title, 28, Ui.PAPEL, Vector2(320, 64)))
 	v.add_child(Ui.label("Si sales, este turno no cuenta.", 22, Color(Ui.PAPEL, 0.75)))
 	_pause.add_child(v)
 	_pause.visible = false
 	$Capa.add_child(_pause)
 
-func _toggle_help() -> void:
-	career.help = not career.help
-	_help_button.text = "Puntos de ayuda: %s" % ("sí" if career.help else "no")
+func _build_options() -> void:
+	$Capa.add_child(options)
+	options.closed.connect(func() -> void: _pause.visible = get_tree().paused; _save_game())
+	options.help_changed.connect(func(on: bool) -> void: career.help = on)
+	options.tutorial.connect(_start_practice)
+	options.restart.connect(func() -> void: _reset_career(); title.open(career))
+	Ajustes.changed.connect(_on_settings)
+
+func _on_settings() -> void:
+	pace.start_over()
+	Calidad.apply(Ajustes.calidad, Ajustes.fps, view)
 
 ## Deja el turno a medias: no suma ni resta nada.
 func _quit_to_title() -> void:
@@ -266,8 +275,7 @@ func _quit_to_title() -> void:
 	_open_title()
 
 func _set_paused(on: bool) -> void:
-	_music_button.text = TitleScreen.music_text()
-	_help_button.text = "Puntos de ayuda: %s" % ("sí" if career.help else "no")
+	options.visible = false
 	get_tree().paused = on
 	touch.cancel_all()
 	_pause.visible = on

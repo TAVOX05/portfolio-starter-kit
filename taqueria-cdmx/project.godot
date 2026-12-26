@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Tacos el Paisa"
 config/description="Simulador de puesto de tacos en la CDMX"
-config/version="0.9.0"
+config/version="0.10.0"
 run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 boot_splash/bg_color=Color(0.03, 0.03, 0.035, 1)
@@ -22,6 +22,7 @@ config/icon="res://icon.png"
 
 [autoload]
 
+Ajustes="*res://autoload/ajustes.gd"
 Sfx="*res://autoload/sfx.gd"
 
 [display]

@@ -36,7 +36,7 @@ Abre `project.godot` con Godot 4.7.2 y presiona F5. El ratón hace de dedo.
 ## Pruebas
 
 ```bash
-GODOT=godot tests/run_all.sh            # reglas, un día con toques, tutorial, menús y un día siguiendo solo los puntos
+GODOT=godot tests/run_all.sh            # reglas, un día con toques, zonas de tacto, tutorial, menús y un día siguiendo solo los puntos
 GODOT=godot tests/run_balance.sh 20 12  # dificultad: tres bots, 20 carreras de 12 días
 godot --path . --rendering-method mobile --resolution 1600x720 -s tests/capture.gd -- salida.png   # captura del puesto
 godot --path . --rendering-method mobile --resolution 1600x720 -s tests/budget.gd   # presupuesto gráfico de cada toma y del turno

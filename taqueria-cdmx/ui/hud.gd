@@ -20,6 +20,7 @@ var score := ScoreBar.new()
 var _dog := ChaseView.new()
 var _list := NextList.new()
 var _skip: Button
+var _lesson := LessonCard.new()
 var _heat: ColorRect
 var _hint: Label
 var _hint_left := 0.0
@@ -42,6 +43,7 @@ func _ready() -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_overlay)
 	add_child(_list)
+	add_child(_lesson)
 	_build_status()
 	_build_event()
 	add_child(_dog)
@@ -116,6 +118,7 @@ func bind(p_shift: Shift, p_view: PuestoView, p_touch: TouchInput) -> void:
 	_steps.clear()
 	_think = 0.0
 	_skip.visible = shift is Practice
+	_lesson.bind(shift as Practice)
 	juice.clear()
 	score.bind(shift)
 	_overlay.view = view
@@ -141,6 +144,7 @@ func bind(p_shift: Shift, p_view: PuestoView, p_touch: TouchInput) -> void:
 		touch.customer_tapped.connect(_on_customer_tapped)
 		touch.delivered.connect(_on_delivered)
 		touch.hint.connect(show_hint)
+		touch.pressed.connect(_overlay.tapped)
 
 func show_hint(text: String) -> void:
 	_hint.text = text
@@ -171,7 +175,7 @@ func _place_side() -> void:
 	_list.position = Vector2(size.x - NextList.WIDTH - 22.0, 8.0)
 	var edge := view.screen(Layout.BLOCK + Vector3(Layout.BLOCK_R, 0, 0))
 	_trash.position = Vector2(minf(edge.x + 14.0, size.x - _trash.size.x - 26.0), maxf(edge.y + 20.0, _list.position.y + _list.size.y + 16.0))
-	touch.trash_rect = _trash.get_global_rect().grow(16)
+	touch.trash_rect = _trash.get_global_rect().grow(30)
 	_overlay.carry = touch.carry()
 	_overlay.floor_y = score.position.y
 
@@ -181,6 +185,10 @@ func _guide() -> void:
 	if _think <= 0.0:
 		_think = 0.1
 		_steps = Coach.steps(shift)
+		touch.favor.clear()
+		for st in _steps:
+			if st["at"] is Vector3:
+				touch.favor.append(view.screen(st["at"]))
 	var step: Dictionary = _steps[0].duplicate() if not _steps.is_empty() else {}
 	if touch.is_dragging():
 		step["kind"] = "wait"      # ya lo está haciendo: no le tapes la vista
@@ -271,7 +279,7 @@ func _on_paid(c: Customer, amount: int, tags: Array) -> void:
 	score.flying += amount
 	# Cada escalón del combo suena más agudo: se oye que vas subiendo.
 	Sfx.play("cash", -3.0, pow(2.0, [0, 2, 4, 7, 9][shift.combo() - 1] / 12.0))
-	Input.vibrate_handheld(35)
+	Ajustes.buzz(35)
 
 func _on_landed(amount: int) -> void:
 	score.land(amount)
@@ -290,7 +298,7 @@ func _on_charged(amount: int, why: String) -> void:
 	juice.loss(score.cash_point() + Vector2(150, -150), amount, why)
 	score.hurt()
 	Sfx.play("fail", -6.0)
-	Input.vibrate_handheld(70)
+	Ajustes.buzz(70)
 
 func _on_combo(mult: int, up: bool) -> void:
 	score.bump_combo()
@@ -308,7 +316,7 @@ func _on_party(on: bool) -> void:
 		juice.shout("¡Fiesta!", "Todo paga doble, se cocina volando y nada se quema", Ui.ROSA, 150, 1.9)
 		juice.confetti(120)
 		Sfx.play("party", -1.0, 1.0)
-		Input.vibrate_handheld(120)
+		Ajustes.buzz(120)
 
 func _on_star(n: int) -> void:
 	score.bump_star(n)
@@ -366,7 +374,7 @@ func _show_event_text() -> void:
 	_event_text.text = e["texto"] + {"swipe": "  Desliza aquí: %d de %d." % [shift.event_progress, n], "steps": "", "tap": "  %d de %d." % [shift.event_progress, n]}[e["gesto"]]
 
 func _act() -> void:
-	Input.vibrate_handheld(20)
+	Ajustes.buzz(20)
 	Sfx.play("whoosh", -12.0)
 	shift.event_action()
 	if shift.event != "":
@@ -375,7 +383,7 @@ func _act() -> void:
 ## Un toque en cualquier parte del letrero hace el paso que sigue.
 func _turn_tank() -> void:
 	Sfx.play(["lid", "bottle", "sizzle_drop"][mini(shift.gas_steps, 2)])
-	Input.vibrate_handheld(20)
+	Ajustes.buzz(20)
 	shift.event_action()
 	_show_tank()
 

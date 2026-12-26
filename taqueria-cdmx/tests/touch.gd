@@ -33,7 +33,16 @@ func _send(kind: String, pos: Vector2) -> void:
 		e.pressed = kind == "down"
 		Input.parse_input_event(e)
 
+## TEMBLOR=mm: el dedo cae hasta a esa distancia de donde apuntó y resbala otro tanto, como en la vida real.
+var _shake := float(OS.get_environment("TEMBLOR")) * 1600.0 / 148.0 if OS.has_environment("TEMBLOR") else 0.0
+var _dice := RandomNumberGenerator.new()
+
 func tap(pos: Vector2, hold := 0.06) -> void:
+	if _shake > 0.0:
+		pos += Vector2.from_angle(_dice.randf() * TAU) * _shake * sqrt(_dice.randf())
+		var slip := Vector2.from_angle(_dice.randf() * TAU) * _shake * _dice.randf()
+		_q.append_array([[0.05, "down", pos], [0.03, "move", pos + slip * 0.5], [hold, "up", pos + slip]])
+		return
 	_q.append_array([[0.05, "down", pos], [hold, "up", pos]])
 
 func drag(points: Array, grip := 0.05) -> void:

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Captura las pantallas del juego con estado preparado.
-##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,toma0..toma5,pausa,tutorial,tutorial2,dia,turno,cobro,combo,fiesta,evento,gas,ultima,corte,corte2,corte0,mejoras]
+##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,opciones,nivel_minimo..nivel_ultra,toma0..toma5,pausa,tutorial,tutorial2,dia,turno,cobro,combo,fiesta,evento,gas,ultima,corte,corte2,corte0,mejoras]
 var main: Node
 var _dir := "."
 var _todo: Array = ["turno", "cobro", "fiesta", "evento", "ultima", "corte2", "mejoras"]
@@ -27,7 +27,8 @@ func _process(_dt: float) -> bool:
 	if _now != "":
 		_settle += 1
 		main.running = false
-		root.scaling_3d_scale = 1.0      # Ritmo la baja porque aquí no hay GPU
+		if not _now.begins_with("nivel"):
+			root.scaling_3d_scale = 1.0      # Ritmo la baja porque aquí no hay GPU
 		if _settle < (8 if _now.begins_with("toma") else 4):
 			return false
 		root.get_texture().get_image().save_png("%s/%s.png" % [_dir, _now])
@@ -42,6 +43,7 @@ func _process(_dt: float) -> bool:
 	return false
 
 func _clear() -> void:
+	main.options.visible = false
 	main._close_title()
 
 func _stage(id: String) -> void:
@@ -70,6 +72,12 @@ func _stage(id: String) -> void:
 		main.title._t = 3.0
 		main.cinema.start(1, 0.8)
 		main.cinema.set_process(false)
+		return
+	if id == "opciones":
+		main.career.day = 4
+		main._open_title()
+		main.title._t = 3.0
+		main.options.open(true, false, false)
 		return
 	if id == "pausa":
 		_clear()
@@ -104,6 +112,9 @@ func _stage(id: String) -> void:
 			c.heard_ago = c.seat * 1.4
 		main.view.seat_all()
 	_clear()
+	if id.begins_with("nivel_"):              # el mismo turno en cada nivel de gráficos
+		Calidad.apply(id.trim_prefix("nivel_"), 60, main.view)
+		return
 	var s: Shift = main.shift
 	var j: Juice = main.hud.juice
 	match id:

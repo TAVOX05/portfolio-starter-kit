@@ -108,9 +108,9 @@ static func _make(id: String) -> Material:
 static func meat() -> ShaderMaterial:
 	var m := _shader("carne_grasa", "carne")
 	m.set_shader_parameter("color_crudo", PackedColorArray([Color("c9a79a"), Color("9c4a44"), Color("a02a1c"), Color("8d6552"), Color("a98276"), Color("a3341a")]))
-	m.set_shader_parameter("color_suave", PackedColorArray([Color("d8bd93"), Color("9a6446"), Color("a8321a"), Color("937f6e"), Color("ab9789"), Color("b54a1e")]))
-	m.set_shader_parameter("color_dorado", PackedColorArray([Color("b8782c"), Color("854c2a"), Color("7c2110"), Color("695547"), Color("917d70"), Color("9a3d13")]))
-	m.set_shader_parameter("color_gordo", PackedColorArray([Color("e2b878"), Color("c99a72"), Color("c4552a"), Color("d6c8b0"), Color("d2c3b4"), Color("d9803c")]))
+	m.set_shader_parameter("color_suave", PackedColorArray([Color("d8bd93"), Color("9a6446"), Color("a8321a"), Color("8f8276"), Color("a88f88"), Color("b54a1e")]))
+	m.set_shader_parameter("color_dorado", PackedColorArray([Color("b8782c"), Color("854c2a"), Color("7c2110"), Color("655a50"), Color("866f69"), Color("9a3d13")]))
+	m.set_shader_parameter("color_gordo", PackedColorArray([Color("e2b878"), Color("c99a72"), Color("c4552a"), Color("cdc3b2"), Color("c4b0a8"), Color("d9803c")]))
 	return m
 
 static func _fur() -> ShaderMaterial:

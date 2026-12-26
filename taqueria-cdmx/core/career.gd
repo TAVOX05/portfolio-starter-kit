@@ -75,6 +75,10 @@ func settle(report: Dictionary) -> Dictionary:
 		day += 1
 	return report
 
+## Todavía no saca ni un día: es su primera vez o empezó de cero.
+func is_new() -> bool:
+	return day == 1 and stars_of(1) == 0
+
 func to_dict() -> Dictionary:
 	return {"money": money, "day": day, "stars": stars, "best": best, "upgrades": upgrades, "dog_meals": dog_meals,
 		"best_combo": best_combo, "best_encore": best_encore, "learned": learned, "help": help}

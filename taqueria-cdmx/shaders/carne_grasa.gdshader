@@ -54,20 +54,22 @@ void fragment() {
 	float gordo = smoothstep(k == 3 ? 0.55 : 0.80, k == 3 ? 0.70 : 0.90, v_lote) * smoothstep(0.30, 0.50, coccion) * (1.0 - carbon);
 	base = mix(base, color_gordo[k], gordo * mix(0.35, 0.80, COLOR.r));
 	base *= mix(1.0, 0.42, orilla * smoothstep(0.35, 0.60, coccion));
-	ALBEDO = base * mix(vapor ? 0.80 : 0.55, vapor ? 1.12 : 1.25, det.g) * mix(0.66, 1.18, fract(v_estado.w * 3.17));
+	float tono = mix(0.66, 1.18, fract(v_estado.w * 3.17));
+	ALBEDO = base * mix(vapor ? 0.80 : 0.55, vapor ? 1.12 : 1.25, det.g) * (k == 4 ? mix(0.86, 1.08, fract(v_estado.w * 3.17)) : tono);
 
 	// Curva de rugosidad pedida por diseño: 0.22 manteca -> 0.35 dorado -> 0.85 carbón.
 	float rug = mix(0.58, 0.22, smoothstep(0.02, 0.30, coccion));
 	rug = mix(rug, 0.35, smoothstep(0.42, 0.66, local));
 	rug = mix(rug, 0.85, carbon);
 	rug = mix(mix(0.60, rug, 0.55), rug, grasa);              // sin grasa pierde el brillo
+	rug = vapor ? mix(0.66, 0.50, grasa) : rug;               // al vapor va húmeda, no barnizada
 	ROUGHNESS = clamp(rug + (orm.g - 0.55) * 0.22, 0.06, 1.0);
-	SPECULAR = mix(0.45, 0.72, grasa * (1.0 - carbon));       // IOR de la grasa, ~1.46
+	SPECULAR = vapor ? 0.40 : mix(0.45, 0.72, grasa * (1.0 - carbon));       // IOR de la grasa, ~1.46
 	METALLIC = 0.0;
 	AO = orm.r;
 
 	NORMAL_MAP = texture(tex_normal, uv).rgb;
 	// La película de grasa rellena el relieve; lo crujiente lo devuelve con creces.
-	NORMAL_MAP_DEPTH = relieve * mix(0.55, 1.45, smoothstep(0.40, 0.85, local)) * (vapor ? 0.40 : 1.0);
+	NORMAL_MAP_DEPTH = relieve * mix(0.55, 1.45, smoothstep(0.40, 0.85, local)) * (k == 3 ? 0.80 : (k == 4 ? 0.35 : 1.0));
 
 }

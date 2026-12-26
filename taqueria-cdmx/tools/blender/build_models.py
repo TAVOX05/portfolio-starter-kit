@@ -146,6 +146,46 @@ def shred(name, L, W, T, seed, n=6):
     o = obj(name, bm, "M_carne"); o.data.use_auto_smooth = True; o.data.auto_smooth_angle = math.radians(75)
     paint(o, lambda c: 1.15 - .75 * (abs(c.y) / W) ** 1.5 - .9 * max(0, abs(c.x) / (L * .5) - .55)); return o
 
+def steamed(name, size, seed, cuts=3, grain=.11, tilt=.35, sub=4):
+    """Pedazo macizo de carne al vapor: maciza que se abre por la fibra, con uno que otro corte de cuchillo y puntas desgarradas."""
+    rnd = random.Random(seed); bm = bmesh.new(); bmesh.ops.create_cube(bm, size=2); off = Vector((seed * 3.7, seed * 1.9, seed * 5.3))
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=sub, use_grid_fill=True); uvl = bm.loops.layers.uv.new("UVMap")
+    planes = [(Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-.4, .4))).normalized(), rnd.uniform(.62, .84)) for _ in range(cuts)]
+    for v in bm.verts:
+        c = v.co.copy(); c = c / (abs(c.x) ** 3.2 + abs(c.y) ** 3.2 + abs(c.z) ** 3.2) ** (1 / 3.2)
+        c *= 1 + .34 * noise.noise(c * .9 + off) + .22 * noise.noise(c * 2.2 + off)
+        k = 1 - .30 * max(0, c.x) ** 2 - .12 * max(0, -c.x) ** 2; c.y *= k; c.z *= k                      # se adelgaza hacia una punta
+        for n, d in planes:
+            over = c.dot(n) - d * (abs(n.x) + abs(n.y) + abs(n.z)) * .80
+            if over > 0: c -= n * over * .85
+        q = Vector((c.x * .7, (c.y + tilt * c.x) * 3.8, (c.z - .2 * c.x) * 3.8)) + off; f = noise.noise(q)
+        c.y *= 1 + grain * f; c.z *= 1 + grain * 1.5 * f; c.x *= 1 + grain * 1.6 * noise.noise(q * 1.3)       # hebras: surcos a lo largo, puntas disparejas
+        v.co = Vector((c.x * size[0], c.y * size[1], c.z * size[2]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:                                  # la textura corre con la fibra: larga en x, apretada a lo ancho
+        flat = abs(f.normal.z) > abs(f.normal.y)
+        for lp in f.loops: p = lp.vert.co; lp[uvl].uv = ((p.x + .3 * p.y) / .110, (p.y if flat else p.z) / .026 + .37 * (not flat))
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    o = obj(name, bm, "M_carne"); o.data.use_auto_smooth = True; o.data.auto_smooth_angle = math.radians(60)
+    paint(o, lambda c: 1.0 - .45 * max(0, c.x / size[0]) ** 2 + .9 * noise.noise(Vector((c.x * 22, c.y * 70, c.z * 70)) + off)); return o
+
+def tongue_slice(name, seed=3):
+    """Rebanada gruesa de lengua: óvalo macizo, cara de corte plana y la orilla apenas más áspera."""
+    N = 20; rings = [(.0001, .0085), (.45, .0088), (.80, .0082), (.97, .0060), (1.0, .0), (.97, -.0060), (.80, -.0080), (.0001, -.0080)]
+    bm = bmesh.new(); vs = []
+    for r, z in rings:
+        row = []
+        for i in range(N):
+            a = 2 * math.pi * i / N; k = 1 + .13 * noise.noise(Vector((math.cos(a) * 1.2, math.sin(a) * 1.2, seed))) + (.022 * noise.noise(Vector((math.cos(a) * 9, math.sin(a) * 9, z * 200))) if r > .9 else 0)
+            x, y = .036 * math.cos(a) * r * k, (.0250 + .0065 * math.cos(a)) * math.sin(a) * r * k
+            row.append(bm.verts.new((x, y, z + .0011 * noise.noise(Vector((x * 90, y * 90, seed + (z > 0)))))))
+        vs.append(row)
+    for A, B in zip(vs, vs[1:]):
+        for i in range(N): bm.faces.new((A[i], B[i], B[(i + 1) % N], A[(i + 1) % N]))
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=.0002); bmesh.ops.triangulate(bm, faces=bm.faces[:]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = obj(name, bm, "M_carne", uv=.022); o.data.use_auto_smooth = True; o.data.auto_smooth_angle = math.radians(50)
+    paint(o, lambda c: 1.1 - .75 * (Vector((c.x / .036, c.y / .0265, 0)).length) ** 6); return o
+
 def export(name):
     bpy.ops.export_scene.gltf(filepath=f"{OUT}/{name}.glb", export_format='GLB', export_apply=True, export_tangents=True, export_animations=False, export_materials='EXPORT', export_yup=True)
     tri = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == 'MESH')
@@ -293,7 +333,8 @@ def build_comida():
     lump("Suadero", (.031, .021, .0105), "M_carne", 3, .72, seed=1, uv=.07, cut=True)
     knife_cut("Trozo", (.0082, .0062, .0047), 11)
     shred("Hebra", .0230, .0046, .0014, 5)
-    lump("Cabeza", (.046, .031, .019), "M_carne", 2, .85, seed=9, uv=.045, cut=True)
+    steamed("Cabeza", (.040, .025, .018), 9)
+    knife_cut("Maciza", (.0150, .0112, .0088), 23, cuts=4)          # el mismo pedazo ya picado: cubos gruesos de caras planas
     # Longaniza: tramo curvo con amarre y piel arrugada
     pts = [(math.sin(t * 1.5 - .75) * .042, math.cos(t * 1.5 - .75) * .042 - .037, 0) for t in [i / 16 for i in range(17)]]
     o = tube("Longaniza", pts, .0155, "M_carne", 18, rfun=lambda t: max(.12, min(1, math.sin(math.pi * t) * 3.2)) * (1 + .05 * math.sin(t * 40)), uvs=(2, 3))
@@ -302,8 +343,8 @@ def build_comida():
     pts = [(math.cos(t * 7.2) * (.017 + .008 * t), math.sin(t * 7.2) * (.017 + .008 * t), .006 * math.sin(t * 17)) for t in [i / 38 for i in range(39)]]
     o = tube("Tripa", pts, .0078, "M_carne", 10, rfun=lambda t: 1 + .22 * math.sin(t * 90) + .15 * math.sin(t * 37), uvs=(1, 8))
     for v in o.data.vertices: v.co += v.normal * .0016 * noise.noise(v.co * 330)
-    # Lengua entera, tajada
-    lump("Lengua", (.075, .032, .020), "M_carne", 3, .16, seed=12, uv=.1)
+    # Lengua en rebanadas gruesas
+    tongue_slice("Lengua")
     # Cebolla: cuadritos con cara curva
     bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=2, y_segments=1, size=.0034)
     for v in bm.verts: v.co.z = -60 * (v.co.x ** 2)

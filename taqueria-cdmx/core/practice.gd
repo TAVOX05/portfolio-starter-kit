@@ -9,6 +9,12 @@ const ORDERS := [
 	{"meat": "suadero", "tortilla": "sencilla", "toppings": ["cebolla", "cilantro"], "extras": [], "qty": 3},
 ]
 
+## Cómo se llama cada lección y qué se aprende.
+const LESSONS := [["Tu primer taco", "Uno de suadero con todo"], ["Copia, salsa y refresco", "Dos de longaniza"], ["¡La Fiesta!", "Todo paga doble: córrele"]]
+
+signal lesson(n: int)
+
+var tasks: Array = []                ## [clave, texto, hecho] de la lección que corre
 var _next := 0
 var _pause_left := 1.0
 
@@ -41,8 +47,37 @@ func tick(dt: float) -> void:
 		_pause_left -= dt
 		if _pause_left <= 0.0 and _next < ORDERS.size():
 			_bring_next()
-	elif customers[0].phase == Customer.Phase.WAITING:
-		_correct(customers[0].order.items[0])
+	else:
+		_check_tasks(customers[0])
+		if customers[0].phase == Customer.Phase.WAITING:
+			_correct(customers[0].order.items[0])
+
+func lesson_n() -> int:
+	return _next
+
+## Va palomeando lo que ya hizo. Lo palomeado no se despalomea.
+func _check_tasks(c: Customer) -> void:
+	var it: Order.Item = c.order.items[0]
+	var done := c.phase != Customer.Phase.WAITING
+	var k := kitchen
+	var tacos := []
+	for pl in k.plates:
+		tacos += pl.tacos
+	var filled := tacos.filter(func(t: Taco) -> bool: return t.is_filled())
+	var on_block := k.piles.filter(func(p: ChopPile) -> bool: return not p.is_empty())
+	var state := {
+		"carne": not k.pieces.is_empty() or not on_block.is_empty() or not filled.is_empty(),
+		"sacar": not on_block.is_empty() or not filled.is_empty(),
+		"picar": on_block.any(func(p: ChopPile) -> bool: return p.is_chopped(k.chop_bonus())) or not filled.is_empty(),
+		"tortilla": not k.comal.is_empty() or not tacos.is_empty(),
+		"servir": filled.size() >= it.qty,
+		"verdura": filled.size() >= it.qty and filled.all(func(t: Taco) -> bool: return it.toppings.all(func(x: String) -> bool: return x in t.toppings)),
+		"extras": k.plates.any(func(pl: Plate) -> bool: return c.order.extras.all(func(x: String) -> bool: return x in pl.extras)),
+		"entregar": false,
+	}
+	for t: Array in tasks:
+		if not t[2] and (done or state[t[0]]):
+			t[2] = true
 
 ## Aquí no se juntan estrellas.
 func _check_stars() -> void:
@@ -77,9 +112,17 @@ func _bring_next() -> void:
 	o.extras.assign(spec["extras"])
 	o.build_pending()
 	o.dialogue = orders.speak(o, Db.archetypes["vecina"])
+	var it_is := "lo" if it.meat == "suadero" else "la"
+	tasks = [["carne", "Echa %s al cazo" % ("el suadero" if it.meat == "suadero" else "la longaniza"), false], ["sacar", "Sáca%s cuando la aguja entre en lo verde" % it_is, false],
+		["picar", "Píca%s en el tronco" % it_is, false], ["tortilla", "Calienta %s" % ("la tortilla" if it.qty == 1 else "las tortillas"), false], ["servir", "Sirve la carne", false],
+		["verdura", "Ponle " + " y ".join(it.toppings.map(func(x: String) -> String: return x)), false]]
+	if not o.extras.is_empty():
+		tasks.append(["extras", "Pon los limones y el refresco", false])
+	tasks.append(["entregar", "Toca el plato y cobra", false])
 	var c := Customer.new("vecina", o, 1, 1.0)
 	customers.append(c)
 	customer_arrived.emit(c)
+	lesson.emit(_next)
 
 ## Aprendiendo no se cobra lo que se riega.
 func spill(_cost: int, _why: String) -> void:

@@ -59,6 +59,7 @@ func _init() -> void:
 	_exact()
 	_cops()
 	_save()
+	_phones()
 	# La lista «Siguen» descuenta lo que ya está en el plato y avisa cuando toca entregar.
 	var q := Shift.new(Career.new(), Db.level(6), 2)
 	for i in 2:
@@ -384,3 +385,22 @@ func _save() -> void:
 		var g: Array = Db.level(day)["estrellas"]
 		ok(g[0] < g[1] and g[1] < g[2] and (day == 1 or g[0] >= Db.level(day - 1)["estrellas"][0]), "estrellas en orden el día %d" % day)
 	ok(float(Db.upgrades["machete_carbono"]["precio"]) <= float(Db.level(1)["estrellas"][0]), "con la primera estrella alcanza la primera mejora")
+
+## Qué gráficos se le ofrecen a cada teléfono según su chip y su memoria.
+func _phones() -> void:
+	for t: Array in [["Adreno (TM) 750", 11.2, 2], ["Adreno (TM) 740", 7.4, 2], ["Adreno (TM) 660", 7.3, 2], ["Adreno (TM) 830", 11.0, 2], ["Mali-G715-Immortalis MC11", 11.0, 2], ["Immortalis-G720", 11.0, 2], ["Mali-G78 MP14", 7.4, 2],
+		["Adreno (TM) 650", 7.3, 1], ["Adreno (TM) 720", 7.3, 1], ["Adreno (TM) 810", 7.3, 1], ["Mali-G610 MC6", 7.3, 1], ["Mali-G68 MC4", 5.5, 1], ["Xclipse 540", 7.4, 1],
+		["Adreno (TM) 610", 5.6, 0], ["Adreno (TM) 619", 5.5, 0], ["Mali-G57 MC2", 7.5, 0], ["Mali-G52 MC2", 3.6, 0], ["PowerVR Rogue GE8320", 2.8, 0], ["Algo nuevo", 11.0, 1], ["Algo nuevo", 2.7, 0], ["", 0.0, 1]]:
+		ok(Calidad.rate(t[0], t[1]) == t[2], "%s con %.0f GB es nivel %d (salió %d)" % [t[0], t[1], t[2], Calidad.rate(t[0], t[1])])
+	ok(Calidad.recommended() in Calidad.available() and 60 in Calidad.rates() and 30 in Calidad.rates(), "lo recomendado siempre está entre lo que se ofrece")
+	var c := Career.new()
+	ok(c.is_new() and "tutorial" not in c.learned, "quien empieza no se sabe el tutorial")
+	c.settle({"dia": 1, "total": 950, "estrellas": 1, "mejor_combo": 1, "ultimas": 0})
+	ok(not c.is_new(), "ya con una estrella no es nuevo")
+	var p := Practice.new(Career.new())
+	for _i in 40:
+		p.tick(0.05)
+	ok(p.tasks.size() == 7 and p.tasks.all(func(t: Array) -> bool: return not t[2]), "la primera lección trae sus siete pasos sin palomear")
+	p.kitchen.drop_meat("suadero")
+	p.tick(0.05)
+	ok(p.tasks[0][2] and not p.tasks[1][2], "al echar la carne se palomea ese paso y nada más")

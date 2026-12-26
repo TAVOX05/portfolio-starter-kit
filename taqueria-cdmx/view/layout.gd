@@ -8,22 +8,23 @@ const POT := Vector3(-0.12, TOP, -0.30)
 const POT_R := 0.40
 const RING_R := 0.275                         ## radio del canal donde nadan las tandas
 const TROMPO := Vector3(-0.92, TOP, -0.27)
-const STEAMER := Vector3(0.76, TOP, -0.28)
+const STEAMER := Vector3(0.80, TOP, -0.28)
 const STEAM_TOP := 0.10                        ## alto al que queda la carne en la charola
-const LID_OPEN := Vector3(0.76, TOP + 0.13, -0.42)   ## el plástico ya recogido, en la orilla de atrás
-const BLOCK := Vector3(0.69, TOP, 0.19)
+const LID_OPEN := Vector3(0.80, TOP + 0.13, -0.42)   ## el plástico ya recogido, en la orilla de atrás
+const BLOCK := Vector3(0.72, TOP, 0.19)
 const BLOCK_R := 0.25
 const PILES := [Vector3(-0.115, 0.118, -0.06), Vector3(0.115, 0.118, -0.06), Vector3(0.0, 0.118, 0.10)]
-const COMAL := Vector3(-0.82, TOP, 0.19)
+const COMAL := Vector3(-0.82, TOP, 0.20)
 const COMAL_SCALE := 0.9
-const STACK := Vector3(-0.84, TOP, -0.045)     ## montón de tortillas, atrás del comal
+const STACK := Vector3(-0.785, TOP, -0.085)     ## montón de tortillas, atrás del comal
 const PLATES := [Vector3(-0.44, TOP, 0.19), Vector3(-0.09, TOP, 0.19), Vector3(0.26, TOP, 0.19)]
-const TRAYS := {"suadero": Vector3(-0.63, TOP, -0.45), "longaniza": Vector3(-0.63, TOP, -0.17), "tripa": Vector3(0.42, TOP, -0.465)}
-## La verdura va pegada a los platos: es lo que más se usa.
-const BOWLS := {"cebolla": Vector3(0.345, TOP, -0.02), "cilantro": Vector3(0.505, TOP, -0.085), "pina": Vector3(0.42, TOP, -0.24)}
-const EXTRAS := {"limon": Vector3(0.42, 1.074, -0.80), "salsa_verde": Vector3(-0.18, 1.074, -0.80), "salsa_roja": Vector3(0.02, 1.074, -0.80), "salsa_arbol": Vector3(0.22, 1.074, -0.80)}
-## Botellas en la barra, de pie junto a los limones.
-const DRINKS := {"refresco_cola": Vector3(0.60, 1.074, -0.80), "refresco_toronja": Vector3(0.735, 1.074, -0.80), "refresco_manzana": Vector3(0.87, 1.074, -0.80)}
+const TRAYS := {"suadero": Vector3(-0.63, TOP, -0.46), "longaniza": Vector3(-0.63, TOP, -0.17), "tripa": Vector3(0.43, TOP, -0.39)}
+## Cebolla y cilantro van pegados a los platos, que es lo que más se usa; la piña, junto a su trompo.
+const BOWLS := {"cebolla": Vector3(0.325, TOP, -0.03), "cilantro": Vector3(0.505, TOP, -0.10), "pina": Vector3(-1.15, TOP, -0.20)}
+const BOWL_SCALE := 1.1
+## Salsas y limones repartidos por la barra; las botellas aparte, cada una con su lugar.
+const EXTRAS := {"salsa_verde": Vector3(-0.50, 1.074, -0.80), "salsa_roja": Vector3(-0.25, 1.074, -0.80), "salsa_arbol": Vector3(0.0, 1.074, -0.80), "limon": Vector3(0.25, 1.074, -0.80)}
+const DRINKS := {"refresco_cola": Vector3(0.52, 1.074, -0.80), "refresco_toronja": Vector3(0.76, 1.074, -0.80), "refresco_manzana": Vector3(1.00, 1.074, -0.80)}
 const SEATS := [-0.92, -0.30, 0.42, 1.02, -1.48, 1.62]
 const SEAT_Z := -1.17
 

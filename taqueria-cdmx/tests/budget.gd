@@ -22,6 +22,8 @@ func _process(_dt: float) -> bool:
 		return false
 	for r in root.find_children("*", "Ritmo", true, false):
 		r.set_process(false)
+	if _i < 0:
+		Calidad.apply("maximo", 60, main.view)        # se mide el nivel más pesado que sale por omisión
 	root.scaling_3d_scale = 1.0
 	_wait += 1
 	if _i >= 0 and _wait < 5:

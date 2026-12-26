@@ -13,9 +13,16 @@ var finger := true             ## en lecciones, el dedo hace el gesto; después 
 var trash := Vector2.ZERO
 var carry := {}                ## lo que trae el dedo (TouchInput.carry)
 var _t := 0.0
+var _taps: Array = []          ## destellos de lo que agarró el dedo: [punto, tamaño, edad]
+
+func tapped(at: Vector2, size_px: float) -> void:
+	_taps.append([at, size_px, 0.0])
 
 func _process(dt: float) -> void:
 	_t += dt
+	for t: Array in _taps:
+		t[2] += dt
+	_taps = _taps.filter(func(t: Array) -> bool: return t[2] < 0.28)
 	queue_redraw()
 
 func _draw() -> void:
@@ -25,6 +32,10 @@ func _draw() -> void:
 	if a > 0.0:
 		_cook_marks(a)
 	_owners()
+	for t: Array in _taps:                 # se ve qué se tocó aunque el dedo lo tape
+		var k: float = t[2] / 0.28
+		draw_circle(t[0], t[1], Color(Ui.FOSFO, 0.20 * (1.0 - k)))
+		draw_arc(t[0], t[1] * (0.9 + 0.35 * k), 0, TAU, 40, Color(Ui.FOSFO, 0.95 * (1.0 - k)), 5.0, true)
 	if not carry.is_empty():
 		_carried()
 	for i in range(next.size() - 1, -1, -1):

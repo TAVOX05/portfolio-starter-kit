@@ -28,9 +28,9 @@ Entre suave y dorada hay un hueco (10.5 a 14.0 s) donde la tripa no le sirve a n
 
 - **Trompo.** Piña con penacho arriba, quemador vertical atrás. Doce caras que se doran por separado mientras gira.
 - **Choricera.** Cazo ancho con la bola al centro y la manteca hirviendo en el canal. Ahí conviven suadero, longaniza y tripa.
-- **Vaporera.** Charola de acero con el fondo perforado, llena hasta el borde de cabeza y lengua. No lleva tapa: la cubre un plástico transparente, arrugado, con unas tortillas calentándose encima. Al destapar se pela hacia atrás.
+- **Vaporera.** Charola de acero con el fondo perforado, llena hasta el borde: a la izquierda la cabeza, en pedazos macizos que se abren por la fibra; a la derecha la lengua, en trozos gruesos y rebanadas. No lleva tapa: la cubre un plástico transparente, arrugado, con unas tortillas calentándose encima. Al destapar se pela hacia atrás.
 - **Tronco.** Rodaja de madera con el machete y tres montones a la vez.
-- **Comal y montón de tortillas.** Fría se rompe (menos de 2.2 s), pasada truena (más de 11 s).
+- **Comal y montón de tortillas.** Se calienta en 2.2 s y truena después de 11 s. Si tocas una fría se va otra que ya esté, y si ninguna está, se queda calentando.
 - **Barra.** Cebolla picada, cilantro, limones, verde cruda, roja asada y de árbol. Los platos son de plástico y llevan su bolsa.
 
 ### Reglas de armado
@@ -97,7 +97,7 @@ Todo se juega con toques. Cada toque sabe a qué plato va: usa los pedidos pendi
 | Entregar | Tocar el plato completo o al cliente | Falta algo |
 | Tirar | Tocar un montón frío o carne quemada, o arrastrar a la basura | Cuesta lo que vale |
 
-**Puntos de ayuda.** Tres puntos numerados marcan lo que sigue: el 1, en verde, es el toque de este momento; el 2 y el 3 adelantan los que vienen. Abajo sale la instrucción del 1. Vienen prendidos y se apagan en la pausa. `ui/coach.gd` decide los puntos y `tests/follow.gd` comprueba que tocando solo el 1 se termina cada día.
+**Puntos de ayuda.** Tres puntos numerados marcan lo que sigue: el 1, en verde, es el toque de este momento; el 2 y el 3 adelantan los que vienen. Abajo sale la instrucción del 1. Vienen prendidos y se apagan en Opciones. `ui/coach.gd` decide los puntos y `tests/follow.gd` comprueba que tocando solo el 1 se termina cada día.
 
 **Avance del pedido.** Abajo de cada plato, una barra con el color de su cliente: cuántos tacos van, un tramo por taco que se llena con la tortilla, la carne y la verdura, y un punto por cada salsa, limón o refresco. Completo se pone verde y dice «¡Listo! Tócalo». Lo calcula `TacoQueue.progress`.
 
@@ -107,11 +107,17 @@ Todo se juega con toques. Cada toque sabe a qué plato va: usa los pedidos pendi
 
 Son dos escenas que se ven como una: `scenes/boot.tscn` pesa casi nada, sale enseguida y lee el juego en otro hilo; `scenes/main.tscn` sigue con la misma pantalla mientras compila los shaders. Comparten reloj (`Rotulo.clock`) y avance (`LoadingScreen.shown`). `tests/boot.gd` revisa que la barra nunca retroceda y que el rótulo aterrice exacto.
 
-**Inicio y pausa.** El juego abre como una película de la taquería: seis tomas lentas que se van turnando (la calle con la clientela de espaldas, el taquero picando, las caras del otro lado de la barra, el trompo, la choricera y la esquina). Están en `view/cinema.gd` y son el puesto de verdad, no un video. Encima va el rótulo pintado, una cartulina de estrella que dice «¡Pásele!» y abre el puesto, y otras colgadas con pinzas de un cable: «Aprende a taquear», «Ya me voy» y, con partida empezada, «Empezar de cero», con doble toque. La música es un disco que gira: al tocar el nombre de la canción se apaga y «Otra rola» cambia. El botón de pausa está abajo a la izquierda; detiene todo y permite cambiar ayuda y música o volver al inicio. El turno a medias no cuenta.
+**Inicio y pausa.** El juego abre como una película de la taquería: seis tomas lentas que se van turnando (la calle con la clientela de espaldas, el taquero picando, las caras del otro lado de la barra, el trompo, la choricera y la esquina). Están en `view/cinema.gd` y son el puesto de verdad, no un video. Encima va el rótulo pintado, una cartulina de estrella que dice «¡Pásele!» y abre el puesto, y otras colgadas con pinzas de un cable: «Aprende a taquear», «Opciones» y «Ya me voy». La música es un disco que gira: al tocar el nombre de la canción se apaga y «Otra rola» cambia. El botón de pausa está abajo a la izquierda; detiene todo y permite abrir Opciones o volver al inicio. El turno a medias no cuenta.
+
+**Opciones.** Se abre desde el inicio y desde la pausa (`ui/options_screen.gd`). Gráficos, cuadros por segundo, música y sonidos (no, bajo o normal), vibración, puntos de ayuda y, solo desde el inicio, repetir el tutorial y empezar de cero, con doble toque. Se guarda aparte de la partida, en `user://ajustes.cfg` (`autoload/ajustes.gd`), así que empezar de cero no lo borra.
 
 **Lista «Siguen».** Arriba a la derecha salen los próximos cinco tacos en orden de llegada: carne, término, verdura, copia y salsas. Descuenta lo que ya está en los platos y avisa «¡Entrega!» cuando el pedido está completo. La franja de color de cada renglón es la misma del globo del cliente. La lógica está en `core/taco_queue.gd`.
 
-**Todo al centro.** Lo que se toca queda a más de 6 % de las orillas, y una prueba lo revisa. Cebolla y cilantro van pegados a los platos; los limones, con las salsas.
+**Tacto.** El dedo agarra lo más cercano, no lo que atina exacto. Cada cosa ocupa en pantalla lo que se ve de ella y su zona crece hasta 4.5 mm afuera, o hasta la mitad del hueco con la vecina: nunca se enciman y nunca hay que adivinar cuál ganó. Dentro del cazo, del comal y del tronco cuenta cualquier punto. Si el dedo cae en medio de dos cosas, gana la que ya toca: la carne lista, la tortilla caliente o lo que señalan los puntos. Un toque aguanta que el pulgar resbale 4 mm, o 1 cm si fue rápido; un arrastre que no llegó a ningún lado se toma como toque. Lo que agarraste destella y vibra tantito. Todo está en `TouchInput.targets()` y `pick()`.
+
+El mostrador se acomodó para eso: salsas, limones y botellas repartidos por toda la barra; la piña junto a su trompo; cebolla y cilantro, más grandes, pegados a los platos. `tests/zones.gd` mide cada zona en milímetros de un teléfono de 6.1", en pantalla ancha y en 4:3, y falla si alguna baja de 7 mm. Antes los refrescos quedaban a 5 mm uno del otro. Con un dedo simulado que cae hasta a 4 mm de donde apunta y además resbala, el mismo robot sirvió 147 tacos en dos turnos del día 6; con el tacto anterior, 119 (sin temblor, 154 y 156). `TEMBLOR=4 DIA=6 TURNO=3` lo repite con `tests/follow.gd`.
+
+Lo que se toca queda a más de 6 % de las orillas, y una prueba lo revisa.
 
 Cada dedo lleva su propio gesto: se puede picar con una mano mientras la otra arrastra la tripa.
 
@@ -130,6 +136,8 @@ Cada dedo lleva su propio gesto: se puede picar con una mano mientras la otra ar
 Una tortilla aguanta en el comal de 11 s el día 1 a 8.5 s del sexto en adelante. En los últimos segundos un aro naranja se va acabando y luego parpadea en rosa. Todo está en `data/levels.json`.
 
 ### Tutorial
+
+Sale solo la primera vez que se abre el puesto y también al empezar de cero. Una hoja arriba a la izquierda dice en qué lección vas y palomea cada paso: echar la carne, sacarla, picarla, calentar la tortilla, servir, la verdura y cobrar (`ui/lesson_card.gd`).
 
 Son los primeros tres clientes de la vida del puesto y ya pagan: uno de suadero con todo; dos de longaniza con copia, pura cebolla, limones y refresco; y tres de suadero a media Fiesta, para que todos la prueben en el primer minuto. No hay reloj, nada se quema y lo que no va con el pedido se corrige solo. Un dedo animado hace cada gesto en el lugar exacto. Al terminar, el dinero es tuyo y el día 1 abre de inmediato. Se puede saltar, y se repite desde el inicio con «Aprende a taquear».
 
@@ -236,7 +244,7 @@ Todo es PBR metálico-rugoso con albedo, normal y ORM (oclusión en R, rugosidad
 | `cortina`, `lumbre` y `brillo` | La pantalla de carga: fondo desenfocado con humo y chispas, el quemador que marca el avance y el reflejo que cruza las letras |
 | `plastico` | El plástico de la vaporera: pliegues con brillo, gotas y cómo se pela al destapar |
 
-**Carne picada.** En las fotos no hay cubitos iguales: hay migajas y trozos de hasta centímetro y medio, revueltos con hebras desgarradas, gordito claro y orillas tostadas. Aquí son dos mallas, `Trozo` y `Hebra`, y cada carne tiene su mezcla en `CUT` (`view/puesto_view.gd`): la cabeza y el pastor son casi pura hebra; la lengua y la longaniza, casi puro trozo.
+**Carne picada.** En las fotos no hay cubitos iguales: hay migajas y trozos de hasta centímetro y medio, revueltos con hebras desgarradas, gordito claro y orillas tostadas. Aquí son dos mallas, `Trozo` y `Hebra`, y cada carne tiene su mezcla en `CUT` (`view/puesto_view.gd`): el pastor es casi pura hebra; la longaniza, casi puro trozo. La carne al vapor va aparte: `Cabeza` y `Lengua` son los pedazos enteros de la charola y `Maciza`, los cubos gruesos en que quedan al picarlos. Llevan menos brillo que la frita, porque no traen manteca, y se dibujan menos pero más grandes.
 
 Se escriben en Godot Shading Language, el dialecto de GLSL ES 3.0 que Godot compila a SPIR-V para Vulkan. Un `.glsl` suelto no funciona como material en Godot.
 
@@ -343,7 +351,17 @@ Medido en Godot 4.7.2 con el renderer Mobile a 1600x720, puesto lleno y cuatro c
 - **Instanciado:** carne, cebolla, cilantro, tortillas, piña y limón son `MultiMesh`: cada tipo cuesta un solo draw call aunque haya mil pedazos.
 - **LOD:** los genera el importador de Godot; la gente usa `lod_bias` 0.35 y solo la ropa echa sombra. Los trastes chicos de la mesa no se dibujan desde la calle.
 - **Texturas:** ASTC 4x4 (8 bpp) en lo que se ve de cerca: carne, trompo, tortilla, madera y salsa. ETC2 en el entorno. **Godot no exporta ASTC 6x6**, solo 4x4 y 8x8; ETC2 RGB (4 bpp) queda casi igual de ligero que 6x6 (3.56 bpp).
-- **Ritmo estable:** `scenes/ritmo.gd` topa el 3D a 1080 líneas y baja la resolución interna a 85 % y 72 % si el cuadro no llega. La interfaz sigue nítida.
+- **Niveles de gráficos** (`scenes/calidad.gd`). Lo medido arriba es «Máximo». El juego lee el nombre del chip de gráficos y la memoria para recomendar uno; nada de eso sale del teléfono.
+
+  | Nivel | Líneas del 3D | Suavizado | Sombras | Resplandor y vapor | Pedacitos de comida | Se ofrece en |
+  |---|---|---|---|---|---|---|
+  | Mínimo | 540 | No | No | No | 55 % | Todos |
+  | Medio | 810 | 2x | 1024, duras | Sí | 80 % | Todos |
+  | Máximo | 1080 | 2x | 2048, suaves | Sí | 100 % | Todos |
+  | Ultra | 1440 | 4x | 4096, más suaves | Sí | 100 % | Teléfonos fuertes, como Adreno 660 o 730 en adelante, Mali-G710 en adelante |
+
+  30 y 60 cuadros salen en todos; 90 y 120, solo en teléfonos fuertes con pantalla que los dé. Mínimo dibuja 66 mil triángulos en el mismo turno en que Máximo dibuja 236 mil. Ultra usa unos 50 MB más de memoria por las sombras.
+- **Ritmo estable:** en «Automático», `scenes/ritmo.gd` baja la resolución interna a 85, 72 y 60 % si el cuadro no llega. Quien escoge un nivel a mano lo recibe tal cual. La interfaz sigue nítida.
 - **Sin tirones de shaders:** el exportador los precompila (Shader Baker) y detrás de la pantalla de carga, durante al menos 4 s, se dibuja un puesto lleno antes de empezar. Mientras un pipeline compila, Godot pinta con un shader genérico que en Vulkan por software deja la comida negra; hay que revisar en teléfono que la cortina alcance a taparlo.
 
 ### `export_presets.cfg`
@@ -384,8 +402,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=11
-version/name="0.9.0"
+version/code=12
+version/name="0.10.0"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="Tacos el Paisa"
 package/signed=true
@@ -408,7 +426,7 @@ screen/support_small=false
 screen/support_normal=true
 screen/support_large=true
 screen/support_xlarge=true
-user_data_backup/allow=true
+user_data_backup/allow=false
 command_line/extra_args=""
 apk_expansion/enable=false
 permissions/custom_permissions=PackedStringArray()
@@ -443,13 +461,13 @@ taqueria-cdmx/
 │   ├── dog_chase.gd            El perro: zigzag, jicarazos y puntería
 │   └── career.gd               Dinero, estrellas, récords, mejoras, guardado
 ├── view/                       puesto_view, layout, swarm, material_lib, touch_input, person, cinema, dog_scene
-├── ui/                         hud, score_bar, juice (monedas y letreros), chase_view, loading_screen, rotulo, title, next_list, bubble, coach, overlay, shop, upgrade_icon, result
-├── autoload/sfx.gd             Mezcla diegética y música
-├── scenes/                     boot.tscn (arranque), main.tscn, puesto.tscn, ritmo.gd
+├── ui/                         hud, score_bar, juice (monedas y letreros), chase_view, loading_screen, rotulo, title, next_list, bubble, coach, overlay, lesson_card, options_screen, shop, upgrade_icon, result
+├── autoload/                   ajustes.gd (opciones guardadas), sfx.gd (mezcla diegética y música)
+├── scenes/                     boot.tscn (arranque), main.tscn, puesto.tscn, ritmo.gd, calidad.gd
 ├── shaders/                    9 .gdshader
 ├── assets/                     models, textures, ui, audio, music, fonts, icon
 ├── tools/                      Generadores: Blender (puesto y gente), texturas, letreros, audio
-└── tests/                      unit, touch, guide, menu, follow, balance, budget, capturas, check_apk.sh
+└── tests/                      unit, touch, zones, guide, menu, follow, balance, budget, capturas, check_apk.sh
 ```
 
 ```text
@@ -631,6 +649,9 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 | **Realismo.** La cabeza estaba en una olla con tapa y la carne picada eran cubitos iguales | Charola con plástico y mezcla de trozos, hebras y gordito, comparadas con fotos |
 | **Desperdicio.** Un toque sacaba siempre una tortilla aunque nadie la pidiera, y luego se cobraba quemada | Sale justo lo que lleva el pedido |
 | **Primera impresión.** La carga era un título quieto sobre negro, y salía hasta que ya se había leído casi todo el juego | Escena de arranque ligera, rótulo animado y quemador que marca el avance real |
+| **Tacto.** Cada cosa tenía su círculo fijo y ganaba el primero de una lista: entre dos vecinas se agarraba la equivocada o ninguna, y un pulgar que rodaba 3 mm ya no contaba como toque | Se agarra lo más cercano, con zonas de 7 mm o más, medidas por una prueba |
+| **Realismo.** La cabeza y la lengua eran migajas redondas y brillosas: parecían tripa | Pedazos grandes y macizos, con fibra y sin barniz |
+| **Primera vez.** «Empezar de cero» se saltaba el tutorial, y Android podía regresar una partida vieja al reinstalar | De cero es de cero, y la partida ya no se respalda en la nube |
 | **Genérico.** El inicio era una lista de botones sobre fondo oscuro y los clientes no tenían cara | Tomas del puesto vivo con gente de verdad, rótulo pintado y cartulinas colgadas |
 
 ## 6. Hoja de Ruta hacia el APK (Vertical Slice)

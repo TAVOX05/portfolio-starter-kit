@@ -5,7 +5,7 @@ extends Control
 
 signal play
 signal practice
-signal restart
+signal options
 signal leave
 
 const MARKER: Font = preload("res://assets/fonts/PermanentMarker-Regular.woff2")
@@ -17,7 +17,6 @@ const EDGE := 96.0
 const SAG := 34.0
 
 var career: Career
-var _sure := false        ## ya tocó una vez «Empezar de cero»
 var _t := 0.0
 var _veil := ColorRect.new()
 var _shade := TextureRect.new()
@@ -65,7 +64,7 @@ func _ready() -> void:
 	_star.add_child(_tag)
 	_cards = [
 		_paper("cartulina_0", PINK, 30, Vector2(210, 140), func() -> void: practice.emit()),
-		_paper("cartulina_1", GREEN, 28, Vector2(210, 140), _restart),
+		_paper("cartulina_1", GREEN, 28, Vector2(210, 140), func() -> void: options.emit()),
 		_paper("cartulina_0", ORANGE, 29, Vector2(192, 124), func() -> void: leave.emit()),
 	]
 	for c in _cards:
@@ -130,7 +129,6 @@ func _ink(size_px: int, go: Callable) -> Button:
 
 func open(p_career: Career) -> void:
 	career = p_career
-	_sure = false
 	visible = true
 	_write()
 	_arrange()
@@ -152,19 +150,11 @@ func _write() -> void:
 	_star.add_theme_font_size_override("font_size", 60)
 	_tag.text = "abrir el puesto" if fresh else "día %d · %s" % [career.day, Ui.money(career.money)]
 	_cards[0].text = "Aprende\na taquear"
-	_cards[1].visible = not fresh
-	_cards[1].text = "¿Seguro?\nToca otra vez" if _sure else "Empezar\nde cero"
+	_cards[1].text = "Opciones"
 	_cards[2].text = "Ya me voy"
 	_disc_button.text = "Suena: %s" % Sfx.song_title() if Sfx.music_on else "Música apagada"
 	_next.text = "Otra rola »"
 	_next.visible = Sfx.music_on
-
-func _restart() -> void:
-	if _sure:
-		restart.emit()
-	else:
-		_sure = true
-		_write()
 
 func _wire_at(x: float) -> float:
 	var from := size.x * 0.50
@@ -219,6 +209,3 @@ func _draw_wire() -> void:
 		pts.append(Vector2(x, _wire_at(x)))
 	_wire.draw_polyline(pts, Color(0, 0, 0, 0.55), 6.0, true)
 	_wire.draw_polyline(pts, Color(0.62, 0.56, 0.44), 3.0, true)
-
-static func music_text() -> String:
-	return "Música: sí" if Sfx.music_on else "Música: no"
