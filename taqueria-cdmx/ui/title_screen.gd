@@ -21,7 +21,7 @@ var _sure := false        ## ya tocó una vez «Empezar de cero»
 var _t := 0.0
 var _veil := ColorRect.new()
 var _shade := TextureRect.new()
-var _logo := TextureRect.new()
+var _logo := Rotulo.new()
 var _wire := Control.new()
 var _star: Button
 var _tag: Label
@@ -49,11 +49,6 @@ func _ready() -> void:
 	tex.fill_to = Vector2(1.18, 1.06)
 	_shade.texture = tex
 	_shade.stretch_mode = TextureRect.STRETCH_SCALE
-	_logo.texture = preload("res://assets/ui/titulo.png")
-	_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_logo.size = Vector2(1180, 469) * 0.58
-	_logo.pivot_offset = _logo.size * 0.5
-	_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_logo)
 	_wire.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wire.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -141,6 +136,13 @@ func open(p_career: Career) -> void:
 	_arrange()
 	_t = 0.0
 
+## Dónde va el rótulo aquí; la pantalla de carga lo trae volando hasta este lugar.
+func logo_rect() -> Rect2:
+	return Rect2(EDGE - 24.0, 16.0, 610.0, Rotulo.height_for(610.0))
+
+func lend_logo(on: bool) -> void:
+	_logo.visible = not on
+
 func veil(k: float) -> void:
 	_veil.color.a = k
 
@@ -170,7 +172,7 @@ func _wire_at(x: float) -> float:
 	return lerpf(-14.0, 30.0, k) + SAG * 4.0 * k * (1.0 - k)
 
 func _arrange() -> void:
-	_logo.position = Vector2(EDGE - 12.0, 34)
+	_logo.fit(logo_rect())
 	_star.position = Vector2(size.x - EDGE - _star.size.x + 14.0, size.y - _star.size.y - 26.0)
 	_tag.size = Vector2(_star.size.x, 40)
 	_tag.position = Vector2(0, _star.size.y * 0.5 + 8)
@@ -191,12 +193,17 @@ func _process(dt: float) -> void:
 	_t += dt
 	_arrange()
 	_wire.queue_redraw()
-	# Entrada: el rótulo cae, las cartulinas se mecen; luego todo queda con brisa.
-	var inn := clampf(_t / 0.7, 0.0, 1.0)
-	_logo.scale = Vector2.ONE * (1.0 + 0.12 * pow(1.0 - inn, 3.0))
-	_logo.modulate.a = clampf(_t / 0.35, 0.0, 1.0)
-	_star.rotation = deg_to_rad(-6.0 + 1.6 * sin(_t * 1.1))
-	_star.scale = Vector2.ONE * (1.0 + 0.022 * sin(_t * 3.4)) * (0.94 if _star.button_pressed else 1.0)
+	if _logo.visible:                    # si no, el reloj lo lleva la pantalla de carga
+		Rotulo.clock += dt
+	# Entrada: la estrella brota, las cartulinas bajan por el cable y el disco entra rodando.
+	var pop := clampf((_t - 0.25) / 0.45, 0.0, 1.0)
+	_star.rotation = deg_to_rad(-6.0 + 1.6 * sin(_t * 1.1) - 40.0 * pow(1.0 - pop, 2.0))
+	_star.scale = Vector2.ONE * (1.0 + 2.7 * pow(pop - 1.0, 3.0) + 1.7 * pow(pop - 1.0, 2.0)) * (1.0 + 0.022 * sin(_t * 3.4)) * (0.94 if _star.button_pressed else 1.0)
+	for i in _cards.size():
+		_cards[i].position.y -= 260.0 * exp(-6.0 * maxf(_t - 0.12 * i, 0.0))
+	var roll := 420.0 * exp(-5.0 * _t)
+	for c: Control in [_disc, _disc_button, _next]:
+		c.position.x -= roll
 	for i in _cards.size():
 		_cards[i].rotation = deg_to_rad(2.2 * sin(_t * 1.25 + i * 1.9) + 16.0 * exp(-_t * 1.6) * sin(_t * 5.0 + i))
 	if Sfx.music_on:

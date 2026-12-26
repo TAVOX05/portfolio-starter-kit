@@ -14,12 +14,13 @@ func _initialize() -> void:
 	if a.size() > 1:
 		_todo = Array(a[1].split(","))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://partida.json"))
+	(load("res://ui/loading_screen.gd") as GDScript).set("plain", true)
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 
 func _process(_dt: float) -> bool:
 	if main.curtain.visible:
-		if Time.get_ticks_msec() < 55000:      # sin GPU los pipelines tardan: sin esperarlos, la comida sale negra
+		if Time.get_ticks_msec() < 55000 and not main.curtain.leaving():      # sin GPU los pipelines tardan: sin esperarlos, la comida sale negra
 			main._calm = 0.0
 			main._warm = minf(main._warm, 5.0)
 		return false

@@ -11,6 +11,7 @@ var _wait := 0
 var _bad := false
 
 func _initialize() -> void:
+	(load("res://ui/loading_screen.gd") as GDScript).set("plain", true)
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 

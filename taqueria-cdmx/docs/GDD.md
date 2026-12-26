@@ -1,8 +1,10 @@
-# La Última y Nos Vamos: documento de diseño
+# Tacos el Paisa: documento de diseño
 
 Arcade de puesto de tacos de la Ciudad de México para Android 12+. Godot 4.7.2, renderer Mobile (Vulkan), GDScript y Godot Shading Language. Los números de este documento son los que usa el juego; viven en `data/*.json` y se pueden cambiar sin tocar código.
 
 ![El puesto en el motor](captura-puesto.png)
+
+**Nombre.** Dentro del juego y en el teléfono es «Tacos el Paisa». «Simulador» va solo en la ficha de la tienda. Google Play acepta [30 caracteres](https://support.google.com/googleplay/android-developer/answer/9859152) y «Tacos el Paisa: Simulador de Taquería» tiene 37: cabe «Tacos el Paisa: Simulador» (25) y lo demás va en la descripción corta (80). «La última y nos vamos» sigue siendo la apuesta del bote al cerrar.
 
 ## 1. Investigación Taquera CDMX
 
@@ -100,6 +102,10 @@ Todo se juega con toques. Cada toque sabe a qué plato va: usa los pedidos pendi
 **Avance del pedido.** Abajo de cada plato, una barra con el color de su cliente: cuántos tacos van, un tramo por taco que se llena con la tortilla, la carne y la verdura, y un punto por cada salsa, limón o refresco. Completo se pone verde y dice «¡Listo! Tócalo». Lo calcula `TacoQueue.progress`.
 
 **Refrescos.** Desde el día 2, unos cuatro de cada diez clientes piden de cola, toronja o manzana. Suman $22 al pedido, también multiplicados. El Chalán los sirve solo.
+
+**Pantalla de carga.** Es lo primero que se ve y ya es parte del puesto. El rótulo baja colgado de sus cadenas y rebota; las letras de «Paisa» caen una por una sacando chispas (la «i» es un trompo que gira), se abre el listón «Tacos el», cae la piña y prenden los focos en fila. La barra de avance es un quemador: cada boquilla que prende es carga de verdad, no un adorno. Atrás está el puesto desenfocado, con humo y chispas. Al terminar, el fondo se enfoca hasta empatar con la primera toma del inicio y el rótulo vuela a su lugar, sin corte.
+
+Son dos escenas que se ven como una: `scenes/boot.tscn` pesa casi nada, sale enseguida y lee el juego en otro hilo; `scenes/main.tscn` sigue con la misma pantalla mientras compila los shaders. Comparten reloj (`Rotulo.clock`) y avance (`LoadingScreen.shown`). `tests/boot.gd` revisa que la barra nunca retroceda y que el rótulo aterrice exacto.
 
 **Inicio y pausa.** El juego abre como una película de la taquería: seis tomas lentas que se van turnando (la calle con la clientela de espaldas, el taquero picando, las caras del otro lado de la barra, el trompo, la choricera y la esquina). Están en `view/cinema.gd` y son el puesto de verdad, no un video. Encima va el rótulo pintado, una cartulina de estrella que dice «¡Pásele!» y abre el puesto, y otras colgadas con pinzas de un cable: «Aprende a taquear», «Ya me voy» y, con partida empezada, «Empezar de cero», con doble toque. La música es un disco que gira: al tocar el nombre de la canción se apaga y «Otra rola» cambia. El botón de pausa está abajo a la izquierda; detiene todo y permite cambiar ayuda y música o volver al inicio. El turno a medias no cuenta.
 
@@ -216,7 +222,7 @@ El aprendiz se quedó sin estrella en 8 de 96 turnos: ya se puede perder un día
 
 ### Materiales
 
-Todo es PBR metálico-rugoso con albedo, normal y ORM (oclusión en R, rugosidad en G, metálico en B). El acero, el asfalto, la banqueta, la pared y la tela usan materiales CC0 de ambientCG; carne, trompo, tortilla, salsa, madera, lona y lámina son procedurales. Ocho shaders propios:
+Todo es PBR metálico-rugoso con albedo, normal y ORM (oclusión en R, rugosidad en G, metálico en B). El acero, el asfalto, la banqueta, la pared y la tela usan materiales CC0 de ambientCG; carne, trompo, tortilla, salsa, madera, lona y lámina son procedurales. Once shaders propios:
 
 | Shader | Qué resuelve |
 |---|---|
@@ -227,6 +233,7 @@ Todo es PBR metálico-rugoso con albedo, normal y ORM (oclusión en R, rugosidad
 | `vapor` | Humo suave que cambia con la humedad y la lluvia |
 | `asfalto_mojado` | Charcos que reflejan la luz del poste |
 | `lluvia` | Gotas por GPU, sin partículas de CPU |
+| `cortina`, `lumbre` y `brillo` | La pantalla de carga: fondo desenfocado con humo y chispas, el quemador que marca el avance y el reflejo que cruza las letras |
 | `plastico` | El plástico de la vaporera: pliegues con brillo, gotas y cómo se pela al destapar |
 
 **Carne picada.** En las fotos no hay cubitos iguales: hay migajas y trozos de hasta centímetro y medio, revueltos con hebras desgarradas, gordito claro y orillas tostadas. Aquí son dos mallas, `Trozo` y `Hebra`, y cada carne tiene su mezcla en `CUT` (`view/puesto_view.gd`): la cabeza y el pastor son casi pura hebra; la lengua y la longaniza, casi puro trozo.
@@ -325,9 +332,9 @@ Curva de rugosidad: 0.22 en la manteca, 0.35 al dorar, 0.85 en carbón.
 
 | Concepto | Límite | Medido |
 |---|---|---|
-| Draw calls por cuadro | 120 | **114** con gente llegando y yéndose, 109 en el turno, 28 con el perro, 100 en la toma más cargada |
-| Triángulos por cuadro, con pasadas de sombra | 300 000 | **276 943** en la toma más cargada, 266 096 en el turno |
-| Memoria de texturas | 120 MB | **118 MB** |
+| Draw calls por cuadro | 120 | **115** con gente llegando y yéndose, 109 en el turno, 28 con el perro, 100 en la toma más cargada |
+| Triángulos por cuadro, con pasadas de sombra | 300 000 | **277 113** en la toma más cargada, 266 914 en el turno |
+| Memoria de texturas | 120 MB | **116 MB** |
 | Memoria de video total | 200 MB | **124.3 MB** (medido en la 0.5) |
 | Cuadros por segundo | 60 | **Sin medir en teléfono** |
 
@@ -337,7 +344,7 @@ Medido en Godot 4.7.2 con el renderer Mobile a 1600x720, puesto lleno y cuatro c
 - **LOD:** los genera el importador de Godot; la gente usa `lod_bias` 0.35 y solo la ropa echa sombra. Los trastes chicos de la mesa no se dibujan desde la calle.
 - **Texturas:** ASTC 4x4 (8 bpp) en lo que se ve de cerca: carne, trompo, tortilla, madera y salsa. ETC2 en el entorno. **Godot no exporta ASTC 6x6**, solo 4x4 y 8x8; ETC2 RGB (4 bpp) queda casi igual de ligero que 6x6 (3.56 bpp).
 - **Ritmo estable:** `scenes/ritmo.gd` topa el 3D a 1080 líneas y baja la resolución interna a 85 % y 72 % si el cuadro no llega. La interfaz sigue nítida.
-- **Sin tirones de shaders:** el exportador los precompila (Shader Baker) y una cortina de carga de al menos 4 s dibuja un puesto lleno antes de empezar. Mientras un pipeline compila, Godot pinta con un shader genérico que en Vulkan por software deja la comida negra; hay que revisar en teléfono que la cortina alcance a taparlo.
+- **Sin tirones de shaders:** el exportador los precompila (Shader Baker) y detrás de la pantalla de carga, durante al menos 4 s, se dibuja un puesto lleno antes de empezar. Mientras un pipeline compila, Godot pinta con un shader genérico que en Vulkan por software deja la comida negra; hay que revisar en teléfono que la cortina alcance a taparlo.
 
 ### `export_presets.cfg`
 
@@ -353,7 +360,7 @@ custom_features=""
 export_filter="all_resources"
 include_filter="data/*.json"
 exclude_filter="tests/*, tools/*, docs/*"
-export_path="build/la-ultima-y-nos-vamos.apk"
+export_path="build/tacos-el-paisa.apk"
 patches=PackedStringArray()
 encryption_include_filters=""
 encryption_exclude_filters=""
@@ -377,10 +384,10 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=10
-version/name="0.8.0"
+version/code=11
+version/name="0.9.0"
 package/unique_name="mx.barrio.laultimaynosvamos"
-package/name="La Última y Nos Vamos"
+package/name="Tacos el Paisa"
 package/signed=true
 package/app_category=2
 package/retain_data_on_uninstall=false
@@ -436,9 +443,9 @@ taqueria-cdmx/
 │   ├── dog_chase.gd            El perro: zigzag, jicarazos y puntería
 │   └── career.gd               Dinero, estrellas, récords, mejoras, guardado
 ├── view/                       puesto_view, layout, swarm, material_lib, touch_input, person, cinema, dog_scene
-├── ui/                         hud, score_bar, juice (monedas y letreros), chase_view, title, next_list, bubble, coach, overlay, shop, upgrade_icon, result
+├── ui/                         hud, score_bar, juice (monedas y letreros), chase_view, loading_screen, rotulo, title, next_list, bubble, coach, overlay, shop, upgrade_icon, result
 ├── autoload/sfx.gd             Mezcla diegética y música
-├── scenes/                     main.tscn, puesto.tscn, ritmo.gd
+├── scenes/                     boot.tscn (arranque), main.tscn, puesto.tscn, ritmo.gd
 ├── shaders/                    9 .gdshader
 ├── assets/                     models, textures, ui, audio, music, fonts, icon
 ├── tools/                      Generadores: Blender (puesto y gente), texturas, letreros, audio
@@ -457,7 +464,7 @@ Main (Node, main.gd)
 ├── Tacto (Node, touch_input.gd)
 └── Capa (CanvasLayer)
     ├── Hud, Mejoras, Resultado, Inicio
-    └── Cortina (precompila shaders)
+    └── Cortina (pantalla de carga; atrás se compilan los shaders)
 ```
 
 ### Gestor de pedidos (`core/shift.gd`, extracto)
@@ -623,6 +630,7 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 | **Atorado.** Con ingredientes sin límite, la vaporera abierta se secaba y ya no salía nada bueno | Se tapa sola antes de resecar la carne |
 | **Realismo.** La cabeza estaba en una olla con tapa y la carne picada eran cubitos iguales | Charola con plástico y mezcla de trozos, hebras y gordito, comparadas con fotos |
 | **Desperdicio.** Un toque sacaba siempre una tortilla aunque nadie la pidiera, y luego se cobraba quemada | Sale justo lo que lleva el pedido |
+| **Primera impresión.** La carga era un título quieto sobre negro, y salía hasta que ya se había leído casi todo el juego | Escena de arranque ligera, rótulo animado y quemador que marca el avance real |
 | **Genérico.** El inicio era una lista de botones sobre fondo oscuro y los clientes no tenían cara | Tomas del puesto vivo con gente de verdad, rótulo pintado y cartulinas colgadas |
 
 ## 6. Hoja de Ruta hacia el APK (Vertical Slice)

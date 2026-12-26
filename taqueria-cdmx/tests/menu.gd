@@ -23,7 +23,7 @@ func _process(dt: float) -> bool:
 	var sfx: Node = root.get_node("Sfx")
 	match _step:
 		0:
-			if main.title.visible and sfx._music.playing:
+			if main.title.visible and not main.curtain.visible and sfx._music.playing:
 				if main.view.get_viewport().get_camera_3d() != main.cinema or not main.view._crew.visible:
 					return _bad("el inicio no trae sus tomas ni su taquero")
 				var heard := {}

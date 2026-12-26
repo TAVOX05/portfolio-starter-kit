@@ -10,13 +10,14 @@ config_version=5
 
 [application]
 
-config/name="La Última y Nos Vamos"
+config/name="Tacos el Paisa"
 config/description="Simulador de puesto de tacos en la CDMX"
-config/version="0.8.0"
-run/main_scene="res://scenes/main.tscn"
+config/version="0.9.0"
+run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 boot_splash/bg_color=Color(0.03, 0.03, 0.035, 1)
-boot_splash/show_image=false
+boot_splash/stretch_mode=4
+boot_splash/image="res://assets/ui/arranque.png"
 config/icon="res://icon.png"
 
 [autoload]

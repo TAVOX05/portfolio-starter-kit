@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Pinta los letreros: el rótulo del título, la barda, la cenefa de la lona, las cartulinas, la pinza y el disco.
-Uso: python3 tools/make_signs.py carpeta_con_ttf   (shrikhand.ttf y permanent-marker.ttf)
+Uso: python3 tools/make_signs.py carpeta_con_ttf   [titulo,barda,…] [muestra.png]   (shrikhand.ttf y permanent-marker.ttf)
 Necesita pillow y numpy."""
 import os, sys
 import numpy as np
@@ -38,18 +38,102 @@ def paint(im, strength=.10, seed=1):
     a = np.asarray(im).astype(float); w, h = im.size; s = np.asarray(Image.fromarray((np.random.default_rng(seed).random((h, max(2, w // 60))) * 255).astype("uint8")).resize((w, h), Image.BICUBIC)).astype(float) / 255
     a[..., :3] *= 1 - strength + 2 * strength * (.5 * s + .5 * cloud(w, h, 90, seed))[..., None]; return Image.fromarray(a.clip(0, 255).astype("uint8"), im.mode)
 
+def esmalte(m, f_ramp, block, depth, line, lw, shine="fff7d0"):
+    """Lo mismo que `rotulo`, pero en dos piezas: atrás (sombra y contorno) y cara. El juego las mueve por separado."""
+    w, h = m.size; grow = lambda im, r: im.filter(ImageFilter.GaussianBlur(r * .55)).point(lambda v: min(255, max(0, int((v - 18) * 6))))
+    e = np.asarray(grow(m, lw)); blk = np.zeros((h, w), "uint8")
+    for i in range(depth + 1): blk = np.maximum(blk, np.roll(np.roll(e, i, 0), int(i * .7), 1))
+    back = Image.new("RGBA", (w, h), (0, 0, 0, 0)); sh = Image.fromarray(blk).filter(ImageFilter.GaussianBlur(16)); back.paste(Image.new("RGBA", (w, h), (0, 0, 0, 255)), (8, 18), sh.point(lambda v: int(v * .6)))
+    back.paste(ramp((w, h), block).convert("RGBA"), (0, 0), Image.fromarray(blk)); back.paste(Image.new("RGBA", (w, h), rgb(line) + (255,)), (0, 0), Image.fromarray(e))
+    face = Image.new("RGBA", (w, h), (0, 0, 0, 0)); face.paste(f_ramp.convert("RGBA"), (0, 0), m)
+    k = max(3, lw // 2); inner = m.filter(ImageFilter.MinFilter(2 * (k // 2) + 5)); hi = ImageChops.subtract(inner, ImageChops.offset(inner, k, k)); lo = ImageChops.subtract(inner, ImageChops.offset(inner, -k, -k))
+    face.paste(Image.new("RGBA", (w, h), (120, 20, 10, 255)), (0, 0), lo.point(lambda v: int(v * .35))); face.paste(Image.new("RGBA", (w, h), rgb(shine) + (255,)), (0, 0), hi.point(lambda v: int(v * .92))); return back, face
+
 def titulo():
-    K = 2; big = rotulo("La Última", font("shrikhand", 205 * K), [(0, "fff04a"), (.42, "ffd21f"), (.55, "ff9a1a"), (1, "f0301c")], [(0, "12306e"), (1, "0a1c46")], 20 * K, "14100e", 9 * K, bend=-26 * K)
-    small = rotulo("y Nos Vamos", font("shrikhand", 104 * K), [(0, "ffffff"), (.6, "fff3d6"), (1, "ffd9a0")], [(0, "7a0f34"), (1, "520a24")], 9 * K, "14100e", 6 * K, "ffffff")
-    W, H = max(big.width, small.width) + 160 * K, 470 * K; c = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    # listón rosa mexicano detrás del segundo renglón
-    y = 292 * K; x0, x1 = 118 * K, 118 * K + small.width - 60 * K; h = 128 * K; d = ImageDraw.Draw(c)
-    for s in (1, -1):
-        e = x0 if s > 0 else x1; d.polygon([(e + s * 34 * K, y + 24 * K), (e - s * 74 * K, y + 32 * K), (e - s * 40 * K, y + 32 * K + h / 2), (e - s * 80 * K, y + 32 * K + h), (e + s * 34 * K, y + h + 20 * K)], fill=rgb("9c1246") + (255,), outline=rgb("14100e") + (255,), width=4 * K)
-    d.polygon([(x0, y), (x1, y - 6 * K), (x1, y + h - 2 * K), (x0, y + h)], fill=rgb("ee1f6e") + (255,), outline=rgb("14100e") + (255,), width=5 * K)
-    for o in (11, h / K - 15): d.line([(x0 + 12 * K, y + o * K), (x1 - 12 * K, y + (o - 5) * K)], fill=rgb("ffd21f") + (255,), width=3 * K)
-    c.alpha_composite(big, (0, 0)); c.alpha_composite(small, (62 * K, y + h // 2 - small.height // 2 - 4 * K))
-    c = paint(c, .07).rotate(4, Image.BICUBIC, expand=True); c = c.crop(c.getbbox()); w = 1180; c.resize((w, c.height * w // c.width), Image.LANCZOS).save(f"{UI}/titulo.png"); print("titulo", w, c.height * w // c.width)
+    """El rótulo «Tacos el Paisa» por piezas: placa con focos, listón, letras, trompo (la «i») y piña. Todo a un atlas."""
+    import json
+    K = 2; W, H = 1200, 620; piezas = {}; crudas = {}; focos = []; big = font("shrikhand", 322 * K); base = 506; ink = "1a0d0a"
+    def add(name, im, x, y):           # x, y: esquina de `im` en el rótulo, a escala 1
+        b = im.getbbox(); im = im.crop(b); crudas[name] = (im, x * K + b[0], y * K + b[1]); im = im.resize((max(1, im.width // K), max(1, im.height // K)), Image.LANCZOS); piezas[name] = (im, x + b[0] / K, y + b[1] / K)
+    # --- placa: lámina esmaltada con rayos y marco crema
+    x0, y0, x1, y1 = 44, 120, 1156, 576; pw, ph = x1 - x0, y1 - y0; pad = 40; w, h = (pw + 2 * pad) * K, (ph + 2 * pad) * K; c = Image.new("RGBA", (w, h), (0, 0, 0, 0)); box = lambda g: (int((pad + g) * K), int((pad + g) * K), int((pad + pw - g) * K), int((pad + ph - g) * K))
+    m = Image.new("L", (w, h), 0); ImageDraw.Draw(m).rounded_rectangle(box(0), 78 * K, fill=255); c.paste(Image.new("RGBA", (w, h), (0, 0, 0, 255)), (0, 14 * K), m.filter(ImageFilter.GaussianBlur(11 * K)).point(lambda v: int(v * .7)))
+    d = ImageDraw.Draw(c); d.rounded_rectangle((box(0)[0], box(0)[1] + 9 * K, box(0)[2], box(0)[3] + 9 * K), 78 * K, fill=rgb("5a0d12") + (255,)); c.paste(ramp((w, h), [(0, "fff3cf"), (.5, "f4dca4"), (1, "d9b36c")]).convert("RGBA"), (0, 0), m)
+    d.rounded_rectangle(box(0), 78 * K, outline=rgb(ink) + (255,), width=4 * K); d.rounded_rectangle(box(37), 46 * K, fill=rgb(ink) + (255,))
+    m = Image.new("L", (w, h), 0); ImageDraw.Draw(m).rounded_rectangle(box(42), 42 * K, fill=255); yy, xx = np.mgrid[0:h, 0:w].astype(float); cx, cy = w / 2, h * .62; a = np.arctan2(yy - cy, xx - cx); r = np.hypot((xx - cx) / w, (yy - cy) / h); ray = (.5 + .5 * np.tanh(9 * np.sin(a * 14)))[..., None]
+    col = np.array(rgb("b0101f")) * (1 - ray) + np.array(rgb("d32a20")) * ray; col = col + np.exp(-(r / .30) ** 2)[..., None] * np.array([48, 58, 14]); col *= (1.06 - .75 * r ** 1.5)[..., None]; c.paste(Image.fromarray(col.clip(0, 255).astype("uint8")).convert("RGBA"), (0, 0), m)
+    d.rounded_rectangle(box(50), 36 * K, outline=rgb("ffcf3a") + (255,), width=3 * K); add("placa", paint(c, .06, 3), x0 - pad, y0 - pad)
+    # focos sobre el marco, repartidos parejo por la orilla
+    g, R = 18.5, 78 - 18.5; L, T, RR, B = x0 + g, y0 + g, x1 - g, y1 - g; pts = []
+    for (ax, ay, a0) in ((RR - R, T + R, -90), (RR - R, B - R, 0), (L + R, B - R, 90), (L + R, T + R, 180)): pts += [(ax + R * np.cos(np.radians(a0 + q)), ay + R * np.sin(np.radians(a0 + q))) for q in range(0, 91, 3)]
+    pts.append(pts[0]); pts = np.array(pts); acc = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]; n = 51
+    for i in range(n): q = acc[-1] * i / n; focos.append([round(float(np.interp(q, acc, pts[:, 0])), 1), round(float(np.interp(q, acc, pts[:, 1])), 1)])
+    # --- letras de «Pa·sa»: la «i» es un trompo
+    x = 112.0; letters = []; fill = [(0, "fff56a"), (.34, "ffe02a"), (.56, "ffab1c"), (1, "f2401c")]; done = {}
+    for ch in "Paisa":
+        if ch == "i": letters.append(["i", round(x + 72, 1), base]); x += 160; continue
+        adv = big.getlength(ch) / K
+        if ch not in done:
+            b = big.getbbox(ch, anchor="ls"); q = 60 * K; m = Image.new("L", (b[2] - b[0] + 2 * q, b[3] - b[1] + 2 * q), 0); ImageDraw.Draw(m).text((q - b[0], q - b[1]), ch, font=big, fill=255, anchor="ls"); k = 322 * K; o = np.asarray(ramp((m.width, k), fill)); top = q - b[1] - int(.74 * k); rr = np.zeros((m.height, m.width, 3), "uint8"); idx = np.clip(np.arange(m.height) - top, 0, k - 1); rr = o[idx]
+            bk, fc = esmalte(m, Image.fromarray(rr), [(0, "123a7c"), (1, "081a44")], 22 * K, ink, 10 * K); done[ch] = 1
+            add(ch + "0", bk, b[0] / K - q / K, b[1] / K - q / K); add(ch + "1", paint(fc, .06, ord(ch)), b[0] / K - q / K, b[1] / K - q / K)
+        letters.append([ch, round(x, 1), base]); x += adv - 4
+    print("ancho de Paisa", x)
+    # --- el trompo: capas de carne que se mueven solas en el juego; origen abajo al centro
+    hh, tw = 182, 80; q = 60; w, h = (2 * tw + 2 * q) * K, (hh + 2 * q) * K; m = Image.new("L", (w, h), 0); d = ImageDraw.Draw(m); X = lambda v: (tw + q + v) * K; Y = lambda v: (hh + q + v) * K; caps = 9; wid = lambda u: 34 + 46 * np.sin(np.clip(u * 1.02 + .08, 0, 1) * np.pi * .56) ** 1.1 - 10 * max(0, u - .82) / .18   # u: 0 abajo, 1 arriba
+    layer = Image.new("RGB", (w, h), rgb("5e130c")); ld = ImageDraw.Draw(layer)
+    a = np.asarray(layer).astype(float).copy(); yy, xx = np.mgrid[0:h, 0:w].astype(float); gx, gy = xx / K - tw - q, yy / K - hh - q; mk = np.zeros((h, w), bool); veta = cloud(w, h, 60, 21)
+    for i in range(caps):
+        u0, u1 = i / caps, (i + 1) / caps; y_b, y_t = -14 - (hh - 14) * u0, -14 - (hh - 14) * u1; ww = wid((u0 + u1) / 2) + (4 if i % 2 else -1); r1, r2 = rng.uniform(0, 6, 2)
+        up = y_t + 1.6 * np.sin(gx * .11 + r1) + 1.2 * np.sin(gx * .27 + r2); dn = y_b + 1.6 * np.sin(gx * .11 + r2); v = np.clip((gy - up) / (dn - up), 0, 1); edge = ww * (1 - .16 * np.abs(2 * v - 1) ** 3); inn = (gy >= up - 1) & (gy <= dn + 1) & (np.abs(gx) <= edge); mk |= inn
+        k_ = gx / ww; li = .34 + .78 * np.exp(-((k_ + .30) / .42) ** 2) + .30 * np.exp(-((k_ - .92) / .16) ** 2); li = li * (1.12 - .62 * v ** 2.2) * (.80 + .34 * veta); hot = np.clip(li, 0, 1.25)[..., None]
+        c_ = np.where(hot < .62, np.array(rgb("5a120a")) + (np.array(rgb("cf4312")) - np.array(rgb("5a120a"))) * hot / .62, np.array(rgb("cf4312")) + (np.array(rgb("ffb648")) - np.array(rgb("cf4312"))) * (hot - .62) / .55); c_ = np.where((v < .16)[..., None] & (hot > .7), np.array(rgb("ffe0a0")), c_); c_ = np.where((v > .90)[..., None], np.array(rgb("43100a")), c_); a = np.where(inn[..., None], c_, a)
+    layer = Image.fromarray(a.clip(0, 255).astype("uint8")); ld = ImageDraw.Draw(layer); m = Image.fromarray((mk * 255).astype("uint8")); d = ImageDraw.Draw(m)
+    d.rounded_rectangle((X(-46), Y(-14), X(46), Y(0)), 6 * K, fill=255); ld.rectangle((X(-60), Y(-13), X(60), Y(6)), fill=rgb("cfd6dc")); ld.rectangle((X(-60), Y(-6), X(60), Y(6)), fill=rgb("7f8a93"))
+    bk, fc = esmalte(m, layer, [(0, "123a7c"), (1, "081a44")], 22 * K, ink, 10 * K, "ffe2a0"); add("i0", bk, -tw - q, -hh - q); add("i1", fc, -tw - q, -hh - q)
+    # --- la piña, que hace de punto
+    w, h = 220 * K, 220 * K; m = Image.new("L", (w, h), 0); d = ImageDraw.Draw(m); layer = Image.new("RGB", (w, h), rgb("2f9e3f")); ld = ImageDraw.Draw(layer); P = lambda a, b: ((110 + a) * K, (150 + b) * K)
+    for a, l in ((-62, 40), (62, 40), (-38, 54), (38, 54), (-16, 64), (16, 64), (0, 70)):
+        t = np.radians(a); tip = P(l * np.sin(t), -28 - l * np.cos(t)); nx, ny = np.cos(t) * 9, np.sin(t) * 9; poly = [P(-nx, -26 - ny), tip, P(nx, -26 + ny)]; d.polygon(poly, fill=255); ld.polygon(poly, fill=rgb("35b24a" if a < 1 else "1f7f36")); ld.line([P(0, -26), tip], fill=rgb("176a2b"), width=2 * K)
+    d.ellipse((*P(-40, -40), *P(40, 36)), fill=255); e = Image.new("L", (w, h), 0); ImageDraw.Draw(e).ellipse((*P(-40, -40), *P(40, 36)), fill=255); yy, xx = np.mgrid[0:h, 0:w].astype(float); gx, gy = (xx / K - 110) / 40, (yy / K - 148) / 38; z = np.sqrt(np.clip(1 - gx ** 2 - gy ** 2, 0, 1)); li = np.clip(.45 + .5 * (-gx * .5 - gy * .6 + z * .6), 0, 1.15)[..., None]; cross = np.minimum(np.abs(np.sin((gx + gy) * 6.5)), np.abs(np.sin((gx - gy) * 6.5)))[..., None]
+    pc = np.array([255, 196, 40]) * (.45 + .6 * li) * (.62 + .38 * np.clip(cross * 5, 0, 1)); layer.paste(Image.fromarray(pc.clip(0, 255).astype("uint8")), (0, 0), e)
+    bk, fc = esmalte(m, layer, [(0, "123a7c"), (1, "081a44")], 14 * K, ink, 9 * K); add("o0", bk, -110, -186); add("o1", fc, -110, -186)
+    # --- listón con «Tacos el»
+    f = font("shrikhand", 128 * K); t = "Tacos el"; b = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), t, font=f, anchor="ls"); tw = b[2] - b[0]; rh = 142 * K; ex = 96 * K; pad = 30 * K; w, h = tw + 2 * ex + 2 * pad + 50 * K, rh + 2 * pad + 90 * K; c = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(c); lx, rx = pad + ex, w - pad - ex; y = pad + 20 * K
+    for s_ in (1, -1):
+        e0 = lx if s_ > 0 else rx; tail = [(e0 + s_ * 40 * K, y + 26 * K), (e0 - s_ * 88 * K, y + 34 * K), (e0 - s_ * 50 * K, y + 34 * K + rh / 2), (e0 - s_ * 92 * K, y + 34 * K + rh), (e0 + s_ * 40 * K, y + rh + 22 * K)]; d.polygon(tail, fill=rgb("8e0f43") + (255,)); d.line(tail + [tail[0]], fill=rgb(ink) + (255,), width=5 * K, joint="curve"); d.polygon([(e0, y + rh), (e0 + s_ * 40 * K, y + rh), (e0 + s_ * 40 * K, y + rh + 22 * K)], fill=rgb("4c0522") + (255,))
+    face = ramp((w, h), [(0, "ff4f96"), (.45, "f0236f"), (.8, "c9155a"), (1, "c9155a")]).convert("RGBA"); m = Image.new("L", (w, h), 0); ImageDraw.Draw(m).rectangle((lx, y, rx, y + rh), fill=255); sh = m.filter(ImageFilter.GaussianBlur(8 * K)); c.paste(Image.new("RGBA", (w, h), (0, 0, 0, 255)), (0, 8 * K), sh.point(lambda v: int(v * .55))); c.paste(face, (0, 0), m); d.rectangle((lx, y, rx, y + rh), outline=rgb(ink) + (255,), width=5 * K)
+    for o in (12, 130): d.line([(lx + 8 * K, y + o * K), (rx - 8 * K, y + o * K)], fill=rgb("ffd21f") + (255,), width=3 * K)
+    m = Image.new("L", (w, h), 0); ImageDraw.Draw(m).text(((w - tw) // 2 - b[0] - 4 * K, y + 109 * K), t, font=f, fill=255, anchor="ls"); bk, fc = esmalte(m, ramp((w, h), [(0, "ffffff"), (.55, "fffaf0"), (.75, "ffdf9e"), (1, "ffdf9e")]), [(0, "6e0a32"), (1, "3f041c")], 11 * K, ink, 7 * K, "ffffff"); c.alpha_composite(bk); c.alpha_composite(fc); add("liston", paint(c, .05, 7), 150, 0)
+    # --- foco apagado, foco prendido, resplandor y eslabón
+    N = 40 * K; yy, xx = (np.mgrid[0:N, 0:N] - N / 2 + .5) / (N / 2); r = np.hypot(xx, yy); ball = np.clip((.60 - r) * 14, 0, 1); rim = np.clip((.82 - r) * 14, 0, 1); hl = np.exp(-(((xx + .2) ** 2 + (yy + .22) ** 2) / .025))
+    def foco(core, edge): col = np.array(core) * np.clip(1 - (r / .62) ** 2, 0, 1)[..., None] + np.array(edge) * np.clip((r / .62) ** 2, 0, 1)[..., None] + 200 * hl[..., None]; col = col * ball[..., None] + np.array([70, 42, 20]) * (1 - ball[..., None]); return Image.fromarray(np.dstack([col.clip(0, 255), rim * 255]).astype("uint8"))
+    add("foco0", foco((150, 104, 58), (92, 56, 28)), 0, 0); add("foco1", foco((255, 252, 226), (255, 196, 74)), 0, 0)
+    N = 128 * K; yy, xx = (np.mgrid[0:N, 0:N] - N / 2 + .5) / (N / 2); r = np.hypot(xx, yy); g = (np.exp(-(r / .22) ** 2) * .55 + np.exp(-(r / .46) ** 2) * .45) * np.clip((1 - r) * 3, 0, 1); im = Image.fromarray(np.dstack([np.full_like(g, 255), 170 + 70 * g, 70 + 130 * g, g * 255]).astype("uint8")).resize((128, 128), Image.LANCZOS); piezas["luz"] = (im, 0, 0)
+    c = Image.new("RGBA", (30 * K, 46 * K), (0, 0, 0, 0)); d = ImageDraw.Draw(c); d.rounded_rectangle((5 * K, 3 * K, 25 * K, 43 * K), 10 * K, outline=rgb("2b2622") + (255,), width=8 * K); d.rounded_rectangle((7 * K, 5 * K, 23 * K, 41 * K), 8 * K, outline=rgb("b9ad98") + (255,), width=4 * K); add("eslabon", c, 0, 0)
+    # --- atlas por renglones
+    AW, x, y, row = 2048, 4, 4, 0; at = {}; order = sorted(piezas, key=lambda n: -piezas[n][0].height)
+    for n in order:
+        im = piezas[n][0]
+        if x + im.width + 4 > AW: x, y, row = 4, y + row + 8, 0
+        at[n] = [x, y, im.width, im.height, round(piezas[n][1], 1), round(piezas[n][2], 1)]; x += im.width + 8; row = max(row, im.height)
+    AH = (y + row + 4 + 3) // 4 * 4; atlas = Image.new("RGBA", (AW, AH), (0, 0, 0, 0))
+    for n in order: atlas.paste(piezas[n][0], (at[n][0], at[n][1]))
+    atlas.save(f"{UI}/titulo.png"); json.dump({"ancho": W, "alto": H, "piezas": at, "letras": letters, "focos": focos}, open(f"{HERE}/data/titulo.json", "w"), ensure_ascii=False, separators=(",", ":")); print("titulo", atlas.size)
+    # ícono: el trompo del rótulo sobre los rayos. El de Android va en dos capas; el centro (66 %) siempre se ve
+    N = 1024; yy, xx = (np.mgrid[0:N, 0:N] - N / 2 + .5) / (N / 2); r = np.hypot(xx, yy); ray = (.5 + .5 * np.tanh(14 * np.sin(np.arctan2(yy - .15, xx) * 10)))[..., None]; col = np.array(rgb("b0101f")) * (1 - ray) + np.array(rgb("e0381f")) * ray
+    col = (col + np.exp(-(r / .55) ** 2)[..., None] * np.array([60, 120, 34])) * (1.05 - .42 * r[..., None] ** 2); fondo = Image.fromarray(col.clip(0, 255).astype("uint8")).convert("RGBA")
+    fig = Image.new("RGBA", (900, 900), (0, 0, 0, 0))
+    for n, dy in (("i0", 0), ("i1", 0), ("o0", -192 * K), ("o1", -192 * K)): im, ax, ay = crudas[n]; fig.alpha_composite(im, (int(450 + ax), int(760 + ay + dy)))
+    fig = fig.crop(fig.getbbox()); IC = f"{HERE}/assets/icon"
+    def capa(lado, alto, base_=None): c = base_.resize((lado, lado), Image.LANCZOS) if base_ else Image.new("RGBA", (lado, lado), (0, 0, 0, 0)); g = fig.resize((int(fig.width * alto / fig.height), int(alto)), Image.LANCZOS); c.alpha_composite(g, ((lado - g.width) // 2 + int(lado * .012), (lado - g.height) // 2 + int(lado * .01))); return c
+    capa(512, 440, fondo).convert("RGB").save(f"{HERE}/icon.png"); capa(192, 165, fondo).save(f"{IC}/icon_192.png"); capa(432, 262).save(f"{IC}/adaptive_fg_432.png"); fondo.resize((432, 432), Image.LANCZOS).convert("RGB").save(f"{IC}/adaptive_bg_432.png")
+    # muestra armada, para revisar sin abrir el juego
+    if len(sys.argv) > 3:
+        o = Image.new("RGBA", (W, H), rgb("20242c") + (255,)); put = lambda n, X, Y: o.alpha_composite(piezas[n][0], (max(0, int(X + piezas[n][1])), max(0, int(Y + piezas[n][2]))))
+        put("placa", 0, 0); [put("foco1", fx - 20, fy - 20) for fx, fy in focos]
+        for k in "01": [put(c_ + k, lx_, ly_) for c_, lx_, ly_ in letters]
+        ix = letters[2][1]; [put("o" + k, ix, base - 192) for k in "01"]; put("liston", 0, 0); o.save(sys.argv[3])
 
 def barda():
     """Pared del local: guardapolvo de color y rótulos deslavados."""
@@ -58,12 +142,12 @@ def barda():
     put(rotulo("Tacos", font("shrikhand", 270), [(0, "f7d02a"), (.5, "f0921e"), (1, "c8231c")], [(0, "173a7a"), (1, "102a58")], 20, "1a1512", 9, bend=-24, float_=False), 1040, 190)
     put(rotulo("suadero · tripa", font("shrikhand", 66), [(0, "b3202a"), (1, "8c141e")], [(0, "e8d9b0"), (1, "e8d9b0")], 0, "f4e8c8", 5, float_=False), 330, 130); put(rotulo("longaniza", font("shrikhand", 66), [(0, "173a7a"), (1, "102a58")], [(0, "e8d9b0"), (1, "e8d9b0")], 0, "f4e8c8", 5, float_=False), 340, 250)
     put(rotulo("al pastor", font("shrikhand", 96), [(0, "ef6a1a"), (1, "b3202a")], [(0, "f2e2b4"), (1, "f2e2b4")], 6, "1a1512", 5, float_=False), 1720, 140); put(rotulo("¡Provecho!", font("shrikhand", 66), [(0, "0f5f63"), (1, "0b4447")], [(0, "e8d9b0"), (1, "e8d9b0")], 0, "f4e8c8", 5, float_=False), 1725, 275)
-    put(rotulo("La Última y Nos Vamos", font("shrikhand", 92), [(0, "fff0c0"), (1, "f7d02a")], [(0, "08383b"), (1, "08383b")], 9, "0a2a2c", 5, float_=False), 1024, 560)
+    put(rotulo("Tacos El Paisa", font("shrikhand", 104), [(0, "fff0c0"), (1, "f7d02a")], [(0, "08383b"), (1, "08383b")], 9, "0a2a2c", 5, float_=False), 1024, 560)
     a = np.asarray(im.convert("RGB")).astype(float); n = cloud(W, H, 260, 3)[..., None]; g = cloud(W, H, 22, 4)[..., None]; low = np.linspace(0, 1, H)[:, None, None] ** 4
     a = a * (.62 + .5 * n) * (.90 + .18 * g) * (1 - .45 * low); chip = (cloud(W, H, 46, 9) > .86)[..., None]; a = np.where(chip, a * .55 + np.array([120, 112, 100]) * .4, a); Image.fromarray(a.clip(0, 255).astype("uint8")).save(f"{TX}/barda.png")
     # cenefa de la lona
     W, H = 2048, 200; c = Image.new("RGBA", (W, H), rgb("b3121f") + (255,)); d = ImageDraw.Draw(c); d.rectangle((0, 0, W, 12), fill=rgb("f2e6c8")); 
-    t = rotulo("Tacos «La Última»   suadero · tripa · pastor", font("shrikhand", 88), [(0, "ffffff"), (.6, "fff0b0"), (1, "ffd23a")], [(0, "3d060c"), (1, "3d060c")], 7, "2a0508", 4); c.alpha_composite(t, ((W - t.width) // 2, 88 - t.height // 2))
+    t = rotulo("Tacos «El Paisa»   suadero · tripa · pastor", font("shrikhand", 88), [(0, "ffffff"), (.6, "fff0b0"), (1, "ffd23a")], [(0, "3d060c"), (1, "3d060c")], 7, "2a0508", 4); c.alpha_composite(t, ((W - t.width) // 2, 88 - t.height // 2))
     a = np.asarray(c).copy(); yy, xx = np.mgrid[0:H, 0:W]; a[..., 3] = np.where(yy < H - 34 + 26 * np.abs(np.sin(xx * np.pi / 128)), 255, 0); n = cloud(W, H, 120, 8)[..., None]; a[..., :3] = (a[..., :3] * (.72 + .36 * n)).clip(0, 255); Image.fromarray(a).save(f"{TX}/cenefa.png")
 
 def papel(mask, seed):
@@ -84,4 +168,4 @@ def disco():
     N = 720; y, x = (np.mgrid[0:N, 0:N] - N / 2 + .5) / (N / 2); r = np.hypot(x, y); a = np.arctan2(y, x); hue = (r * 1.6 + .35 * np.cos(2 * a)) % 1; beam = np.exp(-((np.abs(np.sin(a - .7)) / .30) ** 2)) + .8 * np.exp(-((np.abs(np.sin(a + .95)) / .16) ** 2))
     c = np.stack([.5 + .5 * np.cos(2 * np.pi * (hue - k)) for k in (0, .33, .67)], -1); s = .60 + .10 * np.cos(4 * a) + .03 * np.sin(r * 420); col = s[..., None] * np.array([.92, .95, 1.0]) + beam[..., None] * (c * .42 - .02) ; col = np.where((r < .36)[..., None], col * .92 + .06, col); col = np.where((np.abs(r - .36) < .006)[..., None], .42, col)
     al = ((r < .985) & (r > .135)).astype(float); al = np.where(r < .30, np.where(r > .135, .55, 0), al); im = Image.fromarray((np.dstack([col, al]).clip(0, 1) * 255).astype("uint8")); im.resize((360, 360), Image.LANCZOS).save(f"{UI}/disco.png")
-titulo(); barda(); cartulinas(); pinza(); disco()
+for paso in (sys.argv[2].split(",") if len(sys.argv) > 2 else ["titulo", "barda", "cartulinas", "pinza", "disco"]): globals()[paso]()

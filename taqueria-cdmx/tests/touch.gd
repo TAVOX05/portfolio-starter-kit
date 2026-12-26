@@ -14,7 +14,7 @@ var _day1: Shift
 
 func _initialize() -> void:
 	# Mismo turno en cada corrida; TURNO=n prueba otra clientela.
-	seed(int(OS.get_environment("TURNO")) if OS.has_environment("TURNO") else 1)
+	seed(int(OS.get_environment("TURNO")) if OS.has_environment("TURNO") else 2)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://partida.json"))
 	# Sin pantalla la ventana es de 64x64: se estira para que el lienzo siga siendo 1600x720.
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
@@ -78,6 +78,7 @@ func _process(dt: float) -> bool:
 				_stage = "turno"
 			else:                # con el tutorial ya visto, un toque basta para estar vendiendo
 				main.career.learn("tutorial")
+				seed(int(OS.get_environment("TURNO")) if OS.has_environment("TURNO") else 2)      # este robot es torpe: junta la estrella más o menos en la mitad de las clientelas
 				press("¡Pásele!")
 		"turno":
 			if main.running:

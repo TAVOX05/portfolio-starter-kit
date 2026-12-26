@@ -1,4 +1,4 @@
-# La Última y Nos Vamos
+# Tacos el Paisa
 
 Puesto de tacos de la Ciudad de México para Android 12+. Godot 4.7.2, renderer Mobile (Vulkan), GDScript.
 
@@ -28,9 +28,9 @@ Abre `project.godot` con Godot 4.7.2 y presiona F5. El ratón hace de dedo.
 
    ```bash
    godot --path . --rendering-method mobile --editor --install-android-build-template \
-         --export-release Android build/la-ultima-y-nos-vamos.apk
-   BUILD_TOOLS=$ANDROID_HOME/build-tools/36.1.0 tests/check_apk.sh build/la-ultima-y-nos-vamos.apk
-   adb install -r build/la-ultima-y-nos-vamos.apk
+         --export-release Android build/tacos-el-paisa.apk
+   BUILD_TOOLS=$ANDROID_HOME/build-tools/36.1.0 tests/check_apk.sh build/tacos-el-paisa.apk
+   adb install -r build/tacos-el-paisa.apk
    ```
 
 ## Pruebas

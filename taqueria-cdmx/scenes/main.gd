@@ -4,6 +4,7 @@ extends Node
 const SAVE := "user://partida.json"
 const WARMUP_MIN := 4.0   # el contador de pipelines sube al pedirlos, no al terminarlos
 const WARMUP_MAX := 25.0
+const FIRST_LOOK := 0.06  # punto de la toma 0 del que salió assets/ui/carga.png
 
 @onready var view: PuestoView = $Puesto
 @onready var touch: TouchInput = $Tacto
@@ -11,7 +12,7 @@ const WARMUP_MAX := 25.0
 @onready var shop: ShopScreen = $Capa/Mejoras
 @onready var result: ResultScreen = $Capa/Resultado
 @onready var title: TitleScreen = $Capa/Inicio
-@onready var curtain: ColorRect = $Capa/Cortina
+@onready var curtain: LoadingScreen = $Capa/Cortina
 
 var career := Career.new()
 var shift: Shift
@@ -55,7 +56,7 @@ func _ready() -> void:
 	_show_backdrop()
 
 func _process(dt: float) -> void:
-	if curtain.visible:
+	if curtain.visible and not curtain.leaving():
 		_warm_up(dt)
 	if title.visible:
 		_backdrop.kitchen.trompo.tick(dt, 0.0, false)      # el trompo gira, nada se quema
@@ -85,12 +86,16 @@ func _warm_up(dt: float) -> void:
 		pipes += RenderingServer.get_rendering_info(info)
 	_calm = _calm + dt if pipes == _last_pipes else 0.0
 	_last_pipes = pipes
-	if (_warm > WARMUP_MIN and _calm > 0.7) or _warm > WARMUP_MAX:
+	curtain.goal = 0.55 + 0.43 * (1.0 - exp(-_warm / 2.2))
+	if ((_warm > WARMUP_MIN and _calm > 0.7) or _warm > WARMUP_MAX) and Rotulo.clock > Rotulo.READY:
 		view.dog_scene.stop()
 		view.show_crew(true)
-		curtain.visible = false
 		add_child(Ritmo.new())   # hasta aquí: compilar shaders no cuenta como lentitud
 		_open_title()
+		cinema.start(0, FIRST_LOOK)      # la misma imagen que el fondo de la carga: al abrirse cobra vida
+		title.lend_logo(true)
+		curtain.gone.connect(title.lend_logo.bind(false))
+		curtain.leave(title.logo_rect())
 
 func _show_backdrop() -> void:
 	_backdrop = Showcase.make_shift()
