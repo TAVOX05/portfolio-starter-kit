@@ -68,3 +68,11 @@ m = int(SR * 1.3); t = np.arange(m) / SR
 horn = sum(np.clip((t - o) / .015, 0, 1) * np.clip((o + d - t) / .05, 0, 1) * sum(np.sin(2 * np.pi * f * h * t + .25 * np.sin(2 * np.pi * 5.5 * t)) / h ** 1.1 for h in range(1, 9) for f in ch) for o, d, ch in ((.10, .13, (523, 659)), (.27, .13, (523, 659)), (.44, .62, (659, 784))))
 drum = sum(np.sin(2 * np.pi * (190 - 60 * np.minimum(np.maximum(t - o, 0) * 4, 1)) * np.maximum(t - o, 0)) * np.exp(-np.maximum(t - o, 0) / .09) * (t > o) for o in (0, .055, .11, .27, .44))
 save("party", .28 * horn + 1.1 * drum, .6)
+# Perro: dos ladridos. Agua: el jicarazo.
+m = int(SR * .62); t = np.arange(m) / SR
+def bark(o, f):
+    u = np.maximum(t - o, 0); g = np.clip(u / .012, 0, 1) * np.exp(-u / .055) * (t > o); ph = 2 * np.pi * f * (u + .035 * (1 - np.exp(-u / .03)))
+    return g * (sum(np.sin(h * ph) / h ** .7 for h in range(1, 10)) * (1 + .5 * np.sin(2 * np.pi * 62 * u)) + 1.2 * band(m, 500, 2600))
+save("bark", bark(0, 330) + .9 * bark(.27, 300), .6)
+m = int(SR * .75); t = np.arange(m) / SR
+save("splash", band(m, 500, 7500, -.25) * env(m, .008, .13) + .35 * crackle(m, 90, 600, 2200, .02) * env(m, .05, .28) + .5 * band(m, 90, 420) * env(m, .004, .05), .6)

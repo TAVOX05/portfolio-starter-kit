@@ -25,6 +25,10 @@ func _process(dt: float) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if shift == null or not enabled:
 		return
+	if shift.chase != null:                 # con el perro enfrente, tocar es aventar agua
+		if e is InputEventScreenTouch and (e as InputEventScreenTouch).pressed:
+			shift.chase.throw_at(view.dog_scene.aim((e as InputEventScreenTouch).position))
+		return
 	if e is InputEventScreenTouch:
 		var t := e as InputEventScreenTouch
 		if t.pressed:
@@ -155,8 +159,12 @@ func _touch_steamer(pos: Vector2, _p: Vector3) -> bool:
 
 ## La tortilla se va sola al plato que la está esperando.
 func _plate_tortilla(slot: int) -> void:
-	var to := TacoQueue.plate_for_tortilla(shift, shift.kitchen.comal[slot].copia)
 	var k := shift.kitchen
+	if k.is_burnt(k.comal[slot]):
+		k.trash_burnt()
+		Sfx.play("whoosh", -8.0)
+		return
+	var to := TacoQueue.plate_for_tortilla(shift, k.comal[slot].copia)
 	var copia := k.comal[slot].copia
 	if to < 0:
 		k.plate_tortilla(slot)
@@ -168,7 +176,7 @@ func _plate_tortilla(slot: int) -> void:
 	# Con la primera se van también las demás que ya estén y que pida ese mismo plato.
 	for i in range(k.comal.size() - 1, -1, -1):
 		var t := k.comal[i]
-		if t.copia == copia and t.t >= Kitchen.TORTILLA_WARM and t.t < Kitchen.TORTILLA_BURN and TacoQueue.plate_for_tortilla(shift, copia) == to:
+		if t.copia == copia and t.t >= Kitchen.TORTILLA_WARM and t.t < k.tortilla_burn and TacoQueue.plate_for_tortilla(shift, copia) == to:
 			k.plate_tortilla(i)
 
 ## Un toque echa la tanda que hace falta (hasta 3 raciones); si nadie la pide, una sola.
@@ -186,7 +194,7 @@ func _put_tortillas(copia: bool) -> void:
 	for c in TacoQueue.waiting(shift):
 		need += TacoQueue.tortillas_left(shift, c, copia)
 	for t in k.comal:
-		need -= int(t.copia == copia and t.t < Kitchen.TORTILLA_BURN)
+		need -= int(t.copia == copia and t.t < k.tortilla_burn)
 	for _i in clampi(need, 1, Kitchen.COMAL_SLOTS):
 		if not k.put_tortilla(copia):
 			return

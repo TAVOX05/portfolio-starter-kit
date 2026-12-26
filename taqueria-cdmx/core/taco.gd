@@ -5,7 +5,6 @@ extends RefCounted
 const TOPPINGS := ["cebolla", "cilantro", "pina"]
 
 var tortilla := "sencilla"        ## sencilla | con_copia
-var tortilla_state := "caliente"  ## fria | caliente | quemada
 var meat := ""
 var state := ""
 var chop_quality := 1.0

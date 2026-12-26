@@ -39,6 +39,10 @@ func money(from: Vector2, to: Vector2, amount: int, tag := "", color := Ui.FOSFO
 			"pay": amount if i == 0 else 0})
 	_texts.append({"at": from + Vector2(0, -10), "text": "+" + Ui.money(amount), "tag": tag, "color": color, "size": clampi(44 + amount / 12, 46, 84), "t": 0.0})
 
+## Dinero que se va: letrero rojo que se cae, con el motivo.
+func loss(at: Vector2, amount: int, why: String) -> void:
+	_texts.append({"at": at, "text": "-" + Ui.money(amount), "tag": why, "color": Ui.ROJO.lightened(0.25), "size": 62, "t": 0.0, "fall": true})
+
 func shout(text: String, sub := "", color := Ui.FOSFO, size_px := 110, seconds := 1.2) -> void:
 	if _shouts.size() > 2:
 		_shouts.resize(2)
@@ -86,9 +90,10 @@ func _draw() -> void:
 		var k: float = x["t"]
 		var pop := 1.0 + 0.55 * exp(-k * 9.0) * cos(k * 16.0)
 		var a := clampf((1.25 - k) / 0.35, 0.0, 1.0)
-		_word(x["text"], x["at"] + Vector2(0, -70.0 * ease(k / 1.25, 0.4)), x["size"], Color(x["color"], a), pop)
+		var go := Vector2(0, (46.0 if x.has("fall") else -70.0) * ease(k / 1.25, 0.4))
+		_word(x["text"], x["at"] + go, x["size"], Color(x["color"], a), pop)
 		if x["tag"] != "":
-			_word(x["tag"], x["at"] + Vector2(0, -70.0 * ease(k / 1.25, 0.4) - x["size"] * 0.86), 34, Color(Ui.NARANJA, a), pop)
+			_word(x["tag"], x["at"] + go + Vector2(0, -x["size"] * 0.86), 34, Color(Ui.PAPEL if x.has("fall") else Ui.NARANJA, a), pop)
 	if not _shouts.is_empty():
 		_draw_shout(_shouts[0])
 	draw_set_transform(Vector2.ZERO)

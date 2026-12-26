@@ -119,8 +119,17 @@ func _cook_marks(a: float) -> void:
 		var c := view.screen(Layout.BLOCK + Layout.PILES[i])
 		draw_arc(c, 46, -PI / 2, -PI / 2 + TAU * pile.hits / pile.required_hits(k.chop_bonus()), 40, Color(Ui.FOSFO, a), 6.0, true)
 	for i in k.comal.size():
-		if k.comal[i].t >= Kitchen.TORTILLA_WARM and k.comal[i].t < Kitchen.TORTILLA_BURN:
-			draw_circle(view.screen(Layout.comal_slot(i)) + Vector2(0, -34), 7, Color(Ui.VERDE, a))
+		var t := k.comal[i].t
+		var c := view.screen(Layout.comal_slot(i))
+		if t < Kitchen.TORTILLA_WARM or k.is_burnt(k.comal[i]):
+			continue
+		var left := (k.tortilla_burn - t) / (k.tortilla_burn - Kitchen.TORTILLA_WARM)
+		if left > 0.45 or k.party or k.fx.has("chalan"):
+			draw_circle(c + Vector2(0, -34), 7, Color(Ui.VERDE, a))
+		else:                                  # se está pasando: el aro se acaba y parpadea
+			var hurry := Ui.ROSA if left < 0.2 else Ui.NARANJA
+			var blink := 0.55 + 0.45 * absf(sin(_t * (12.0 if left < 0.2 else 6.0)))
+			draw_arc(c, 40, -PI / 2, -PI / 2 + TAU * left / 0.45, 32, Color(hurry, blink), 8.0, true)
 
 func _ring(c: Vector2, p: MeatPiece, a: float) -> void:
 	var good := "bien_dorada" if p.meat == "tripa" else "jugoso_sellado"

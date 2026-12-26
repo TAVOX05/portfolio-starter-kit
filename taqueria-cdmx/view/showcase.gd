@@ -31,7 +31,7 @@ static func fill(s: Shift) -> void:
 		k.piles[pair[0]].good_hits = pair[1]
 	for i in 5:
 		k.put_tortilla(i == 1)
-		k.comal[i].t = [0.3, 3.0, 4.0, 9.0, 2.5][i]
+		k.comal[i].t = [0.3, 3.0, 4.0, 5.0, 2.5][i]
 	var recipe := [["campechano", "jugoso_sellado", ["cebolla"]], ["tripa", "bien_dorada", ["cebolla", "cilantro"]],
 		["pastor", "dorado", ["cebolla", "cilantro", "pina"]], ["suadero", "jugoso_sellado", ["cilantro"]],
 		["longaniza", "jugoso_sellado", ["cebolla", "cilantro"]], ["", "", []]]

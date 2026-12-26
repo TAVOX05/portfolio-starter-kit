@@ -54,6 +54,8 @@ func _init() -> void:
 		ok(CookModel.phase("tripa", pair[0]) == pair[1], "tripa a %.1f s = %s" % pair)
 	_money()
 	_party()
+	_tortillas()
+	_dog()
 	_save()
 	# La lista «Siguen» descuenta lo que ya está en el plato y avisa cuando toca entregar.
 	var q := Shift.new(Career.new(), Db.level(6), 2)
@@ -145,7 +147,9 @@ func _money() -> void:
 	var seen := {"n": 0}
 	s.paid.connect(func(_c: Customer, amount: int, _t: Array) -> void: seen["n"] += amount)
 	ok(_serve(s) == one and s.combo() == 1, "el primero paga el precio")
-	ok(_serve(s) == one * 2 and s.combo() == 2, "dos sin fallar: combo x2 y ya lo cobra")
+	for i in Shift.COMBO_STEP - 2:
+		_serve(s)
+	ok(_serve(s) == one * 2 and s.combo() == 2, "el que completa el escalón ya cobra combo x2")
 	for i in 20:
 		_serve(s)
 	ok(s.combo() == Shift.COMBO_MAX, "el combo topa en x5")
@@ -155,7 +159,21 @@ func _money() -> void:
 	ok(seen["n"] == s.earned, "todo lo cobrado se anuncia en pantalla")
 	var had := s.earned
 	s._walk_out(s.spawn_customer())
-	ok(s.combo() == 1 and s.earned == had, "perder un cliente cuesta el combo, no dinero")
+	s.tick(0.01)
+	ok(s.combo() == 1 and s.earned < had and s.spoiled == had - s.earned, "perder un cliente cuesta el combo y dinero")
+	var poor := _fresh()
+	poor.kitchen.put_tortilla(false)
+	poor.kitchen.comal[0].t = 99.0
+	poor.kitchen.trash_burnt()
+	poor.tick(0.01)
+	ok(poor.earned == 0 and poor.spoiled == 0, "nunca quedas debiendo")
+	poor.earned = 500
+	poor.stars = 1
+	for pile in 2:
+		poor.kitchen.piles[pile].add("suadero", 2, "jugoso_sellado")
+		poor.kitchen.trash_pile(pile)
+	poor.tick(0.01)
+	ok(poor.earned == 445 and poor.stars == 1 and poor.close()["regado"] == 55, "tirar carne se descuenta junto y no quita estrellas (%d)" % poor.earned)
 	ok(_serve(_fresh(), 1, true, false) == roundi(one * Shift.FAST_PAY), "de volada paga más")
 	# Nadie espera a que le cobren: come, deja propina y se va.
 	var w := _fresh()
@@ -214,6 +232,69 @@ func _party() -> void:
 		s.tick(0.05)
 	ok(not s.is_party() and not s.kitchen.party and s.party == 0.0, "se acaba y vuelve a empezar de cero")
 
+func _tortillas() -> void:
+	var s := _fresh()
+	var k := s.kitchen
+	s.arrivals_open = false
+	s._set_streak(2)
+	k.put_tortilla(false)
+	k.put_tortilla(false)
+	for i in int((k.tortilla_burn + 0.5) / 0.05):
+		s.tick(0.05)
+	ok(k.comal.size() == 2 and k.comal.all(k.is_burnt) and s.streak == 0, "olvidadas en el comal se queman y cuestan racha")
+	ok(not k.plate_tortilla(0) and k.plates[0].tacos.is_empty() and k.comal.is_empty(), "quemada no se sirve: un toque y a la basura")
+	k.fx["chalan"] = 1
+	k.put_tortilla(false)
+	for i in 600:
+		k.tick(0.05)
+	ok(not k.comal.any(k.is_burnt), "el Chalán no deja que se quemen")
+
+func _dog() -> void:
+	for day in range(1, 9):
+		var plan := Shift.new(Career.new(), Db.level(day), day)._schedule.filter(func(e: Dictionary) -> bool: return e["id"] == "perro")
+		ok(plan.size() == (1 if day < 5 else 2), "el día %d llega el perro" % day)
+	# Quien calcula lo corre; quien no hace nada pierde comida y combo, no dinero.
+	var s := _fresh()
+	s._set_streak(Shift.COMBO_STEP * 2)
+	s.earned = 100
+	var c := s.spawn_customer()
+	var patience := c.patience
+	s.start_event("perro")
+	var sec := 0.0
+	while s.chase != null and sec < 40.0:
+		if s.chase.can_throw():
+			s.chase.throw_at(s.chase.lead())
+		s.tick(0.02)
+		sec += 0.02
+	ok(s.event == "" and s.earned > 100 and sec < 14.0, "con puntería se va y deja bono (%.0f s)" % sec)
+	ok(c.patience == patience, "mientras, nadie se desespera")
+	for i in 3:
+		s.kitchen.plates[0].tacos.append(taco("suadero", "jugoso_sellado", []))
+	var had := s.earned
+	s.start_event("perro")
+	sec = 0.0
+	while s.chase != null and sec < 40.0:
+		s.tick(0.02)
+		sec += 0.02
+	s.tick(0.02)
+	ok(s.kitchen.plates[0].tacos.size() == 1 and s.combo() == 2 and s.earned < had, "si llega se lleva dos tacos, su precio y un escalón (%.0f s)" % sec)
+	var miss := DogChase.new(6, false, RandomNumberGenerator.new())
+	while miss.state == DogChase.State.READY:
+		miss.tick(0.02)
+	ok(miss.throw_at(Vector2(3, -6)) and not miss.throw_at(Vector2(3, -6)), "hay que volver a llenar la jícara")
+	# Tirarle a donde está, sin calcular, casi nunca alcanza cuando ya corre.
+	var lazy := 0
+	for n in 40:
+		var r := RandomNumberGenerator.new()
+		r.seed = n
+		var d := DogChase.new(6, false, r)
+		while not d.is_over():
+			if d.can_throw():
+				d.throw_at(d.pos)
+			d.tick(0.02)
+		lazy += int(d.won)
+	ok(lazy < 34, "tirarle a donde está no basta (%d de 40)" % lazy)
+
 func _save() -> void:
 	var c := Career.new()
 	ok(not c.buy_upgrade("machete_carbono") and c.money == 0.0, "sin dinero no hay mejora")
@@ -224,7 +305,7 @@ func _save() -> void:
 	ok(c.day == 2 and r["record"] and c.stars_of(1) == 2 and c.best_of(1) == 950, "con estrella se abre el día 2")
 	c.settle({"dia": 1, "total": 400, "estrellas": 1, "mejor_combo": 1, "ultimas": 0})
 	ok(c.day == 2 and c.stars_of(1) == 2 and c.best_of(1) == 950 and c.money == 1600.0, "repetir nunca quita estrellas")
-	ok(c.buy_upgrade("machete_carbono") and c.money == 1300.0 and not c.buy_upgrade("machete_carbono"), "la mejora cuesta lo que dice, una vez")
+	ok(c.buy_upgrade("machete_carbono") and c.money == 1100.0 and not c.buy_upgrade("machete_carbono"), "la mejora cuesta lo que dice, una vez")
 	var copy := Career.new()
 	copy.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
 	ok(copy.to_dict() == c.to_dict(), "la partida guardada regresa igual")

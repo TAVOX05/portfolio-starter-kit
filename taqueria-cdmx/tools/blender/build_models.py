@@ -379,14 +379,8 @@ def build_calle():
     obj("Lona", bm, "M_lona", uv=1.1, loc=(0, .25, 2.42))
     fr = [tube("t", p, .014, "M_acero", 10) for p in ([(-1.55, 1.12, 0), (-1.55, 1.12, 2.28)], [(1.55, 1.12, 0), (1.55, 1.12, 2.28)], [(-1.55, -.8, 0), (-1.55, -.8, 2.4)], [(1.55, -.8, 0), (1.55, -.8, 2.4)], [(-1.6, 1.12, 2.28), (1.6, 1.12, 2.28)])]
     join(fr, "Estructura")
-    # Perro mestizo echado: el Firulais
-    mb = bpy.data.metaballs.new("dog"); mb.resolution = .016; mb.threshold = .28; mo = bpy.data.objects.new("dog", mb); bpy.context.collection.objects.link(mo)
-    for p, r, s in [((0, 0, .34), .10, (1.7, .8, .85)), ((.16, 0, .36), .095, (1, .85, 1)), ((-.17, 0, .33), .085, (1, .85, .95)), ((.27, 0, .46), .055, (1, .8, 1.2)), ((.33, 0, .54), .066, (1.05, .85, .9)), ((.41, 0, .515), .036, (1.5, .8, .75)), ((-.27, 0, .42), .022, (1, 1, 2.2)), ((-.30, 0, .50), .018, (1, 1, 2.2))] + [((x, y, z), r, (1, 1, 1.6)) for x in (.17, -.19) for y in (-.055, .055) for z, r in ((.24, .034), (.17, .025), (.10, .022), (.035, .024))] + [((.305, y, .61), .020, (.6, 1, 1.9)) for y in (-.045, .045)]:
-        e = mb.elements.new(); e.type = 'ELLIPSOID'; e.co = p; e.radius = r * 1.55; e.size_x, e.size_y, e.size_z = s
-    bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(mo.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(mo)
-    for v in me.vertices: v.co += v.normal * .004 * noise.noise(Vector((v.co.x * 30, v.co.y * 70, v.co.z * 70)))
-    d = bpy.data.objects.new("Perro", me); bpy.context.collection.objects.link(d); me.materials.clear(); me.materials.append(mat("M_pelaje")); cube_uv(d, .2)
-    for p in me.polygons: p.use_smooth = True
     export("calle")
 
-build_puesto(); build_comida(); build_clientes(); build_calle()
+# Con nombres al final solo rehace esos: ... -- assets/models calle
+for part in sys.argv[sys.argv.index("--") + 2:] or ["puesto", "comida", "clientes", "calle"]:
+    globals()["build_" + part]()

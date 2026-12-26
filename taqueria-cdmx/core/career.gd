@@ -1,7 +1,7 @@
 class_name Career
 extends RefCounted
 ## Lo que sobrevive entre turnos: dinero, estrellas por día, mejoras y el perro.
-## El dinero solo sube o se gasta en mejoras: nunca se pierde y nadie quiebra.
+## Lo guardado solo se gasta en mejoras: regarla se paga con lo del turno y nadie quiebra.
 
 const FIRULAIS_MEALS := 4
 const VIP_STARS := 4         ## con esta fama empieza a venir el que sí sabe

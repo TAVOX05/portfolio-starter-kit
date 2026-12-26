@@ -31,7 +31,7 @@ func tick(dt: float) -> void:
 	for p in kitchen.pieces:
 		p.cook = minf(p.cook, CookModel.window(p.meat, "jugoso_sellado").y - 1.0)
 	for t in kitchen.comal:
-		t.t = minf(t.t, Kitchen.TORTILLA_BURN - 2.0)
+		t.t = minf(t.t, kitchen.tortilla_burn - 4.0)
 	for p in kitchen.piles:
 		p.age = minf(p.age, 20.0)
 	for pl in kitchen.plates:
@@ -80,6 +80,10 @@ func _bring_next() -> void:
 	var c := Customer.new("vecina", o, 1, 1.0)
 	customers.append(c)
 	customer_arrived.emit(c)
+
+## Aprendiendo no se cobra lo que se riega.
+func spill(_cost: int, _why: String) -> void:
+	pass
 
 ## Quita lo que no pidió el cliente y dice por qué, en vez de castigar.
 func _correct(want: Order.Item) -> void:

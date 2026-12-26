@@ -3,7 +3,7 @@ extends Node
 ## sale de la tanda que está más cerca de pasarse. En nivel 4+ es la única ayuda.
 
 const LOOPS := {"low": "sizzle_low_loop", "crisp": "sizzle_high_pitch_crisp", "burn": "sizzle_burn_loop", "calle": "calle_loop", "lluvia": "lluvia_loop"}
-const SHOTS := ["sizzle_drop", "sizzle_pull", "chop_0", "chop_1", "chop_2", "chop_3", "slice", "whoosh", "catch", "lid", "bottle", "coin", "bill", "fail", "perfect", "cash", "tick", "combo", "star", "party"]
+const SHOTS := ["sizzle_drop", "sizzle_pull", "chop_0", "chop_1", "chop_2", "chop_3", "slice", "whoosh", "catch", "lid", "bottle", "coin", "bill", "fail", "perfect", "cash", "tick", "combo", "star", "party", "bark", "splash"]
 
 ## Canciones del autor del juego.
 const SONGS := {"el_sazon_de_la_esquina": "El sazón de la esquina", "noche_en_san_felipe": "Noche en San Felipe", "fiesta_en_la_esquina": "Fiesta en la esquina"}

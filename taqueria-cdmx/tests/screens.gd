@@ -19,7 +19,7 @@ func _initialize() -> void:
 
 func _process(_dt: float) -> bool:
 	if main.curtain.visible:
-		if Time.get_ticks_msec() < (75000 if "toma" in str(_todo) or "inicio" in _todo else 25000):
+		if Time.get_ticks_msec() < (75000 if "toma" in str(_todo) or "inicio" in _todo or "perro" in str(_todo) else 25000):
 			main._calm = 0.0
 		return false
 	if _now != "":
@@ -139,6 +139,37 @@ func _stage(id: String) -> void:
 			s.start_event("gas")
 			s.event_action()
 			main.hud._show_tank()
+		"perro0", "perro", "perro2", "perro3":
+			j.clear()
+			s.party_left = 0.0
+			j.party = false
+			s.event = ""
+			if s.chase == null:
+				s.start_event("perro")
+			if id == "perro0":
+				main.hud._dog._process(0.4)
+				return
+			for i in 300:
+				if s.chase.state == DogChase.State.RUN and (id != "perro3" or s.chase.danger() > 0.45):
+					break
+				s.chase.tick(0.05)
+			main.view.dog_scene._gait = 1.2
+			if id != "perro3":
+				for i in 7:
+					s.chase.tick(0.05)
+			s.chase.cooldown = 0.0
+			s.chase.throw_at(s.chase.lead())
+			for i in (9 if id == "perro2" else 5):
+				s.chase.tick(0.05)
+			main.hud._dog._process(0.12)
+		"regada":
+			j.clear()
+			s.charged.emit(45, "Tortilla quemada")
+			_advance(j, 0.3)
+		"quemada":
+			s.kitchen.comal[0].t = 30.0
+			s.kitchen.comal[2].t = s.kitchen.tortilla_burn - 1.5
+			s.kitchen.comal[3].t = s.kitchen.tortilla_burn - 2.5
 		"ultima":
 			main.hud._event.visible = false
 			main.result.ask_encore(s)
@@ -146,6 +177,7 @@ func _stage(id: String) -> void:
 			s.served = 41
 			s.parties = 2
 			s.best_combo = 4
+			s.spoiled = 185
 			main.career.money = 900.0
 			if id == "corte0":
 				s.earned = 700

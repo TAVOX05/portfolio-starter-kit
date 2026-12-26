@@ -57,12 +57,12 @@ Sin fuente publicada: la temperatura exacta de la manteca, el detalle de las ver
 
 ### Un turno
 
-La regla de oro es que **el dinero solo sube**. Fallar cuesta combo y tiempo, nunca pesos: no hay mandado, renta, multas, deudas ni cambio que contar.
+Vender se siente en el instante y **regarla también**: lo que se tira, se quema o se devuelve se descuenta de lo vendido en el turno. Lo guardado y las estrellas ganadas nunca se tocan. No hay mandado, renta, deudas ni cambio que contar.
 
 1. **Un toque y ya estás vendiendo.** La primera vez, «¡Pásele!» abre directo con un cliente en la barra. Sin tarjetas, tiendas ni menús.
-2. **Servicio (100 a 180 s).** Llegan clientes a la barra (4 lugares, 6 con local propio). Dicen su pedido, corre la paciencia y cocinas para todos a la vez. Los ingredientes no se acaban.
+2. **Servicio (100 a 180 s).** Llegan clientes a la barra (4 lugares, 6 con local propio). Dicen su pedido, corre la paciencia y cocinas para todos a la vez. Los ingredientes no se acaban, pero lo que tiras se paga.
 3. **Al entregar cae el dinero.** Las monedas vuelan al marcador en ese instante. El cliente come, deja propina en el bote y se va solo.
-4. **Combo.** Cada dos pedidos sin fallar sube un escalón, de x1 a x5, y multiplica todo lo que cobras. Un error baja un escalón; perder un cliente lo regresa a x1.
+4. **Combo.** Cada tres pedidos sin fallar sube un escalón, de x1 a x5, y multiplica todo lo que cobras. Un error baja un escalón; perder un cliente lo regresa a x1.
 5. **Fiesta.** Cada entrega llena un medidor. Lleno, arranca sola: 12 s en los que todo paga doble, se cocina volando, se pica de un golpe, nada se quema y nadie se desespera.
 6. **Tres estrellas.** Cada día tiene tres metas de dinero, a la vista en la barra del marcador. Con una se abre el día siguiente; cualquier día se puede repetir.
 7. **«¿La última y nos vamos?»** Al cerrar decides si arriesgas el bote de propinas.
@@ -71,7 +71,7 @@ La regla de oro es que **el dinero solo sube**. Fallar cuesta combo y tiempo, nu
 | Lo que multiplica una entrega | Cuánto |
 |---|---|
 | Combo | x1 a x5 |
-| «¡De volada!»: con más del 60 % de paciencia | x1.5 |
+| «¡De volada!»: con más del 70 % de paciencia | x1.25 |
 | «El que sí sabe» | x2 |
 | Fiesta | x2 |
 | Cartulina nueva (mejora) | x1.2 |
@@ -85,14 +85,14 @@ Todo se juega con toques. Cada toque sabe a qué plato va: usa los pedidos pendi
 | Echar carne | Tocar la charola: cae la tanda que piden los clientes | Enfriar la manteca |
 | Sacar carne | Tocarla cuando ya está: brinca al tronco. También se arrastra | Sacarla fuera de la ventana |
 | Picar | Tocar el montón, un golpe cada 0.15 a 0.9 s | Aporrear lo vuelve puré |
-| Tortillas | Tocar el montón: salen al comal todas las que faltan. Sostener saca una con copia | Pasada truena |
+| Tortillas | Tocar el montón: salen al comal todas las que faltan. Sostener saca una con copia | Olvidada se quema: ya no sirve y hay que tirarla |
 | Emplatar | Tocar una tortilla caliente: van al plato de su cliente | Plato lleno |
 | Servir carne | Tocar el montón ya picado: llena los tacos que la esperan | Falta tortilla |
 | Rebanar pastor | Tocar el trompo dorado, o deslizar hacia abajo | Tajo antes de dorar |
 | Verdura, salsas y limones | Tocar el tazón: solo cae en los tacos que lo pidieron. Arrastrar deja decidir a mano | Con arrastre, cae en todo taco que cruces |
 | Refresco | Tocar la botella: va al plato de quien lo pidió. Otro toque la regresa | Sabor equivocado |
 | Entregar | Tocar el plato completo o al cliente | Falta algo |
-| Tirar | Tocar un montón frío o carne quemada, o arrastrar a la basura | Tiempo perdido |
+| Tirar | Tocar un montón frío o carne quemada, o arrastrar a la basura | Cuesta lo que vale |
 
 **Puntos de ayuda.** Tres puntos numerados marcan lo que sigue: el 1, en verde, es el toque de este momento; el 2 y el 3 adelantan los que vienen. Abajo sale la instrucción del 1. Vienen prendidos y se apagan en la pausa. La raya de color bajo cada plato dice de qué cliente es. `ui/coach.gd` decide los puntos y `tests/follow.gd` comprueba que tocando solo el 1 se termina cada día.
 
@@ -110,15 +110,15 @@ Cada dedo lleva su propio gesto: se puede picar con una mano mientras la otra ar
 
 | Día | Turno | Dura | Nuevo | Pedido visible | Anillos de cocción | Llega cliente cada | Paciencia | Máx. tacos | Estrellas |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 Martes flojo | Noche | 100 s | Suadero, longaniza | Siempre | Completos | 19 s | +40 % | 3 | $300, $900 y $1,800 |
-| 2 Miércoles de campechano | Tarde | 120 s | Campechano y refrescos | 15 s | Completos | 18 s | +40 % | 4 | $500, $1,400 y $2,800 |
-| 3 Jueves de trompo | Tarde | 140 s | Pastor | 10 s | Completos | 17 s | +50 % | 5 | $800, $2,400 y $5,000 |
-| 4 Viernes de quincena | Noche | 160 s | Tripa | 8 s | Al 70 % | 17 s | +60 % | 5 | $1,000, $3,200 y $6,500 |
+| 1 Martes flojo | Noche | 100 s | Suadero, longaniza | Siempre | Completos | 19 s | +30 % | 3 | $500, $1,400 y $2,200 |
+| 2 Miércoles de campechano | Tarde | 120 s | Campechano y refrescos | 15 s | Completos | 18 s | +30 % | 4 | $800, $1,800 y $3,000 |
+| 3 Jueves de trompo | Tarde | 140 s | Pastor | 10 s | Completos | 17 s | +50 % | 5 | $1,000, $2,800 y $4,800 |
+| 4 Viernes de quincena | Noche | 160 s | Tripa | 8 s | Al 70 % | 17 s | +60 % | 5 | $1,300, $4,000 y $8,000 |
 | 5 Domingo de crudos | Mañana | 170 s | Cabeza | 7 s | Al 50 % | 17 s | +65 % | 5 | $1,400, $4,500 y $8,500 |
-| 6 Salida del antro | Madrugada | 180 s | Lengua | 6 s | Al 35 % | 17 s | +85 % | 6 | $1,600, $5,000 y $10,500 |
+| 6 Salida del antro | Madrugada | 180 s | Lengua | 6 s | Al 35 % | 17 s | +85 % | 6 | $1,700, $6,000 y $12,500 |
 | 7 en adelante | Rota | 180 s | Todas | 6 s | Al 35 % | Baja 0.25 s por día, hasta 10.5 s | +85 % | 6 | Suben 5 % por día |
 
-Todo está en `data/levels.json`.
+Una tortilla aguanta en el comal de 11 s el día 1 a 8.5 s del sexto en adelante. En los últimos segundos un aro naranja se va acabando y luego parpadea en rosa. Todo está en `data/levels.json`.
 
 ### Tutorial
 
@@ -134,18 +134,38 @@ La cocción también se lee en la comida: el color, el humo y el chisporroteo.
 |---|---|---|---|
 | Se soltó el agua | Lluvia sobre la calle | Deslizar la lona 3 veces en 6 s. Si sale, se refugian más clientes | 25 s con la manteca fría y el trompo casi parado |
 | Tanque en reserva | Aviso de 14 s | Tres toques en el letrero: cierra, cambia, prende. Lo avanzado no se pierde | Se apaga la lumbre hasta que lo cambies; al prender, la manteca vuelve de inmediato al 75 % y a punto en 5 s |
-| Perro en el tronco | Solo si tiraste comida al piso | Aventarle un pellejo en 5 s | Se lleva una ración. A la cuarta vez que le das, se queda: el Firulais cuida el puesto |
+| ¡Un perro! | Ladra y la vista cambia a la calle | Mini juego de puntería, abajo | Se lleva dos tacos, su precio y un escalón del combo |
 | «No, espérame, mejor…» | El cliente habla | Memorizar el cambio | Taco equivocado |
 | ¡Ahí viene la camioneta! | Aviso de 8 s | Guardar todo: ocho toques en el letrero | 5 s sin manos y el combo vuelve a x1 |
 | Apagón | 18 s a oscuras | Cocinar de oído | Tanda quemada |
 
 Librar un evento da un bono de $60 por el combo que traigas. Durante la Fiesta no cae ninguno.
 
+### El perro
+
+Llega uno por día y dos desde el quinto; la comida tirada puede atraer otro. La cocina se congela y la cámara mira a la banqueta. El perro zigzaguea hacia el puesto y tú le avientas jicarazos de agua con un toque. El agua tarda medio segundo en caer, así que hay que tirarle a donde va, no a donde está. A ratos se para a olfatear: es el momento fácil.
+
+- Aguanta un jicarazo el día 1, dos hasta el cuarto y tres desde el quinto. Cada día corre más.
+- Correrlo da el bono de evento; sin desperdiciar agua, doble.
+- La primera vez una mira marca a dónde tirar.
+- A la cuarta vez que lo corres, uno se queda a vivir junto al puesto: el Firulais. Desde entonces los demás aguantan un jicarazo menos.
+
+La regla está en `core/dog_chase.gd`, la toma en `view/dog_scene.gd` y los letreros en `ui/chase_view.gd`. El modelo sale de `tools/blender/build_dog.py`; no lleva huesos, lo mueve `shaders/perro.gdshader`.
+
 ### Consecuencias
+
+| La regada | Cuesta el día 1 |
+|---|---|
+| Tortilla quemada o rota | $5 |
+| Carne tirada o quemada | Media venta por ración, de $10 a $19 |
+| Taco devuelto, sobrante o robado | Carne más tortilla |
+| Cliente que se va | $30 |
+
+El costo sube 25 % por día hasta el noveno. Nunca quedas en números rojos. En el tutorial no se cobra.
 
 | Resultado | Propina | Combo |
 |---|---|---|
-| Pedido exacto | +25 % | Medio escalón más |
+| Pedido exacto | +25 % | Un tercio de escalón más |
 | Tripa cruda o quemada | −40 %, y no se cobra ese taco | Baja un escalón |
 | Verdura donde no iba | −40 % | Baja un escalón |
 | Tripa en el término equivocado | −50 % | Baja un escalón |
@@ -155,21 +175,21 @@ Librar un evento da un bono de $60 por el combo que traigas. Durante la Fiesta n
 
 ### Progresión
 
-Se empieza en $0 y nadie quiebra. La primera mejora cuesta lo mismo que la primera estrella: tras el día 1 siempre alcanza para comprar algo. Un turno sin estrella no abre el día siguiente, pero lo ganado se queda.
+Se empieza en $0 y nadie quiebra. La primera mejora cuesta lo mismo que la primera estrella: tras el día 1 alcanza para una; la segunda pide otro par de días. Un turno sin estrella no abre el día siguiente, pero lo ganado se queda.
 
 | Mejora | Precio | Efecto |
 |---|---|---|
-| Machete de acero al carbón | $300 | Un golpe menos por montón |
-| Cartulina nueva | $700 | Precios nuevos: todo se vende 20 % más caro |
-| Bote con calcomanías | $1,300 | Te dejan el doble de propina |
-| Bocina de sonidero | $2,200 | La Fiesta dura 6 segundos más |
-| Tanque de respaldo | $3,200 | El doble de tiempo para cambiar el gas |
-| Barra más larga | $4,500 | Un plato más en la barra |
-| Permiso en regla | $6,000 | La camioneta pasa, saluda y te deja tu bono |
-| Focos LED con batería | $8,000 | El apagón ya no te deja a oscuras |
-| Contratar al Chalán | $11,000 | Calienta tortillas y sirve los refrescos |
-| Doble bola | $15,000 | Caben 9 tandas y la manteca no se enfría tan fácil |
-| Local propio en la esquina | $30,000 | De puesto a taquería de culto: dos lugares más |
+| Machete de acero al carbón | $500 | Un golpe menos por montón |
+| Cartulina nueva | $3,000 | Precios nuevos: todo se vende 20 % más caro |
+| Bote con calcomanías | $6,500 | Te dejan el doble de propina |
+| Bocina de sonidero | $11,000 | La Fiesta dura 6 segundos más |
+| Tanque de respaldo | $16,000 | El doble de tiempo para cambiar el gas |
+| Barra más larga | $20,000 | Un plato más en la barra |
+| Permiso en regla | $28,000 | La camioneta pasa, saluda y te deja tu bono |
+| Focos LED con batería | $38,000 | El apagón ya no te deja a oscuras |
+| Contratar al Chalán | $50,000 | Calienta tortillas, no deja que se quemen y sirve los refrescos |
+| Doble bola | $65,000 | Caben 9 tandas y la manteca no se enfría tan fácil |
+| Local propio en la esquina | $100,000 | De puesto a taquería de culto: dos lugares más |
 
 Las partidas de versiones anteriores se conservan: siguen en su día, con sus mejoras y sin deudas; cada día ya pasado vale una estrella.
 
@@ -179,15 +199,15 @@ Con el puesto cerrado, el juego ofrece 40 s más con clientes 15 % más impacien
 
 ### Dificultad medida
 
-Tres jugadores artificiales usan las mismas acciones que los dedos. 10 carreras de 12 días cada uno (`tests/run_balance.sh 10 12`):
+Tres jugadores artificiales usan las mismas acciones que los dedos. 12 carreras de 8 días cada uno (`tests/run_balance.sh 12 8`):
 
-| Jugador | Cómo juega | Estrellas por día | Día 1 | Día 6 | Día 12 | Mejoras al final |
-|---|---|---|---|---|---|---|
-| Machacador | Toca 6 veces por segundo sin mirar | 0 | $0 | $241 | $253 | n/d |
-| Aprendiz | Falla la tripa por más de 1 s y olvida verduras | 1.3 a 2.7 | $2,254 | $6,957 | $9,620 | 10.4 de 11 |
-| Maestro | 3 acciones por segundo, lee la carne | 2.9 a 3 | $4,745 | $30,490 | $35,639 | 11 de 11 |
+| Jugador | Cómo juega | Estrellas por día | Día 1 | Día 4 | Día 8 | Regado el día 8 | Mejoras al final |
+|---|---|---|---|---|---|---|---|
+| Machacador | Toca 6 veces por segundo sin mirar | 0.0 a 0.0 | $0 | $0 | $4 | $198 | 0.0 de 11 |
+| Aprendiz | Falla la tripa por más de 1 s y olvida verduras | 0.8 a 1.2 | $981 | $2,163 | $3,006 | $725 | 2.9 de 11 |
+| Maestro | 3 acciones por segundo, lee la carne | 1.9 a 2.5 | $1,824 | $7,560 | $9,926 | $334 | 5.5 de 11 |
 
-El aprendiz nunca se quedó sin estrella en 120 turnos y siempre compró algo tras el día 1. Tocar a lo loco no gana estrellas. Falta contrastarlo con personas: un robot no se distrae.
+El aprendiz se quedó sin estrella en 11 de 96 turnos: ya se puede perder un día, y repetirlo no cuesta. En la 0.6 el maestro sacaba $4,745 el día 1 y compraba varias mejoras de golpe. Falta contrastarlo con personas: un robot no se distrae.
 
 ## 3. Pipeline Gráfico Fotorrealista
 
@@ -294,8 +314,8 @@ Curva de rugosidad: 0.22 en la manteca, 0.35 al dorar, 0.85 en carbón.
 
 | Concepto | Límite | Medido |
 |---|---|---|
-| Draw calls por cuadro | 120 | **112** con gente llegando y yéndose, 108 en el turno, 99 en la toma más cargada |
-| Triángulos por cuadro, con pasadas de sombra | 300 000 | **249 299** en la toma más cargada, 243 396 en el turno |
+| Draw calls por cuadro | 120 | **111** con gente llegando y yéndose, 107 en el turno, 27 con el perro, 99 en la toma más cargada |
+| Triángulos por cuadro, con pasadas de sombra | 300 000 | **288 045** en la toma más cargada, 244 691 en el turno |
 | Memoria de texturas | 120 MB | **115 MB** |
 | Memoria de video total | 200 MB | **124.3 MB** (medido en la 0.5) |
 | Cuadros por segundo | 60 | **Sin medir en teléfono** |
@@ -346,8 +366,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=8
-version/name="0.6.0"
+version/code=9
+version/name="0.7.0"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="La Última y Nos Vamos"
 package/signed=true
@@ -402,12 +422,13 @@ taqueria-cdmx/
 │   ├── taco_queue.gd           Los tacos que siguen y a dónde va cada toque
 │   ├── order_evaluator.gd      Compara plato contra pedido
 │   ├── customer.gd             Paciencia y memoria
+│   ├── dog_chase.gd            El perro: zigzag, jicarazos y puntería
 │   └── career.gd               Dinero, estrellas, récords, mejoras, guardado
-├── view/                       puesto_view, layout, swarm, material_lib, touch_input, person, cinema
-├── ui/                         hud, score_bar, juice (monedas y letreros), title, next_list, bubble, coach, overlay, shop, upgrade_icon, result
+├── view/                       puesto_view, layout, swarm, material_lib, touch_input, person, cinema, dog_scene
+├── ui/                         hud, score_bar, juice (monedas y letreros), chase_view, title, next_list, bubble, coach, overlay, shop, upgrade_icon, result
 ├── autoload/sfx.gd             Mezcla diegética y música
 ├── scenes/                     main.tscn, puesto.tscn, ritmo.gd
-├── shaders/                    8 .gdshader
+├── shaders/                    9 .gdshader
 ├── assets/                     models, textures, ui, audio, music, fonts, icon
 ├── tools/                      Generadores: Blender (puesto y gente), texturas, letreros, audio
 └── tests/                      unit, touch, guide, menu, follow, balance, budget, capturas, check_apk.sh
@@ -443,6 +464,8 @@ func deliver(plate_i: int, c: Customer) -> Dictionary:
 		base += Order.price_of(spec.meat, spec.tortilla)
 		c.eaten += 1
 	served += (res["accepted"] as Array).size()
+	for t: Taco in (res["rejected"] as Array) + (res["unasked"] as Array):
+		spill(Kitchen.taco_cost(t), "Taco devuelto")
 	# Lo que ya se le dio no se vuelve a pedir; el refresco se cobra al entregarlo.
 	kitchen.return_drinks(plate_i, c.order.extras)
 	for x in plate.extras:
@@ -469,7 +492,7 @@ func deliver(plate_i: int, c: Customer) -> Dictionary:
 	if done:
 		c.phase = Customer.Phase.EATING
 		c.eat_left = EAT_SEC
-		_fill_party((0.25 if c.flawless else 0.10) + (0.10 if fast else 0.0))
+		_fill_party((0.13 if c.flawless else 0.06) + (0.05 if fast else 0.0))
 	else:
 		c.patience = minf(c.patience + 3.0 * (res["accepted"] as Array).size(), c.patience_max)
 	return res
@@ -583,7 +606,9 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 | **Complicado.** Había que recordar gestos distintos y adivinar el siguiente | Todo con toques y tres puntos numerados. Un robot que solo toca el punto 1 termina los seis días |
 | **Atorado.** Sin tortillas, el cliente esperaba para siempre un taco imposible | «Ya no hay» también aplica a tortillas, y una sencilla saca del apuro |
 | **Promesa falsa.** El Chalán decía vender refrescos y no existían | Hay tres sabores y él los sirve |
-| **Contabilidad.** Mandado, renta, merma, cambio y préstamos frenaban la diversión, y el primer cliente llegaba tras tres pantallas | Dinero que solo sube, combo, Fiesta y estrellas. Un toque y ya hay cliente |
+| **Contabilidad.** Mandado, renta, merma, cambio y préstamos frenaban la diversión, y el primer cliente llegaba tras tres pantallas | Cobro al instante, combo, Fiesta y estrellas. Un toque y ya hay cliente |
+| **Sin reto.** El día 1 alcanzaba para cuatro mejoras y fallar no dolía | Se gana 60 % menos, las tortillas se queman, regarla cuesta y hay que correr al perro |
+| **Ayuda tramposa.** Los puntos mandaban a calentar tortillas y luego las dejaban quemarse | La tortilla que se pasa es ahora el punto 1 |
 | **Atorado.** Con ingredientes sin límite, la vaporera abierta se secaba y ya no salía nada bueno | La tapa cae sola antes de resecar la carne |
 | **Genérico.** El inicio era una lista de botones sobre fondo oscuro y los clientes no tenían cara | Tomas del puesto vivo con gente de verdad, rótulo pintado y cartulinas colgadas |
 

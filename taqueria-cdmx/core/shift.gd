@@ -1,7 +1,8 @@
 class_name Shift
 extends RefCounted
 ## Un turno completo: llegadas, paciencia, entregas, combo, Fiesta, eventos y estrellas.
-## Regla de oro: el jugador nunca pierde dinero. Fallar cuesta combo y tiempo, no pesos.
+## Regarla cuesta: lo que se tira, se quema o se devuelve se descuenta de lo vendido en el turno.
+## Lo guardado de días anteriores y las estrellas ya ganadas nunca se tocan.
 
 signal customer_arrived(c: Customer)
 signal customer_left(c: Customer, happy: bool)
@@ -11,19 +12,22 @@ signal event_ended(id: String, ok: bool)
 signal paid(c: Customer, amount: int, tags: Array)     ## cayó dinero por una entrega
 signal tipped(c: Customer, amount: int)                ## propina al bote
 signal bonus(amount: int, why: String)                 ## premio por librar un evento
+signal charged(amount: int, why: String)               ## la regaste: se descuenta
 signal combo_changed(mult: int, up: bool)
 signal party_changed(on: bool)
 signal star_won(n: int)
 
 const CLOCKS := {"manana": [8.0, 13.0], "tarde": [14.0, 18.5], "noche": [20.0, 25.0], "antro": [25.0, 28.5]}
-const COMBO_STEP := 2            ## pedidos sin fallar para subir un escalón
+const COMBO_STEP := 3            ## pedidos sin fallar para subir un escalón
 const COMBO_MAX := 5
-const FAST := 0.6                ## entregar con más paciencia que esto es «¡De volada!»
-const FAST_PAY := 1.5
+const FAST := 0.7                ## entregar con más paciencia que esto es «¡De volada!»
+const FAST_PAY := 1.25
 const VIP_PAY := 2.0
 const PARTY_PAY := 2
 const PARTY_SEC := 12.0
 const EVENT_BONUS := 60
+const WALK_OUT := 30             ## cliente que se va enojado
+const WASTE_DAY := 0.25          ## cada día la merma pesa un poco más, hasta el noveno
 const ENCORE_MULT := [1, 2, 3, 5, 8]
 const ENCORE_SEC := 40.0
 const ENCORE_MAX_LOST := 2
@@ -40,7 +44,7 @@ var arrivals_open := true
 var next_arrival := 1.0
 var earned := 0              ## lo cobrado y los premios
 var tips := 0                ## el bote: esto es lo que se apuesta en «la última»
-var streak := 0              ## medios escalones del combo
+var streak := 0              ## pedidos seguidos sin fallar
 var best_combo := 1
 var stars := 0               ## ya ganadas: no se quitan
 var party := 0.0             ## qué tan lleno va el medidor de la Fiesta, 0 a 1
@@ -50,6 +54,7 @@ var served := 0              ## tacos entregados
 var drinks_sold := 0
 var lost := 0                ## clientes que se fueron enojados
 var perfects := 0
+var spoiled := 0             ## lo que costó regarla en este turno
 var busy := 0.0              ## te agarró la camioneta: manos ocupadas
 var event := ""
 var event_left := 0.0
@@ -60,6 +65,10 @@ var encore := 0
 var encore_left := 0.0
 var encore_lost := 0
 var jar_broken := false
+var chase: DogChase           ## el perro que viene: mientras dura, la cocina se congela
+var _spill := 0.0            ## lo que se tiró en este instante: se cobra junto, en un solo letrero
+var _spill_why := ""
+var _strays := 1             ## perros de más que atrae la comida tirada
 var _schedule: Array = []
 var _wet_left := 0.0
 
@@ -70,7 +79,32 @@ func _init(p_career: Career, p_level: Dictionary, seed_value: int) -> void:
 	orders = OrderGenerator.new(rng)
 	kitchen = Kitchen.new(career.effects())
 	kitchen.gentle = int(level["dia"]) == 1
+	kitchen.tortilla_burn = float(level.get("tortilla_seg", 12.0))
+	kitchen.tortilla_burnt.connect(_on_burnt)
+	kitchen.wasted.connect(func(_what: String, why: String, cost: int) -> void: spill(cost, why))
 	_plan_events()
+
+## Se te quemó una tortilla: pierdes lo que llevabas para el siguiente escalón.
+func _on_burnt() -> void:
+	if streak % COMBO_STEP > 0:
+		_set_streak(streak - 1)
+	kitchen.said.emit("¡Se quemó la tortilla!")
+
+## Apunta lo que se echó a perder; al final del cuadro se descuenta todo junto.
+func spill(cost: int, why: String) -> void:
+	if cost > 0:
+		_spill += cost * (1.0 + WASTE_DAY * (mini(int(level["dia"]), 9) - 1))
+		_spill_why = why
+
+func _charge_spill() -> void:
+	if _spill <= 0.0:
+		return
+	var amount := mini(earned, 5 * ceili(_spill / 5.0))      # nunca debes: lo más que pierdes es lo de hoy
+	_spill = 0.0
+	if amount > 0:
+		earned -= amount
+		spoiled += amount
+		charged.emit(amount, _spill_why)
 
 func seats() -> int:
 	return 4 + int(kitchen.fx.get("lugares", 0))
@@ -82,6 +116,11 @@ func _plan_events() -> void:
 	for i in n:
 		var id: String = pool.pop_at(rng.randi() % pool.size())
 		_schedule.append({"id": id, "at": length * (0.2 + 0.7 * (i + rng.randf() * 0.7) / n)})
+	# El perro nunca falta: uno por día, dos desde el quinto.
+	var dogs := (0 if level["dia"] == 0 else 1) + int(int(level["dia"]) >= 5)
+	for i in dogs:
+		_schedule.append({"id": "perro", "at": length * (0.5 if int(level["dia"]) == 1 else (0.25 + 0.6 * (i + rng.randf()) / dogs))})
+	_schedule.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] < b["at"])
 
 func is_open() -> bool:
 	return arrivals_open and time < float(level["seg"]) or encore_left > 0.0
@@ -99,6 +138,12 @@ func clock_text() -> String:
 	return "%02d:%02d" % [int(h) % 24, int(fmod(h, 1.0) * 60.0)]
 
 func tick(dt: float) -> void:
+	_charge_spill()
+	if chase != null:                     # nadie se desespera y nada se quema mientras le tiras
+		chase.tick(dt)
+		if chase.is_over():
+			_resolve_event(chase.won)
+		return
 	time += dt
 	busy = maxf(0.0, busy - dt)
 	blackout = maxf(0.0, blackout - dt)
@@ -183,6 +228,8 @@ func deliver(plate_i: int, c: Customer) -> Dictionary:
 		base += Order.price_of(spec.meat, spec.tortilla)
 		c.eaten += 1
 	served += (res["accepted"] as Array).size()
+	for t: Taco in (res["rejected"] as Array) + (res["unasked"] as Array):
+		spill(Kitchen.taco_cost(t), "Taco devuelto")
 	# Lo que ya se le dio no se vuelve a pedir; el refresco se cobra al entregarlo.
 	kitchen.return_drinks(plate_i, c.order.extras)
 	for x in plate.extras:
@@ -209,7 +256,7 @@ func deliver(plate_i: int, c: Customer) -> Dictionary:
 	if done:
 		c.phase = Customer.Phase.EATING
 		c.eat_left = EAT_SEC
-		_fill_party((0.25 if c.flawless else 0.10) + (0.10 if fast else 0.0))
+		_fill_party((0.13 if c.flawless else 0.06) + (0.05 if fast else 0.0))
 	else:
 		c.patience = minf(c.patience + 3.0 * (res["accepted"] as Array).size(), c.patience_max)
 	return res
@@ -310,6 +357,7 @@ func _say_bye(c: Customer) -> void:
 func _walk_out(c: Customer) -> void:
 	lost += 1
 	encore_lost += 1
+	spill(WALK_OUT, "Se fue sin pagar")
 	_set_streak(0)
 	spoke.emit(c, "Ya no, jefe, con estos quedo." if c.eaten > 0 else "Mejor voy con el de enfrente.")
 	_leave(c, false)
@@ -331,7 +379,8 @@ func _tick_event(dt: float) -> void:
 		return
 	if not _schedule.is_empty() and time >= float(_schedule[0]["at"]):
 		start_event(_schedule.pop_front()["id"])
-	elif kitchen.on_floor > 0 and rng.randf() < 0.02 * dt * 60.0:
+	elif kitchen.on_floor > 0 and _strays > 0 and is_open() and rng.randf() < 0.02 * dt * 60.0:
+		_strays -= 1
 		kitchen.on_floor = 0
 		start_event("perro")
 
@@ -347,8 +396,7 @@ func start_event(id: String) -> void:
 				event_started.emit(id)
 			return
 		"perro":
-			if career.has_dog():
-				return
+			chase = DogChase.new(int(level["dia"]), career.has_dog(), rng)
 		"inspector":
 			if kitchen.fx.has("papeles"):
 				_win_event(id)
@@ -375,22 +423,23 @@ func event_action() -> void:
 			kitchen.relight()      # cambiaste el tanque tarde, pero lo cambiaste
 			event_ended.emit("gas", true)
 		return
-	if event == "":
+	if event == "" or chase != null:
 		return
 	event_progress += 1
 	if event_progress >= int(Db.events[event]["veces"]):
 		_resolve_event(true)
 
-func _win_event(id: String) -> void:
+func _win_event(id: String, times := 1) -> void:
 	event_ended.emit(id, true)
-	var amount := EVENT_BONUS * combo()
+	var amount := EVENT_BONUS * combo() * times
 	earned += amount
 	bonus.emit(amount, Db.events[id]["exito"])
-	_fill_party(0.15)
+	_fill_party(0.10)
 	_check_stars()
 
 func _resolve_event(ok: bool) -> void:
 	var id := event
+	var times := 1
 	event = ""
 	match id:
 		"lluvia":
@@ -406,21 +455,38 @@ func _resolve_event(ok: bool) -> void:
 			if not ok:
 				kitchen.gas_on = false
 		"perro":
+			career.learn("perro")
 			if ok:
+				times = 2 if chase.is_perfect() else 1
 				career.dog_meals += 1
 			else:
-				for pile in kitchen.piles:
-					if not pile.is_empty():
-						pile.take_one()
-						break
+				_dog_steals()
+				_drop_combo()
+			chase = null
 		"inspector":
 			if not ok:
 				busy = 5.0
 				_set_streak(0)
 	if ok:
-		_win_event(id)
+		_win_event(id, times)
 	else:
 		event_ended.emit(id, false)
+
+## Se lleva hasta dos tacos del plato más lleno; si no hay, carne del tronco.
+func _dog_steals() -> void:
+	var best: Plate = null
+	for p in kitchen.plates:
+		if not p.tacos.is_empty() and (best == null or p.tacos.size() > best.tacos.size()):
+			best = p
+	if best != null:
+		for _i in mini(2, best.tacos.size()):
+			spill(Kitchen.taco_cost(best.tacos.pop_back()), "Se lo llevó el perro")
+		return
+	for pile in kitchen.piles:
+		if not pile.is_empty():
+			spill(Kitchen.meat_cost(pile.kind()), "Se lo llevó el perro")
+			pile.take_one()
+			return
 
 func _change_order() -> bool:
 	for c in customers:
@@ -466,6 +532,7 @@ func check_encore() -> void:
 		jar_broken = true
 
 func close() -> Dictionary:
+	_charge_spill()
 	check_encore()
 	var jar := 0 if jar_broken else tips * int(ENCORE_MULT[encore])
 	var sum := earned + jar
@@ -474,5 +541,5 @@ func close() -> Dictionary:
 	return {
 		"dia": level["dia"], "titulo": level["titulo"], "ventas": earned, "propinas": jar, "bote": tips, "bote_x": int(ENCORE_MULT[encore]),
 		"bote_roto": jar_broken, "total": sum, "estrellas": stars, "falta": maxi(0, goal(1) - sum),
-		"mejor_combo": best_combo, "fiestas": parties, "tacos": served, "perfectos": perfects, "perdidos": lost, "ultimas": encore,
+		"mejor_combo": best_combo, "fiestas": parties, "tacos": served, "regado": spoiled, "perfectos": perfects, "perdidos": lost, "ultimas": encore,
 	}

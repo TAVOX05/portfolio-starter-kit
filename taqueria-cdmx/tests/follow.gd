@@ -18,12 +18,12 @@ func _process(dt: float) -> bool:
 			main._start_shift(_day)
 			main.shift.spoke.connect(func(_c: Customer, text: String) -> void:
 				print("RECLAMO %5.1f %s" % [main.shift.time, text]))
-			main.shift.kitchen.wasted.connect(func(what: String, why: String) -> void: print("MERMA %5.1f %s: %s" % [main.shift.time, what, why]))
+			main.shift.kitchen.wasted.connect(func(what: String, why: String, cost: int) -> void: print("MERMA %5.1f %s: %s (%d)" % [main.shift.time, what, why, cost]))
 		return false
 	var s: Shift = main.shift
 	if not main.running:
 		var stuck := _worst > 25.0 or s.stars == 0 or s.lost > 2   # seguir los puntos tiene que alcanzar para pasar el día
-		print("día %d turno %s: tacos=%d refrescos=%d sin fallar=%d perdidos=%d combo=%d fiestas=%d estrellas=%d total=%d, mayor espera %.0f s (%s)" % [_day, OS.get_environment("TURNO"), s.served, s.drinks_sold, s.perfects, s.lost, s.best_combo, s.parties, s.stars, s.total(), _worst, _worst_text])
+		print("día %d turno %s: tacos=%d refrescos=%d sin fallar=%d perdidos=%d combo=%d fiestas=%d estrellas=%d total=%d regado=%d, mayor espera %.0f s (%s)" % [_day, OS.get_environment("TURNO"), s.served, s.drinks_sold, s.perfects, s.lost, s.best_combo, s.parties, s.stars, s.total(), s.spoiled, _worst, _worst_text])
 		quit(1 if stuck else 0)
 		return true
 	_t += dt

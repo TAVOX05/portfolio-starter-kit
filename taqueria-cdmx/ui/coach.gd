@@ -49,6 +49,15 @@ static func _hot(s: Shift) -> Array:
 	var out := []
 	if k.pina_flight >= 0.0:
 		return [_p("¡Ahí viene! Toca el plato para cacharla.", "tap", Layout.PLATES[k.active_plate] + UP)]
+	for i in k.comal.size():
+		if k.is_burnt(k.comal[i]):
+			out.append(_p("Esa tortilla ya se quemó. Tócala para tirarla.", "tap", Layout.comal_slot(i)))
+			break
+	for i in k.comal.size():               # antes que nada: se está pasando y alguien la pidió
+		var t := k.comal[i]
+		if not k.is_burnt(t) and t.t > lerpf(Kitchen.TORTILLA_WARM, k.tortilla_burn, 0.45) and TacoQueue.plate_for_tortilla(s, t.copia) >= 0:
+			out.push_front(_p("¡Se quema la tortilla! Tócala y pasa al plato.", "tap", Layout.comal_slot(i)))
+			break
 	var goal := TacoQueue.tripa_goal(s)
 	for p in k.pieces:
 		var at := Layout.pot_slot(p.slot)
@@ -130,7 +139,7 @@ static func _start(s: Shift) -> Array:
 			continue
 		var warming := 0
 		for i in k.comal.size():
-			if k.comal[i].copia != copia or k.comal[i].t >= Kitchen.TORTILLA_BURN:
+			if k.comal[i].copia != copia or k.comal[i].t >= k.tortilla_burn:
 				continue
 			if k.comal[i].t >= Kitchen.TORTILLA_WARM + 0.1:
 				out.append(_p("Ya están calientes. Toca una y pasan al plato.", "tap", Layout.comal_slot(i)))

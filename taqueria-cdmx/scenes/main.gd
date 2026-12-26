@@ -70,10 +70,14 @@ func _process(dt: float) -> void:
 func _warm_up(dt: float) -> void:
 	_warm += dt
 	# Cada toma del inicio y la vista del taquero pasan por la cortina: así nada se compila a la vista.
-	var lap := _frame % (Cinema.SHOTS.size() + 1)
+	var lap := _frame % (Cinema.SHOTS.size() + 2)
 	_frame += 1
+	view.show_crew(lap < Cinema.SHOTS.size())          # cada toma con las luces que de verdad va a tener
+	view.dog_scene.visible = false
 	if lap < Cinema.SHOTS.size():
 		cinema.start(lap, 0.5)
+	elif lap == Cinema.SHOTS.size():
+		view.dog_scene.preview()
 	else:
 		view.camera.make_current()
 	var pipes := 0
@@ -82,6 +86,8 @@ func _warm_up(dt: float) -> void:
 	_calm = _calm + dt if pipes == _last_pipes else 0.0
 	_last_pipes = pipes
 	if (_warm > WARMUP_MIN and _calm > 0.7) or _warm > WARMUP_MAX:
+		view.dog_scene.stop()
+		view.show_crew(true)
 		curtain.visible = false
 		add_child(Ritmo.new())   # hasta aquí: compilar shaders no cuenta como lentitud
 		_open_title()

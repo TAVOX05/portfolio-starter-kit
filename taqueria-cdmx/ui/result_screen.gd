@@ -96,6 +96,8 @@ func show_report(r: Dictionary, career: Career) -> void:
 		jar = "  ·  bote %s%s" % [Ui.money(r["bote"]), " x%d" % int(r["bote_x"]) if int(r["bote_x"]) > 1 else ""]
 	v.add_child(_later(_center(Ui.label("Ventas %s%s" % [Ui.money(r["ventas"]), jar], 27))))
 	v.add_child(_later(_center(Ui.label("%d tacos  ·  combo x%d  ·  %d %s" % [r["tacos"], r["mejor_combo"], r["fiestas"], "fiesta" if int(r["fiestas"]) == 1 else "fiestas"], 25, Color(Ui.PAPEL, 0.8)))))
+	if int(r["regado"]) > 0:
+		v.add_child(_later(_center(Ui.label("Lo que regaste: -%s" % Ui.money(r["regado"]), 25, Ui.NARANJA))))
 	if won == 0:
 		v.add_child(_later(_center(Ui.label("Te faltaron %s para la primera estrella. Lo ganado es tuyo." % Ui.money(r["falta"]), 27, Ui.NARANJA))))
 	_add_goal(v, career)

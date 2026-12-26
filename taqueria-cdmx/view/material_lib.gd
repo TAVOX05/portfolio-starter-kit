@@ -69,7 +69,8 @@ static func _make(id: String) -> Material:
 		"M_taco_carne": return _pbr("carne", Color(0.62, 0.33, 0.20), 0.9)
 		"M_piel": return _flat(Color(0.50, 0.30, 0.20), 0.50)
 		"M_pelo": return _flat(Color(0.018, 0.013, 0.010), 0.55)
-		"M_pelaje": return _pbr("carne", Color(0.42, 0.28, 0.15), 1.5)
+		"M_pelaje": return _fur()
+		"M_agua": return _glow(Color(0.60, 0.82, 1.0), 0.55)
 		"M_plastico": return _flat(Color(0.055, 0.30, 0.42), 0.32)
 		"M_bolsa":
 			var m := _flat(Color(0.95, 0.97, 1.0, 0.13), 0.10)
@@ -105,6 +106,11 @@ static func meat() -> ShaderMaterial:
 	m.set_shader_parameter("color_crudo", PackedColorArray([Color("c9a79a"), Color("9c4a44"), Color("a02a1c"), Color("8d6552"), Color("a98276"), Color("a3341a")]))
 	m.set_shader_parameter("color_suave", PackedColorArray([Color("d8bd93"), Color("9a6446"), Color("a8321a"), Color("7d5540"), Color("a77f69"), Color("b54a1e")]))
 	m.set_shader_parameter("color_dorado", PackedColorArray([Color("c0812f"), Color("7a4524"), Color("7c2110"), Color("5e3b2a"), Color("8a6250"), Color("8f3a14")]))
+	return m
+
+static func _fur() -> ShaderMaterial:
+	var m := _shader("perro", "")
+	m.set_shader_parameter("ruido", noise())
 	return m
 
 static func _shader(file: String, tex: String) -> ShaderMaterial:

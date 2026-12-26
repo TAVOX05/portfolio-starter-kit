@@ -63,10 +63,6 @@ static func _judge(spec: Order.Item, t: Taco, res: Dictionary) -> void:
 		res["rejected"].append(t)
 		_fault(res, 0.6, REJECT_STATES[t.state])
 		return
-	if t.tortilla_state != "caliente":
-		res["rejected"].append(t)
-		_fault(res, 0.7, "La tortilla está %s." % ("fría y se rompió" if t.tortilla_state == "fria" else "quemada"))
-		return
 	res["accepted"].append(spec)
 	if t.state != spec.state:
 		if spec.meat == "tripa":

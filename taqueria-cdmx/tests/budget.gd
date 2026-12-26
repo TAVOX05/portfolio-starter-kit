@@ -39,7 +39,7 @@ func _process(_dt: float) -> bool:
 		var tex := rs.get_rendering_info(rs.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576
 		var over := draws > MAX_DRAWS or tris > MAX_TRIS or tex > MAX_TEX
 		_bad = _bad or over
-		print("PRESUPUESTO %s: %d dibujos (%d de sombra) + %d de interfaz, %d triángulos, %d MB%s" % ["toma %d" % _i if _i < Cinema.SHOTS.size() else ("turno" if _i == Cinema.SHOTS.size() else "cambio de gente"), draws, shadow, canvas, tris, tex, "  << SE PASA" if over else ""])
+		print("PRESUPUESTO %s: %d dibujos (%d de sombra) + %d de interfaz, %d triángulos, %d MB%s" % ["toma %d" % _i if _i < Cinema.SHOTS.size() else ("turno" if _i == Cinema.SHOTS.size() else ("cambio de gente" if _i == Cinema.SHOTS.size() + 1 else "perro")), draws, shadow, canvas, tris, tex, "  << SE PASA" if over else ""])
 	_i += 1
 	_wait = 0
 	if _i < Cinema.SHOTS.size():
@@ -61,6 +61,14 @@ func _process(_dt: float) -> bool:
 		for n in main.view.get_children():
 			if n is Person and n.mode == Person.Mode.WALK:
 				n._s = 1.6
+		return false
+	if _i == Cinema.SHOTS.size() + 2:        # el mini juego del perro, con agua en el aire
+		main.shift.start_event("perro")
+		var c: DogChase = main.shift.chase
+		while c.state != DogChase.State.RUN:
+			c.tick(0.05)
+		c.throw_at(c.lead())
+		c.tick(0.2)
 		return false
 	print("presupuesto: ", "SE PASA" if _bad else "todo bien")
 	OS.kill(OS.get_process_id())

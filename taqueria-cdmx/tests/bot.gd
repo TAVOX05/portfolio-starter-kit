@@ -28,6 +28,9 @@ func _init(p_kind: String, p_shift: Shift, seed_value: int) -> void:
 		period = 0.16
 
 func tick(dt: float) -> void:
+	if shift.chase != null:
+		_throw(dt)
+		return
 	if shift.busy > 0.0:
 		return
 	_t += dt
@@ -40,6 +43,15 @@ func tick(dt: float) -> void:
 		_play()
 		if trace:
 			print("%.1f  plan=%s fritura=%s montones=%s comal=%d plato=%s" % [shift.time, _last, shift.kitchen.pieces.map(func(p: MeatPiece) -> String: return "%s%d@%.1f" % [p.meat.left(3), p.portions, p.cook]), shift.kitchen.piles.map(func(p: ChopPile) -> String: return "%s%d h%d" % [p.kind().left(4), p.left, p.hits]), shift.kitchen.comal.size(), shift.kitchen.plates[0].tacos.map(func(t: Taco) -> String: return t.meat.left(3) + "+" + str(t.toppings.size()))])
+
+## Calcula a dónde va el perro, con el pulso de cada quien.
+func _throw(dt: float) -> void:
+	_t += dt
+	if _t < period or not shift.chase.can_throw():
+		return
+	_t = 0.0
+	var err: float = {"maestro": 0.18, "aprendiz": 0.42, "machacador": 1.2}[kind]
+	shift.chase.throw_at(shift.chase.lead() + Vector2(rng.randfn(0.0, err), rng.randfn(0.0, err)))
 
 # --- Machacador --------------------------------------------------------------
 
@@ -75,6 +87,9 @@ func _play() -> void:
 	var k := shift.kitchen
 	if (shift.event != "" and shift.event != "cambio_pedido") or not k.gas_on:
 		shift.event_action()
+		return
+	if k.comal.any(k.is_burnt):
+		k.trash_burnt()
 		return
 	if _rescue_meat() or _mind_trompo():
 		return
@@ -191,7 +206,7 @@ func _tortillas(pi: int, c: Customer) -> bool:
 		for i in range(k.comal.size() - 1, -1, -1):
 			if k.comal[i].copia != (kind_t == "con_copia"):
 				continue
-			if k.comal[i].t >= Kitchen.TORTILLA_WARM + 0.2 and k.comal[i].t < Kitchen.TORTILLA_BURN and swept < need:
+			if k.comal[i].t >= Kitchen.TORTILLA_WARM + 0.2 and k.comal[i].t < k.tortilla_burn and swept < need:
 				if k.plate_tortilla(i):
 					swept += 1
 			else:

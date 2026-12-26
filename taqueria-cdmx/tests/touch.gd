@@ -93,9 +93,9 @@ func _process(dt: float) -> bool:
 				_money = main.career.money
 		"mejoras":
 			if main.shop.visible and main.career.upgrades.is_empty():
-				press("$300")
+				press("$500")
 			elif main.shop.visible:
-				if main.career.money != _money - 300.0:
+				if main.career.money != _money - 500.0:
 					return _end("la mejora no costó lo que dice")
 				if press("Abrir día 2"):
 					_stage = "dia2"
@@ -222,6 +222,9 @@ func _cook() -> void:
 func _event(s: Shift) -> void:
 	var r: Rect2 = main.hud._event.get_global_rect()
 	match Db.events[s.event]["gesto"]:
+		"aim":
+			if s.chase.can_throw():
+				tap(main.view.dog_scene.screen(s.chase.lead(), DogScene.AIM_Y))
 		"swipe":
 			drag([r.position + Vector2(40, 40), r.position + Vector2(340, 60)])
 		"steps":

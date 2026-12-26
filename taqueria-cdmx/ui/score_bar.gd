@@ -12,6 +12,7 @@ var shift: Shift
 var shown := 0.0
 var flying := 0              ## dinero que todavía va por el aire
 var _pop := 0.0
+var _hurt := 0.0
 var _combo_pop := 0.0
 var _star_pop := [0.0, 0.0, 0.0]
 var _t := 0.0
@@ -33,6 +34,9 @@ func land(amount: int) -> void:
 	flying = maxi(0, flying - amount)
 	_pop = 1.0
 
+func hurt() -> void:
+	_hurt = 1.0
+
 func bump_combo() -> void:
 	_combo_pop = 1.0
 
@@ -46,6 +50,7 @@ func _process(dt: float) -> void:
 	var goal := float(maxi(0, shift.total() - flying))
 	shown = goal if absf(goal - shown) < 1.0 else lerpf(shown, goal, 1.0 - exp(-dt * 9.0))
 	_pop = move_toward(_pop, 0.0, dt * 4.0)
+	_hurt = move_toward(_hurt, 0.0, dt * 1.6)
 	_combo_pop = move_toward(_combo_pop, 0.0, dt * 2.5)
 	for i in 3:
 		_star_pop[i] = move_toward(_star_pop[i], 0.0, dt * 1.6)
@@ -56,7 +61,7 @@ func _draw() -> void:
 		return
 	draw_style_box(Ui.box(Color(0.05, 0.047, 0.05, 0.86), 12), Rect2(Vector2.ZERO, size))
 	var lesson := shift is Practice
-	_text(Ui.money(shown), Vector2(16, 43), 46, Ui.FOSFO.lerp(Color.WHITE, _pop), 1.0 + 0.16 * _pop)
+	_text(Ui.money(shown), Vector2(16 + 5.0 * _hurt * sin(_t * 60.0), 43), 46, Ui.FOSFO.lerp(Color.WHITE, _pop).lerp(Ui.ROJO.lightened(0.2), minf(1.0, _hurt * 1.5)), 1.0 + 0.16 * _pop)
 	if shift.tips > 0 and not lesson:
 		_text("Bote %s%s" % [Ui.money(shift.tips), " x%d" % Shift.ENCORE_MULT[shift.encore - 1] if shift.encore > 1 else ""], Vector2(17, 67), 22, Ui.PAPEL)
 	if not lesson:

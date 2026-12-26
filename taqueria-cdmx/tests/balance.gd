@@ -31,8 +31,8 @@ func _init() -> void:
 			var g: Array = rows[d]
 			var t: Array = g.map(func(r: Dictionary) -> int: return r["total"])
 			t.sort()
-			print("  día %2d: neto %5d (p20 %5d, p80 %5d)  estrellas %.1f  tacos %4.1f  sin fallar %4.1f  perdidos %.1f  combo %.1f  fiestas %.1f" % [d + 1, _avg(g, "total"), t[t.size() / 5], t[t.size() * 4 / 5],
-				_avg(g, "estrellas"), _avg(g, "tacos"), _avg(g, "perfectos"), _avg(g, "perdidos"), _avg(g, "mejor_combo"), _avg(g, "fiestas")])
+			print("  día %2d: neto %5d (p20 %5d, p80 %5d)  estrellas %.1f  tacos %4.1f  sin fallar %4.1f  perdidos %.1f  combo %.1f  fiestas %.1f  regado %4d" % [d + 1, _avg(g, "total"), t[t.size() / 5], t[t.size() * 4 / 5],
+				_avg(g, "estrellas"), _avg(g, "tacos"), _avg(g, "perfectos"), _avg(g, "perdidos"), _avg(g, "mejor_combo"), _avg(g, "fiestas"), _avg(g, "regado")])
 	quit()
 
 func _avg(rows: Array, k: String) -> float:
