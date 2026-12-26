@@ -55,7 +55,7 @@ blender -b --python tools/blender/build_people.py -- /ruta/makehuman/data
 
 El puesto, sus texturas, los letreros y los sonidos se generan con esos scripts. Lo demás viene de aquí:
 
-- **Música:** *El sazón de la esquina*, *Noche en San Felipe* y *Fiesta en la esquina*, canciones del autor del juego.
+- **Música:** *El sazón de la esquina*, *Noche en San Felipe*, *Fiesta en la esquina*, *Sabor del comal* y *Fuego en el asfalto*, canciones del autor del juego.
 - **Gente:** cuerpo, piel, ropa y pelo base de MakeHuman (paquete `makehuman-data` 1.1.1 de Ubuntu). Los encabezados del paquete dicen AGPL; sus autores publicaron después esos mismos recursos como CC0.
 - **Materiales:** acero, asfalto, banqueta, pared y tela de [ambientCG](https://ambientcg.com), CC0: Metal009, Asphalt031, Concrete034, PaintedPlaster015 y Fabric066 (versión 1K-JPG).
 - **Fuentes:** Passion One, Barlow Condensed y Shrikhand con licencia OFL; Permanent Marker con licencia Apache 2.0. Los textos de las que viajan en el juego están en `assets/fonts`; Shrikhand solo se usa para pintar los letreros.

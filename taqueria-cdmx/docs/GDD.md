@@ -402,8 +402,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=12
-version/name="0.10.0"
+version/code=13
+version/name="0.10.1"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="Tacos el Paisa"
 package/signed=true
@@ -620,7 +620,7 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 
 **Dinero.** Cada cobro suena más agudo según el combo, así que se oye cómo vas subiendo. En la Fiesta la música sube y se acelera 7 %.
 
-**Música.** Tres canciones del autor del juego: *El sazón de la esquina*, *Noche en San Felipe* y *Fiesta en la esquina*. La primera abre el inicio; cada día arranca con una distinta y al terminar sigue la otra. Están emparejadas a −16 LUFS y suenan por debajo de la manteca, que es la que avisa cuándo sacar la carne. Se apagan en el inicio o en la pausa y el ajuste se guarda.
+**Música.** Cinco canciones del autor del juego: *El sazón de la esquina*, *Noche en San Felipe*, *Fiesta en la esquina*, *Sabor del comal* y *Fuego en el asfalto*. La primera abre el inicio; cada día arranca con una distinta y al terminar sigue la otra. Están emparejadas a −16 LUFS y suenan por debajo de la manteca, que es la que avisa cuándo sacar la carne. Se apagan en el inicio o en la pausa y el ajuste se guarda.
 
 ## 5. Reporte del Árbitro Adversarial
 

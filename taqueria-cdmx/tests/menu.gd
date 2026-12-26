@@ -27,10 +27,10 @@ func _process(dt: float) -> bool:
 				if main.view.get_viewport().get_camera_3d() != main.cinema or not main.view._crew.visible:
 					return _bad("el inicio no trae sus tomas ni su taquero")
 				var heard := {}
-				for i in sfx.SONGS.size():      # las tres rolas van en rueda
+				for i in sfx.SONGS.size():      # todas las rolas van en rueda
 					heard[sfx.song_title()] = true
 					sfx._music.finished.emit()
-				if heard.size() != 3 or not sfx._music.playing:
+				if heard.size() != sfx.SONGS.size() or not sfx._music.playing:
 					return _bad("las canciones no rotan: %s" % str(heard.keys()))
 				if press("Suena: "):
 					_step = 1

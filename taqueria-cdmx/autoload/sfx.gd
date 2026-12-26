@@ -6,7 +6,8 @@ const LOOPS := {"low": "sizzle_low_loop", "crisp": "sizzle_high_pitch_crisp", "b
 const SHOTS := ["sizzle_drop", "sizzle_pull", "chop_0", "chop_1", "chop_2", "chop_3", "slice", "whoosh", "catch", "lid", "plastico", "bottle", "coin", "bill", "fail", "perfect", "cash", "tick", "combo", "star", "party", "bark", "splash"]
 
 ## Canciones del autor del juego.
-const SONGS := {"el_sazon_de_la_esquina": "El sazón de la esquina", "noche_en_san_felipe": "Noche en San Felipe", "fiesta_en_la_esquina": "Fiesta en la esquina"}
+const SONGS := {"el_sazon_de_la_esquina": "El sazón de la esquina", "noche_en_san_felipe": "Noche en San Felipe", "fiesta_en_la_esquina": "Fiesta en la esquina",
+	"sabor_del_comal": "Sabor del comal", "fuego_en_el_asfalto": "Fuego en el asfalto"}
 const MUSIC_DB := -15.0      ## por debajo de la manteca: el chisporroteo avisa cuándo sacar la carne
 
 var music_on: bool:
