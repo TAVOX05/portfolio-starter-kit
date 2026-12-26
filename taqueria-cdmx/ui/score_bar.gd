@@ -1,0 +1,118 @@
+class_name ScoreBar
+extends Control
+## El marcador: lo que llevas, las tres estrellas del día, el medidor de la Fiesta, el combo
+## y el tiempo. La cifra corre cuando aterrizan las monedas.
+
+const DIM := Vector2(560, 76)
+const DIM_LESSON := Vector2(392, 76)
+const TRACK := Rect2(176, 20, 196, 12)
+const PARTY := Rect2(176, 54, 196, 14)
+
+var shift: Shift
+var shown := 0.0
+var flying := 0              ## dinero que todavía va por el aire
+var _pop := 0.0
+var _combo_pop := 0.0
+var _star_pop := [0.0, 0.0, 0.0]
+var _t := 0.0
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func bind(s: Shift) -> void:
+	shift = s
+	shown = 0.0
+	flying = 0
+	size = DIM_LESSON if s is Practice else DIM
+	custom_minimum_size = size
+
+func cash_point() -> Vector2:
+	return get_global_rect().position + Vector2(74, 34)
+
+func land(amount: int) -> void:
+	flying = maxi(0, flying - amount)
+	_pop = 1.0
+
+func bump_combo() -> void:
+	_combo_pop = 1.0
+
+func bump_star(n: int) -> void:
+	_star_pop[n - 1] = 1.0
+
+func _process(dt: float) -> void:
+	if shift == null or not is_visible_in_tree():
+		return
+	_t += dt
+	var goal := float(maxi(0, shift.total() - flying))
+	shown = goal if absf(goal - shown) < 1.0 else lerpf(shown, goal, 1.0 - exp(-dt * 9.0))
+	_pop = move_toward(_pop, 0.0, dt * 4.0)
+	_combo_pop = move_toward(_combo_pop, 0.0, dt * 2.5)
+	for i in 3:
+		_star_pop[i] = move_toward(_star_pop[i], 0.0, dt * 1.6)
+	queue_redraw()
+
+func _draw() -> void:
+	if shift == null:
+		return
+	draw_style_box(Ui.box(Color(0.05, 0.047, 0.05, 0.86), 12), Rect2(Vector2.ZERO, size))
+	var lesson := shift is Practice
+	_text(Ui.money(shown), Vector2(16, 43), 46, Ui.FOSFO.lerp(Color.WHITE, _pop), 1.0 + 0.16 * _pop)
+	if shift.tips > 0 and not lesson:
+		_text("Bote %s%s" % [Ui.money(shift.tips), " x%d" % Shift.ENCORE_MULT[shift.encore - 1] if shift.encore > 1 else ""], Vector2(17, 67), 22, Ui.PAPEL)
+	if not lesson:
+		_draw_stars()
+	_draw_party(lesson)
+	_draw_combo(Vector2(424 if not lesson else 338, 38))
+	if not lesson:
+		var left := ceili(shift.time_left())
+		var hurry := left <= 15 and shift.is_open() and fmod(_t, 0.6) < 0.3
+		_text("%d:%02d" % [left / 60, left % 60] if shift.is_open() else "Cierre", Vector2(478, 37), 34 if shift.is_open() else 28, Ui.ROJO if hurry else Ui.PAPEL)
+		_text("Día %d" % int(shift.level["dia"]) if shift.encore == 0 else "La última", Vector2(479, 62), 21, Color(Ui.PAPEL, 0.75))
+
+func _text(s: String, at: Vector2, px: int, c: Color, k := 1.0) -> void:
+	var base := 48 if px > 26 else 24      # dos tamaños y se escalan: menos texturas
+	draw_set_transform(at, 0.0, Vector2.ONE * k * px / base)
+	draw_string(Ui.title_font, Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, base, c)
+	draw_set_transform(Vector2.ZERO)
+
+func _bar(r: Rect2, k: float, c: Color) -> void:
+	draw_style_box(Ui.box(Color(1, 1, 1, 0.16), 6), r)
+	if k > 0.02:
+		draw_style_box(Ui.box(c, 6), Rect2(r.position, Vector2(maxf(r.size.x * k, 12.0), r.size.y)))
+
+## Cada tercio de la barra es una estrella, aunque cueste distinto.
+func _draw_stars() -> void:
+	var k := 0.0
+	var from := 0.0
+	for n in 3:
+		var to := float(shift.goal(n + 1))
+		k += clampf((shown - from) / (to - from), 0.0, 1.0) / 3.0
+		from = to
+	_bar(TRACK, k, Juice.GOLD)
+	for n in 3:
+		var at := TRACK.position + Vector2(TRACK.size.x * (n + 1) / 3.0 - 4.0, TRACK.size.y * 0.5)
+		Juice.draw_star(self, at, 14.0 + 16.0 * _star_pop[n], shift.stars > n)
+
+func _draw_party(lesson: bool) -> void:
+	var r := PARTY if not lesson else Rect2(170, 44, 118, 14)
+	var c := Ui.ROSA
+	var k := shift.party
+	if shift.is_party():
+		c = Juice.CONFETTI[int(_t * 8.0) % 5]
+		k = clampf(shift.party_left / shift.party_seconds(), 0.0, 1.0)
+	_bar(r, k, c)
+	_text("FIESTA", r.position + Vector2(4, -3), 19, c if k > 0.0 else Color(Ui.PAPEL, 0.6))
+
+func _draw_combo(at: Vector2) -> void:
+	var m := shift.combo()
+	var c: Color = [Color(0.45, 0.43, 0.42), Ui.VERDE, Ui.FOSFO, Ui.NARANJA, Ui.ROSA][m - 1]
+	draw_circle(at, 31.0, Color(0, 0, 0, 0.5))
+	# El aro se llena con cada pedido sin fallar; completo, sube el combo.
+	var k := 1.0 if m == Shift.COMBO_MAX else float(shift.streak % Shift.COMBO_STEP) / Shift.COMBO_STEP
+	draw_arc(at, 29.0, 0.0, TAU, 32, Color(1, 1, 1, 0.16), 5.0, true)
+	if k > 0.0:
+		draw_arc(at, 29.0, -PI * 0.5, -PI * 0.5 + TAU * k, 32, c, 5.0, true)
+	var px := 38
+	var w := Ui.title_font.get_string_size("x%d" % m, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var s := 1.0 + 0.9 * _combo_pop
+	_text("x%d" % m, at + Vector2(-w * 0.5, 13) * s, px, c if m > 1 else Ui.PAPEL, s)

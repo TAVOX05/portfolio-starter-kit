@@ -13,11 +13,9 @@ const LOW_FLAME := 0.25       ## lumbre baja entre rachas: guarda el trompo, per
 
 var angle := 0.0
 var faces := PackedFloat32Array()
-var portions := 0
 var low_flame := false
 
-func _init(p_portions: int) -> void:
-	portions = p_portions
+func _init() -> void:
 	faces.resize(FACES)
 	for i in FACES:
 		faces[i] = 0.35 + 0.4 * float(i % 4) / 4.0
@@ -27,8 +25,6 @@ func front_face() -> int:
 
 func tick(dt: float, heat: float, wet: bool) -> void:
 	angle = fposmod(angle + SPIN * dt, TAU)
-	if portions <= 0:
-		return
 	for i in FACES:
 		var a := angle + TAU * float(i) / FACES
 		var facing := maxf(0.0, cos(a - FLAME_ANGLE))
@@ -46,15 +42,15 @@ func front_state() -> String:
 
 ## straightness: 0..1 qué tan vertical fue el tajo. seconds: duración del gesto.
 func slice(straightness: float, seconds: float) -> Dictionary:
-	if portions <= 0:
-		return {"ok": false, "motivo": "Se acabó el trompo."}
 	var clean := straightness > 0.86 and seconds > 0.08 and seconds < 0.55
 	var state := front_state()
 	var f := front_face()
 	faces[f] = 0.12
 	faces[posmod(f + 1, FACES)] *= 0.7
 	faces[posmod(f - 1, FACES)] *= 0.7
-	# Un tajo chueco saca un cacho grueso: gasta doble ración.
-	var used := 1 if clean else mini(2, portions)
-	portions -= used
-	return {"ok": true, "state": state, "quality": 1.0 if clean else 0.45, "used": used}
+	return {"ok": true, "state": state, "quality": 1.0 if clean else 0.45}
+
+## En la Fiesta ninguna cara se quema.
+func keep_golden() -> void:
+	for i in FACES:
+		faces[i] = minf(faces[i], 0.95)

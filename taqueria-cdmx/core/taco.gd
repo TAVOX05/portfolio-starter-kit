@@ -22,10 +22,3 @@ func add_topping(t: String) -> bool:
 		return false
 	toppings.append(t)
 	return true
-
-## Lo que costó en insumos, para cobrarse como merma si se tira.
-func cost() -> float:
-	var c := Db.COST_TORTILLA * (2.0 if tortilla == "con_copia" else 1.0)
-	if is_filled():
-		c += float(Db.meats[meat]["costo"])
-	return c + 0.4 * toppings.size()

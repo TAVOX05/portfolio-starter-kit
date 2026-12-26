@@ -1,8 +1,8 @@
 extends "res://tests/touch.gd"
-## Inicio, música, mercado, pausa y regreso al inicio, todo con toques.
+## Inicio, música, mejoras, pausa y regreso al inicio, todo con toques.
 ##   godot --headless --fixed-fps 60 --path . -s tests/menu.gd
 var _step := 0
-var _basket_money := 0.0
+var _had := 0.0
 var _clock_at := 0.0
 
 func _process(dt: float) -> bool:
@@ -44,19 +44,21 @@ func _process(dt: float) -> bool:
 				return _bad("la música no regresa")
 			press("¡Pásele!")
 			_step = 3
-		3:
-			press("Ya sé, al mercado")
-			_step = 4
-		4:
-			if press("Abrir el puesto"):
-				_step = 5
+		3:                       # la primera vez: un toque y ya está jugando con quien le enseña
+			if not main.running or not main.shift is Practice:
+				return _bad("el primer toque no abre el puesto")
+			if main.shift.customers.is_empty():
+				return false
+			main.shift.earned = 40
+			press("Saltar tutorial")
+			_step = 5
 		5:
 			if main.running and main.shift.time > 3.0:
 				if not sfx._music.playing or sfx._song != "noche_en_san_felipe":
 					return _bad("no suena la rola del turno")
 				if main.view.get_viewport().get_camera_3d() != main.view.camera or main.view._crew.visible:
 					return _bad("la cámara del inicio se quedó en el turno")
-				_basket_money = main.career.money
+				_had = main.career.money
 				tap((main.hud.get_node("Pausa") as Control).get_global_rect().get_center())
 				_step = 6
 		6:
@@ -97,12 +99,26 @@ func _process(dt: float) -> bool:
 		11:
 			if paused or main.running or not main.title.visible or main.hud.visible:
 				return _bad("no regresa al inicio")
-			if main.career.money != _basket_money or int(main.career.carry.get("suadero", 0)) < 10 or main.career.help:
-				return _bad("se perdió el mandado o el ajuste: %s" % main.career.carry)
+			if _had != 40.0 or main.career.money != _had or main.career.help:
+				return _bad("se perdió el dinero o el ajuste: %d" % main.career.money)
+			main.career.day = 3
+			main.career.stars.assign([3, 1])
+			main.career.best.assign([2000, 600])
 			press("¡Pásele!")
 			_step = 12
-		12:
-			if main.market.visible or main._card.visible:
+		12:                      # quien ya jugó llega a las mejoras y puede repetir un día
+			if not main.shop.visible or not press("2\n"):
+				return _bad("no salen las mejoras")
+			_step = 13
+		13:
+			if not press("Abrir día 2"):
+				return _bad("no se puede repetir el día 2")
+			_step = 14
+		14:
+			if main.running and int(main.shift.level["dia"]) == 2:
+				main.career.settle({"dia": 2, "total": 900, "estrellas": 2, "mejor_combo": 3, "ultimas": 0})
+				if main.career.day != 3 or main.career.stars_of(2) != 2 or main.career.best_of(2) != 900:
+					return _bad("repetir un día movió algo más que sus estrellas")
 				print("menú: todo bien")
 				quit(0)
 				return true

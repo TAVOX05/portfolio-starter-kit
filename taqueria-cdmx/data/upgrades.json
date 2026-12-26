@@ -1,10 +1,13 @@
 {
-  "machete_carbono":  {"nombre": "Machete de acero al carbón", "precio": 450,  "desc": "Un golpe menos por montón.",                          "efecto": {"golpes_menos": 1}},
-  "tanque_respaldo":  {"nombre": "Tanque de respaldo",         "precio": 700,  "desc": "La reserva te da el doble de tiempo para cambiarlo.", "efecto": {"gas_tiempo": 2.0}},
-  "papeles":          {"nombre": "Permiso en regla",           "precio": 900,  "desc": "El inspector revisa, asiente y pide dos de suadero.", "efecto": {"papeles": 1}},
-  "tercer_plato":     {"nombre": "Barra más larga",            "precio": 1100, "desc": "Un plato más en la barra.",                           "efecto": {"platos": 1}},
-  "focos_led":        {"nombre": "Focos LED con batería",      "precio": 1300, "desc": "El apagón ya no te deja a oscuras.",                  "efecto": {"sin_apagon": 1}},
-  "chalan":           {"nombre": "Contratar al Chalán",        "precio": 1600, "desc": "Calienta tortillas y vende refrescos. Cobra $90 por turno.", "efecto": {"chalan": 1, "sueldo": 90}},
-  "doble_bola":       {"nombre": "Doble bola",                 "precio": 2400, "desc": "Más manteca: caben 9 tandas y no se enfría tan fácil.", "efecto": {"cupo_manteca": 4, "inercia": 0.5}},
-  "taqueria_nocturna":{"nombre": "Local propio en la esquina", "precio": 9000, "desc": "De puesto a taquería de culto: dos lugares más en la barra.", "efecto": {"lugares": 2}}
+  "machete_carbono": {"nombre": "Machete de acero al carbón", "precio": 300, "desc": "Un golpe menos por montón.", "efecto": {"golpes_menos": 1}},
+  "cartulina": {"nombre": "Cartulina nueva", "precio": 700, "desc": "Precios nuevos: todo se vende 20 % más caro.", "efecto": {"precio": 1.2}},
+  "bote_grande": {"nombre": "Bote con calcomanías", "precio": 1300, "desc": "Te dejan el doble de propina.", "efecto": {"propina": 2.0}},
+  "bocina": {"nombre": "Bocina de sonidero", "precio": 2200, "desc": "La Fiesta dura 6 segundos más.", "efecto": {"fiesta": 6.0}},
+  "tanque_respaldo": {"nombre": "Tanque de respaldo", "precio": 3200, "desc": "El doble de tiempo para cambiar el gas.", "efecto": {"gas_tiempo": 2.0}},
+  "tercer_plato": {"nombre": "Barra más larga", "precio": 4500, "desc": "Un plato más en la barra.", "efecto": {"platos": 1}},
+  "papeles": {"nombre": "Permiso en regla", "precio": 6000, "desc": "La camioneta pasa, saluda y te deja tu bono.", "efecto": {"papeles": 1}},
+  "focos_led": {"nombre": "Focos LED con batería", "precio": 8000, "desc": "El apagón ya no te deja a oscuras.", "efecto": {"sin_apagon": 1}},
+  "chalan": {"nombre": "Contratar al Chalán", "precio": 11000, "desc": "Calienta tortillas y sirve los refrescos.", "efecto": {"chalan": 1}},
+  "doble_bola": {"nombre": "Doble bola", "precio": 15000, "desc": "Caben 9 tandas y la manteca no se enfría tan fácil.", "efecto": {"cupo_manteca": 4, "inercia": 0.5}},
+  "taqueria_nocturna": {"nombre": "Local propio en la esquina", "precio": 30000, "desc": "De puesto a taquería de culto: dos lugares más.", "efecto": {"lugares": 2}}
 }

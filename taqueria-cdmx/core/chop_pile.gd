@@ -55,7 +55,7 @@ func add(meat: String, n: int, p_state: String) -> void:
 func required_hits(fewer: int) -> int:
 	if is_empty():
 		return 0
-	return maxi(2, int(Db.meats[kind()]["golpes"]) + left - 1 - fewer)
+	return maxi(1 if fewer > 20 else 2, int(Db.meats[kind()]["golpes"]) + left - 1 - fewer)
 
 ## Devuelve true si el golpe cayó a ritmo.
 func hit() -> bool:
@@ -94,9 +94,6 @@ func suadero_ratio() -> float:
 	if not is_mixed():
 		return 1.0
 	return float(portions["suadero"]) / float(portions["suadero"] + portions["longaniza"])
-
-func cost() -> float:
-	return 0.0 if is_empty() else float(Db.meats[kind()]["costo"]) * left
 
 func tick(dt: float) -> void:
 	clock += dt

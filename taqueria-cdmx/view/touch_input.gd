@@ -69,11 +69,6 @@ func _down(id: int, pos: Vector2) -> void:
 		if k.catch_pina():
 			hint.emit("¡Cachada!")
 		return
-	var payer := _payer_at(pos)
-	if payer != null and pos.y < 140.0:
-		g["kind"] = "customer"
-		g["customer"] = payer
-		return
 	if shift.level["carnes"].has("pastor") and not _is_on_customer(pos):
 		if _near_segment(pos, Layout.TROMPO + Vector3(0, 0.12, 0), Layout.TROMPO + Vector3(0, 0.74, 0), 0.17):
 			g["kind"] = "trompo"
@@ -113,16 +108,12 @@ func _down(id: int, pos: Vector2) -> void:
 			return
 	for x: String in Layout.DRINKS:
 		if _near_segment(pos, Layout.DRINKS[x] + Vector3(0, 0.03, 0), Layout.DRINKS[x] + Vector3(0, 0.18, 0), 0.066):
-			if payer != null and TacoQueue.plate_for_extra(shift, x) < 0:
-				break      # nadie espera esa botella: tocó al que va a pagar
 			g["kind"] = "extra"
 			g["what"] = x
 			return
 	for x: String in Layout.EXTRAS:
 		var at: Vector3 = Layout.EXTRAS[x]
 		if _flat(view.touch_to_counter(pos, at.y + 0.05), at) < 0.098:
-			if payer != null and TacoQueue.plate_for_extra(shift, x) < 0:
-				break
 			g["kind"] = "extra"
 			g["what"] = x
 			return
@@ -424,7 +415,7 @@ func _release_trompo(g: Dictionary, pos: Vector2, held: float, moved: float) -> 
 ## Un toque rebana la cara de enfrente si ya doró. El tajo con el dedo sigue sirviendo.
 func _tap_trompo() -> void:
 	var k := shift.kitchen
-	match k.trompo.front_state() if k.trompo.portions > 0 else "":
+	match k.trompo.front_state():
 		"":
 			hint.emit("Se acabó el trompo.")
 		"crudo":
@@ -477,10 +468,6 @@ func _taco_at(p: Vector3) -> Vector2i:
 				d = x
 				best = Vector2i(i, j)
 	return best
-
-func _payer_at(pos: Vector2) -> Customer:
-	var c := customer_at(pos)
-	return c if c != null and c.phase == Customer.Phase.PAYING and absf(pos.x - view.customer_screen(c).x) < 120.0 else null
 
 ## El cliente de la orilla queda detrás del trompo: gana el que esté más cerca del dedo.
 func _is_on_customer(pos: Vector2) -> bool:

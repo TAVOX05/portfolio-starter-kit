@@ -1,6 +1,6 @@
 extends SceneTree
 ## Juega el día 1 completo con toques sintéticos que entran por Input, igual que
-## los del digitalizador: mercado, cocina, cobro, corte y de vuelta al mercado.
+## los del digitalizador: cocina, entrega, estrellas, mejoras y a abrir el día 2.
 ##   godot --headless --fixed-fps 60 --path . -s tests/touch.gd
 var main: Node
 var _q: Array = []            ## [segundos de espera, "down"|"move"|"up", posición]
@@ -8,6 +8,9 @@ var _wait := 0.0
 var _t := 0.0
 var _stage := "cortina"
 var _log := {}
+var _money := 0.0
+var _served := 0
+var _day1: Shift
 
 func _initialize() -> void:
 	# Mismo turno en cada corrida; TURNO=n prueba otra clientela.
@@ -52,7 +55,7 @@ func _process(dt: float) -> bool:
 	_t += dt
 	if OS.get_cmdline_user_args().has("traza") and int(_t) != int(_t - dt) and main.shift != null:
 		var s: Shift = main.shift
-		print("%d %s q=%d cl=%s plato=%s comal=%d fr=%d montones=%s racha=%d" % [int(_t), _stage, _q.size(), s.customers.map(func(c: Customer) -> String: return "%d:%d/%d" % [c.phase, c.order.pending.size(), int(c.patience)]), s.kitchen.plates[0].tacos.map(func(t: Taco) -> String: return t.meat.left(3) + str(t.toppings.size())), s.kitchen.comal.size(), s.kitchen.pieces.size(), s.kitchen.piles.map(func(p: ChopPile) -> String: return p.kind().left(3) + str(p.left)), s.streak])
+		print("%d %s q=%d cl=%s plato=%s comal=%d fr=%d montones=%s combo=%d" % [int(_t), _stage, _q.size(), s.customers.map(func(c: Customer) -> String: return "%d:%d/%d" % [c.phase, c.order.pending.size(), int(c.patience)]), s.kitchen.plates[0].tacos.map(func(t: Taco) -> String: return t.meat.left(3) + str(t.toppings.size())), s.kitchen.comal.size(), s.kitchen.pieces.size(), s.kitchen.piles.map(func(p: ChopPile) -> String: return p.kind().left(3) + str(p.left)), s.combo()])
 	if _t > 400.0 or _t > 40.0 and main.shift == null:
 		return _end("se acabó el tiempo en %s" % _stage)
 	if not _q.is_empty():
@@ -73,23 +76,32 @@ func _process(dt: float) -> bool:
 				if far != "":
 					return _end("muy a la orilla: " + far)
 				_stage = "turno"
-			elif main.market.visible:
-				press("Abrir el puesto")
-			else:
-				if not press("¡Pásele!"):
-					press("Ya sé, al mercado")
+			else:                # con el tutorial ya visto, un toque basta para estar vendiendo
+				main.career.learn("tutorial")
+				press("¡Pásele!")
 		"turno":
 			if main.running:
 				_cook()
 			elif main.result.visible:
+				_day1 = main.shift
+				_served = _day1.served
 				if press("Cerrar y contar"):
 					_stage = "corte"
 		"corte":
-			if press("Al mercado"):
-				_stage = "dia2"
+			if main.career.day == 2 and press("Mejorar el puesto"):
+				_stage = "mejoras"
+				_money = main.career.money
+		"mejoras":
+			if main.shop.visible and main.career.upgrades.is_empty():
+				press("$300")
+			elif main.shop.visible:
+				if main.career.money != _money - 300.0:
+					return _end("la mejora no costó lo que dice")
+				if press("Abrir día 2"):
+					_stage = "dia2"
 		"dia2":
-			if main.market.visible:
-				return _end("" if main.career.day == 2 and main.shift.served >= 12 else "números raros")
+			if main.running and int(main.shift.level["dia"]) == 2:
+				return _end("" if _served >= 10 else "números raros")
 	return false
 
 ## Nada que se toque puede quedar en el 6 % de las orillas.
@@ -108,12 +120,12 @@ func _too_far() -> String:
 	return ""
 
 func _end(err: String) -> bool:
-	var s: Shift = main.shift
+	var s: Shift = _day1 if _day1 != null else main.shift
 	if s == null:
 		printerr("FALLA: nunca abrió el turno; ", err)
 		quit(1)
 		return true
-	print("tacto: servidos=%d perfectos=%d perdidos=%d racha=%d ventas=%s dinero=%s dia=%d botones=%d" % [s.served, s.perfects, s.lost, s.best_streak, s.cash.total(), main.career.money, main.career.day, _log.get("boton", 0)])
+	print("tacto: servidos=%d perfectos=%d perdidos=%d combo=%d ventas=%d dinero=%d dia=%d botones=%d" % [_served, s.perfects, s.lost, s.best_combo, s.earned, main.career.money, main.career.day, _log.get("boton", 0)])
 	if err != "":
 		printerr("FALLA: ", err)
 	quit(1 if err != "" else 0)
@@ -128,20 +140,11 @@ func _cook() -> void:
 	if s.event != "":
 		_event(s)
 		return
-	if main.hud._cobro.visible:
-		press("Ir por feria")
-		return
-	for c in s.customers:
-		if c.phase == Customer.Phase.PAYING:
-			tap(v.customer_screen(c))
-			return
 	var c: Customer = null
 	for w in s.customers:
 		if w.phase == Customer.Phase.WAITING and (c == null or w.patience < c.patience):
 			c = w
 	if c == null:
-		return
-	if press("Ya no hay"):
 		return
 	# Sacar lo que ya está.
 	for p in k.pieces:
@@ -203,7 +206,7 @@ func _cook() -> void:
 					return
 	# Carne que falta.
 	for u: Order.Item in need:
-		if u.meat in Kitchen.FRY and not k.pieces.any(func(p: MeatPiece) -> bool: return p.meat == u.meat) and not k._in_piles(u.meat) and int(k.stock[u.meat]) > 0:
+		if u.meat in Kitchen.FRY and not k.pieces.any(func(p: MeatPiece) -> bool: return p.meat == u.meat) and not k._in_piles(u.meat):
 			for _j in mini(3, need.filter(func(x: Order.Item) -> bool: return x.meat == u.meat).size()):
 				tap(v.screen(Layout.TRAYS[u.meat] + Vector3(0, 0.05, 0)))
 			return
@@ -224,4 +227,4 @@ func _event(s: Shift) -> void:
 		"steps":
 			tap(r.position + Vector2(60, 40))
 		"tap":
-			press("Darle su")
+			tap(r.get_center(), 0.03)

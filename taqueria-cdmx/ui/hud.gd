@@ -15,14 +15,10 @@ var touch: TouchInput
 var shift: Shift
 var _bubbles := {}
 var _overlay := CookOverlay.new()
-var _cobro := CobroPanel.new()
+var juice := Juice.new()
+var score := ScoreBar.new()
 var _list := NextList.new()
-var _status: HBoxContainer
 var _skip: Button
-var _clock: Label
-var _cash: Label
-var _jar: Label
-var _streak: Label
 var _heat: ColorRect
 var _hint: Label
 var _hint_left := 0.0
@@ -34,10 +30,8 @@ var _event: PanelContainer
 var _event_title: Label
 var _event_text: Label
 var _event_bar: ProgressBar
-var _event_row: HBoxContainer
 var _tank: Label                     ## el paso del tanque que sigue
 var _swipe_from := Vector2.ZERO
-var _prices: PanelContainer
 
 func _ready() -> void:
 	theme = Ui.theme()
@@ -49,20 +43,15 @@ func _ready() -> void:
 	add_child(_list)
 	_build_status()
 	_build_event()
-	_cobro.visible = false
-	add_child(_cobro)
+	add_child(juice)
+	juice.landed.connect(_on_landed)
 
 func _build_status() -> void:
 	# Franja inferior: el pulgar no la tapa y el humo tampoco.
-	var bar := Ui.hbox(26)
-	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	bar.position = Vector2(EDGE + 90.0, -56)
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bar)
-	_status = bar
+	score.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	add_child(score)
 	_skip = Ui.button("Saltar tutorial", func() -> void: skip_practice.emit(), 24, Ui.PAPEL, Vector2(190, 56))
 	_skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_skip.position = Vector2(EDGE + 90.0, -74)
 	add_child(_skip)
 	var stop := Ui.button("", func() -> void: pause_pressed.emit(), 24, Ui.PAPEL, Vector2(72, 60))
 	stop.name = "Pausa"
@@ -72,15 +61,6 @@ func _build_status() -> void:
 		for x: float in [24.0, 40.0]:
 			stop.draw_rect(Rect2(x, 16, 9, 28), Ui.TINTA))
 	add_child(stop)
-	_clock = Ui.label("", 38, Ui.PAPEL, true)
-	_cash = Ui.label("", 38, Ui.FOSFO, true)
-	_jar = Ui.label("", 26, Ui.PAPEL)
-	_streak = Ui.label("", 30, Ui.NARANJA, true)
-	for l: Label in [_clock, _cash, _jar, _streak]:
-		l.add_theme_constant_override("outline_size", 8)
-		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
-		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		bar.add_child(l)
 	_trash = Ui.panel(Color(0.10, 0.09, 0.09, 0.82))
 	_trash.add_child(Ui.label("Basura", 24, Ui.PAPEL, true))
 	_trash.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -113,13 +93,10 @@ func _build_event() -> void:
 	_event_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_event_bar.add_theme_stylebox_override("background", Ui.box(Color(1, 1, 1, 0.15), 4, 0, 0))
 	_event_bar.add_theme_stylebox_override("fill", Ui.box(Ui.NARANJA, 4, 0, 0))
-	_event_row = Ui.hbox(10)
-	_event_row.add_child(Ui.button("Guardar todo (12 s)", func() -> void: shift.event_action("esconder"), 24))
-	_event_row.add_child(Ui.button("Darle su «refresco» ($%d)" % int(Shift.BRIBE), func() -> void: shift.event_action("mochada"), 24, Ui.NARANJA))
 	_tank = Ui.label("", 32, Ui.TINTA, true)
 	_tank.add_theme_stylebox_override("normal", Ui.box(Ui.FOSFO, 6, 16, 14))
 	_tank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	for n: Control in [_event_title, _event_text, _tank, _event_bar, _event_row]:
+	for n: Control in [_event_title, _event_text, _tank, _event_bar]:
 		if n is Label:
 			n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(n)
@@ -132,12 +109,12 @@ func bind(p_shift: Shift, p_view: PuestoView, p_touch: TouchInput) -> void:
 	view = p_view
 	touch = p_touch
 	_event.visible = false
-	_cobro.close()
 	_hint_left = 0.0
 	_steps.clear()
 	_think = 0.0
-	_status.visible = not shift is Practice
 	_skip.visible = shift is Practice
+	juice.clear()
+	score.bind(shift)
 	_overlay.view = view
 	_overlay.shift = shift
 	for b: Bubble in _bubbles.values():
@@ -148,7 +125,12 @@ func bind(p_shift: Shift, p_view: PuestoView, p_touch: TouchInput) -> void:
 	shift.spoke.connect(_on_spoke)
 	shift.event_started.connect(_on_event_started)
 	shift.event_ended.connect(_on_event_ended)
-	shift.streak_changed.connect(func(n: int) -> void: if n == 0: Sfx.play("fail", -10.0))
+	shift.paid.connect(_on_paid)
+	shift.tipped.connect(_on_tipped)
+	shift.bonus.connect(_on_bonus)
+	shift.combo_changed.connect(_on_combo)
+	shift.party_changed.connect(_on_party)
+	shift.star_won.connect(_on_star)
 	shift.kitchen.said.connect(show_hint)
 	shift.kitchen.sound.connect(func(id: String) -> void: Sfx.play(id))
 	if not touch.customer_tapped.is_connected(_on_customer_tapped):
@@ -163,24 +145,22 @@ func show_hint(text: String) -> void:
 func _process(dt: float) -> void:
 	if shift == null:
 		return
-	_clock.text = shift.clock_text()
-	_cash.text = Ui.money(shift.cash.total())
-	_jar.text = "Bote de propinas %s" % Ui.money(shift.tips)
-	_streak.text = "Racha x%d" % shift.streak if shift.streak > 1 else ""
 	_hint_left -= dt
 	_hint.modulate.a = clampf(_hint_left * 2.0, 0.0, 1.0)
 	_place_side()
 	_place_bubbles(dt)
 	_guide()
-	if _cobro.visible:
-		_cobro.reset_size()
-		_cobro.position = Vector2(size.x - _cobro.size.x - 14, maxf(8.0, size.y - _cobro.size.y - 14))
 	if _event.visible:
 		_event_bar.value = shift.event_left
 		_event.position = Vector2((size.x - _event.size.x) * 0.5, size.y * 0.27)
 
 ## La lista va arriba a la derecha, que ahí solo se lee; la basura, a un paso del tronco.
 func _place_side() -> void:
+	var x := EDGE + 86.0
+	if _skip.visible:
+		_skip.position = Vector2(x, size.y - 76.0)
+		x += _skip.size.x + 14.0
+	score.position = Vector2(x, size.y - score.size.y - 8.0)
 	_list.refresh(shift)
 	_list.position = Vector2(size.x - NextList.WIDTH - 22.0, 8.0)
 	var edge := view.screen(Layout.BLOCK + Vector3(Layout.BLOCK_R, 0, 0))
@@ -203,12 +183,14 @@ func _guide() -> void:
 	_overlay.next = _steps.slice(1)
 	_overlay.finger = Coach.is_lesson(shift)
 	_overlay.trash = _trash.get_global_rect().get_center()
-	_coach.visible = step.has("at") and _hint_left <= 0.0 and not _cobro.visible
+	_coach.visible = step.has("at") and _hint_left <= 0.0
 	if _coach.visible:
 		_coach.text = step["text"]
 		_coach.reset_size()
-		var left := (_skip if _skip.visible else _status as Control).get_global_rect().end.x + 18.0
-		_coach.position = Vector2(clampf((size.x - _coach.size.x) * 0.5, left, maxf(left, size.x - 170.0 - _coach.size.x)), size.y - _coach.size.y - 14.0)
+		var left := score.get_global_rect().end.x + 16.0
+		_coach.add_theme_font_size_override("font_size", 30 if _coach.size.x < size.x - 120.0 - left else 24)
+		_coach.reset_size()
+		_coach.position = Vector2(clampf((size.x - _coach.size.x) * 0.5, left, maxf(left, size.x - 110.0 - _coach.size.x)), size.y - _coach.size.y - 14.0)
 
 ## Cada globo queda sobre su cliente, pero ninguno tapa a otro.
 func _place_bubbles(dt: float) -> void:
@@ -222,7 +204,7 @@ func _place_bubbles(dt: float) -> void:
 	for i in row.size():
 		var c: Customer = row[i]
 		(_bubbles[c] as Bubble).set_width(width)
-		(_bubbles[c] as Bubble).refresh(dt, _missing_stock(c))
+		(_bubbles[c] as Bubble).refresh(dt)
 		var x := view.customer_screen(c).x - width * 0.5
 		xs.append(maxf(x, 8.0 if i == 0 else xs[i - 1] + step))
 	for i in range(row.size() - 1, -1, -1):
@@ -231,14 +213,11 @@ func _place_bubbles(dt: float) -> void:
 		b.reset_size()
 		b.position = Vector2(xs[i], 8)
 
-func _missing_stock(c: Customer) -> bool:
-	return shift.is_missing_stock(c)
-
 func _on_arrived(c: Customer) -> void:
 	var b := Bubble.new()
 	add_child(b)
 	move_child(b, 1)
-	b.setup(c, float(shift.level["anillo"]), func() -> void: shift.say_sold_out(c))
+	b.setup(c, float(shift.level["anillo"]))
 	_bubbles[c] = b
 	b.modulate.a = 0.0             # pide mientras se va arrimando
 	var tw := create_tween()
@@ -261,33 +240,68 @@ func _on_spoke(c: Customer, text: String) -> void:
 		(_bubbles[c] as Bubble).say(text)
 
 func _on_customer_tapped(c: Customer) -> void:
-	if c.phase == Customer.Phase.PAYING:
-		_collect(c)
-	elif shift.is_missing_stock(c):
-		shift.say_sold_out(c)
-	elif c.phase == Customer.Phase.WAITING and TacoQueue.plate_of(shift, c) >= 0 and TacoQueue.is_ready(shift, TacoQueue.plate_of(shift, c)):
+	if c.phase == Customer.Phase.WAITING and TacoQueue.plate_of(shift, c) >= 0 and TacoQueue.is_ready(shift, TacoQueue.plate_of(shift, c)):
 		touch._deliver(TacoQueue.plate_of(shift, c), c)
 	elif c.phase == Customer.Phase.WAITING and c.memory_alpha() < 1.0:
 		shift.ask_repeat(c)
 
-## «¿Cuántos fueron, güero?»: tú ya llevas la cuenta.
-func _collect(c: Customer) -> void:
-	match shift.collect(c):
-		"ok":
-			Sfx.play("bill")
-			show_hint("Fueron %d%s: %s. Pagó con %s." % [c.eaten, "" if c.drinks == 0 else " y un refresco", Ui.money(c.due), Ui.money(c.bill)])
-		"sin_feria":
-			Sfx.play("fail", -10.0)
-			_cobro.open(shift, c)
-
 func _on_delivered(c: Customer, res: Dictionary) -> void:
-	if res["perfect"]:
-		Sfx.play("perfect")
-		show_hint("¡Sin fallar! Racha x%d" % shift.streak)
-	elif not c.order.pending.is_empty():
+	if not c.order.pending.is_empty():
 		show_hint("Le faltan %d." % c.order.pending.size())
-	elif not (res["quotes"] as Array).is_empty():
+	elif res["breaks_streak"]:
 		Sfx.play("fail", -8.0)
+
+# --- Dinero, combo y Fiesta ------------------------------------------------------
+
+func _chest(c: Customer) -> Vector2:
+	return Vector2(view.customer_screen(c).x, size.y * 0.46)
+
+func _on_paid(c: Customer, amount: int, tags: Array) -> void:
+	var tag := "¡De volada!" if "volada" in tags else ("¡Le encantó!" if "vip" in tags else "")
+	if shift.combo() > 1:
+		tag += ("  " if tag != "" else "") + "combo x%d" % shift.combo()
+	juice.money(_chest(c), score.cash_point(), amount, tag, Ui.ROSA if "fiesta" in tags else Ui.FOSFO)
+	score.flying += amount
+	# Cada escalón del combo suena más agudo: se oye que vas subiendo.
+	Sfx.play("cash", -3.0, pow(2.0, [0, 2, 4, 7, 9][shift.combo() - 1] / 12.0))
+	Input.vibrate_handheld(35)
+
+func _on_landed(amount: int) -> void:
+	score.land(amount)
+	Sfx.play("coin", -9.0)
+
+func _on_tipped(c: Customer, amount: int) -> void:
+	juice.money(_chest(c), score.cash_point() + Vector2(0, 30), amount, "propina", Ui.PAPEL)
+	score.flying += amount * (1 if shift.encore == 0 else int(Shift.ENCORE_MULT[shift.encore - 1]))
+	Sfx.play("coin", -6.0)
+
+func _on_bonus(amount: int, _why: String) -> void:
+	juice.money(size * Vector2(0.5, 0.45), score.cash_point(), amount, "bono")
+	score.flying += amount
+
+func _on_combo(mult: int, up: bool) -> void:
+	score.bump_combo()
+	if up:
+		juice.shout("¡Combo x%d!" % mult, "", [Ui.VERDE, Ui.VERDE, Ui.FOSFO, Ui.NARANJA, Ui.ROSA][mult - 1], 84, 0.8)
+		Sfx.play("combo", -4.0, pow(2.0, [0, 0, 2, 4, 7][mult - 1] / 12.0))
+	else:
+		show_hint("Se cayó el combo. ¡Levántalo!" if mult == 1 else "Combo x%d. ¡Cuidado!" % mult)
+		Sfx.play("fail", -8.0)
+
+func _on_party(on: bool) -> void:
+	juice.party = on
+	Sfx.party(on)
+	if on:
+		juice.shout("¡Fiesta!", "Todo paga doble, se cocina volando y nada se quema", Ui.ROSA, 150, 1.9)
+		juice.confetti(120)
+		Sfx.play("party", -1.0, 1.0)
+		Input.vibrate_handheld(120)
+
+func _on_star(n: int) -> void:
+	score.bump_star(n)
+	juice.shout(["¡Primera estrella!", "¡Dos estrellas!", "¡Tres estrellas!"][n - 1], ["Ya pasaste el día. Va por más.", "", "¡Qué turno, joven!"][n - 1], Juice.GOLD, 92, 1.2)
+	juice.confetti(30 * n)
+	Sfx.play("star", -3.0, pow(2.0, [0, 2, 4][n - 1] / 12.0))
 
 # --- Eventos -------------------------------------------------------------------
 
@@ -297,8 +311,7 @@ func _on_event_started(id: String) -> void:
 		show_hint(e["titulo"])
 		return
 	_event_title.text = e["titulo"]
-	_event_text.text = e["texto"] + {"swipe": "  Desliza aquí x%d." % int(e["veces"]), "steps": "", "tap": ""}[e["gesto"]]
-	_event_row.visible = id == "inspector"
+	_show_event_text()
 	_event_bar.max_value = shift.event_left
 	_event_bar.visible = true
 	_show_tank()
@@ -307,7 +320,6 @@ func _on_event_started(id: String) -> void:
 func _on_event_ended(id: String, ok: bool) -> void:
 	show_hint(Db.events[id]["exito" if ok else "falla"])
 	if not shift.kitchen.gas_on:
-		_event_row.visible = false
 		_event_title.text = "¡Sin gas!"
 		_event_text.text = "Cámbialo y la manteca agarra calor luego luego."
 		_event_bar.visible = false
@@ -315,7 +327,20 @@ func _on_event_ended(id: String, ok: bool) -> void:
 		_show_tank()
 		return
 	_event.visible = false
-	Sfx.play("coin" if ok else "fail")
+	if not ok:
+		Sfx.play("fail")
+
+func _show_event_text() -> void:
+	var e: Dictionary = Db.events[shift.event]
+	var n := int(e["veces"])
+	_event_text.text = e["texto"] + {"swipe": "  Desliza aquí: %d de %d." % [shift.event_progress, n], "steps": "", "tap": "  %d de %d." % [shift.event_progress, n]}[e["gesto"]]
+
+func _act() -> void:
+	Input.vibrate_handheld(20)
+	Sfx.play("whoosh", -12.0)
+	shift.event_action()
+	if shift.event != "":
+		_show_event_text()
 
 ## Un toque en cualquier parte del letrero hace el paso que sigue.
 func _turn_tank() -> void:
@@ -336,6 +361,7 @@ func _on_event_input(e: InputEvent) -> void:
 			_turn_tank()
 		elif e.pressed:
 			_swipe_from = e.position
+			if shift.event != "" and Db.events[shift.event]["gesto"] == "tap":
+				_act()
 		elif shift.event != "" and Db.events[shift.event]["gesto"] == "swipe" and _swipe_from.distance_to(e.position) > 90.0:
-			shift.event_action()
-			Input.vibrate_handheld(20)
+			_act()

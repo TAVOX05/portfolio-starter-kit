@@ -48,9 +48,7 @@ func _process(_dt: float) -> bool:
 		return false
 	if _i == Cinema.SHOTS.size():
 		main._close_title()
-		main.career.day = 6
-		main._start_shift({"tortilla": 0})
-		main.shift.kitchen.stock = {"suadero": 14, "longaniza": 12, "tripa": 10, "pastor": 20, "cabeza": 8, "lengua": 4, "tortilla": 60, "refresco": 12}
+		main._start_shift(6)
 		Showcase.fill(main.shift)
 		main.view.seat_all()
 		main.running = false

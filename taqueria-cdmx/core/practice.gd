@@ -1,11 +1,12 @@
 class_name Practice
 extends Shift
-## Tutorial: dos clientes con toda la paciencia del mundo, sin reloj, sin dinero de por
-## medio. La carne no se quema y lo que no va con el pedido se corrige solo.
+## Tutorial: tres clientes con toda la paciencia del mundo y sin reloj, pero ya pagan. Los dos
+## primeros llenan el medidor y el tercero llega a media Fiesta. La carne no se quema y lo que no va con el pedido se corrige solo.
 
 const ORDERS := [
 	{"meat": "suadero", "tortilla": "sencilla", "toppings": ["cebolla", "cilantro"], "extras": [], "qty": 1},
 	{"meat": "longaniza", "tortilla": "con_copia", "toppings": ["cebolla"], "extras": ["limon", "refresco_cola"], "qty": 2},
+	{"meat": "suadero", "tortilla": "sencilla", "toppings": ["cebolla", "cilantro"], "extras": [], "qty": 3},
 ]
 
 var _next := 0
@@ -14,19 +15,19 @@ var _pause_left := 1.0
 func _init(p_career: Career) -> void:
 	var lv: Dictionary = Db.level(1).duplicate(true)
 	lv["seg"] = 100000
-	super(p_career, lv, {"suadero": 20, "longaniza": 20, "tortilla": 60, "refresco": 20}, 7)
+	super(p_career, lv, 7)
 	arrivals_open = false
 
 func is_finished() -> bool:
 	return _next >= ORDERS.size() and customers.is_empty()
 
 func tick(dt: float) -> void:
+	if is_party():                       # dura lo que haga falta para probarla
+		party_left = maxf(party_left, 2.0 if _next >= ORDERS.size() and customers.is_empty() else 6.0)
 	super(dt)
 	for c in customers:
 		c.patience = c.patience_max
-		c.eat_left = minf(c.eat_left, 2.5)
-	for m: String in kitchen.stock:
-		kitchen.stock[m] = maxi(int(kitchen.stock[m]), 20)
+		c.eat_left = minf(c.eat_left, 2.0)
 	for p in kitchen.pieces:
 		p.cook = minf(p.cook, CookModel.window(p.meat, "jugoso_sellado").y - 1.0)
 	for t in kitchen.comal:
@@ -42,6 +43,17 @@ func tick(dt: float) -> void:
 			_bring_next()
 	elif customers[0].phase == Customer.Phase.WAITING:
 		_correct(customers[0].order.items[0])
+
+## Aquí no se juntan estrellas.
+func _check_stars() -> void:
+	pass
+
+## Cada pedido llena medio medidor: al segundo se arma la Fiesta. No depende del reloj del turno.
+func _fill_party(_k: float) -> void:
+	if not is_party():
+		party += 0.5
+		if party >= 1.0:
+			start_party()
 
 func _bring_next() -> void:
 	kitchen.pieces.clear()
@@ -74,12 +86,10 @@ func _correct(want: Order.Item) -> void:
 	for p: MeatPiece in kitchen.pieces.duplicate():
 		if p.meat != want.meat:
 			kitchen.pieces.erase(p)
-			kitchen.stock[p.meat] += p.portions
 			kitchen.said.emit("Esa no: te pidió %s." % want.meat)
 	for t: Kitchen.Tortilla in kitchen.comal.duplicate():
 		if t.copia != (want.tortilla == "con_copia"):
 			kitchen.comal.erase(t)
-			kitchen.stock["tortilla"] += 2 if t.copia else 1
 			kitchen.said.emit("Con copia son dos: sostén el dedo en el montón." if want.tortilla == "con_copia" else "Este va con una sola: toca y suelta rápido.")
 	for pl in kitchen.plates:
 		for t in pl.tacos:

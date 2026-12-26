@@ -35,7 +35,7 @@ func _owners() -> void:
 		var c := shift.kitchen.plates[i].owner
 		if c == null or c.phase != Customer.Phase.WAITING:
 			continue
-		var at := view.plate_pos(i) + Vector3(0, 0.01, 0.145)
+		var at := view.plate_pos(i) + Vector3(0, 0.01, 0.116)
 		var a := view.screen(at - Vector3(0.10, 0, 0))
 		var b := view.screen(at + Vector3(0.10, 0, 0))
 		draw_line(a, b, Color(0, 0, 0, 0.6), 15.0, true)

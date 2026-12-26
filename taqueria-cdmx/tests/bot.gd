@@ -63,14 +63,10 @@ func _mash() -> void:
 		8:
 			if not shift.customers.is_empty():
 				shift.deliver(rng.randi() % k.plates.size(), shift.customers[rng.randi() % shift.customers.size()])
-		9:
-			if not shift.customers.is_empty():
-				var c: Customer = shift.customers[rng.randi() % shift.customers.size()]
-				shift.collect(c)
-		10:
+		9, 10:
 			k.toggle_lid()
 			k.slice_trompo(rng.randf(), rng.randf_range(0.05, 0.7))
-			shift.event_action("esconder")
+			shift.event_action()
 
 # --- Jugador con cabeza --------------------------------------------------------
 
@@ -78,13 +74,10 @@ func _mash() -> void:
 func _play() -> void:
 	var k := shift.kitchen
 	if (shift.event != "" and shift.event != "cambio_pedido") or not k.gas_on:
-		shift.event_action("mochada")
+		shift.event_action()
 		return
-	if _rescue_meat() or _collect() or _mind_trompo():
+	if _rescue_meat() or _mind_trompo():
 		return
-	for w in shift.customers:
-		if shift.say_sold_out(w) > 0:
-			return
 	_assign_plates()
 	for i in k.plates.size():
 		if _owner.has(i) and _finish_plate(i, _owner[i]):
@@ -100,8 +93,6 @@ func _play() -> void:
 ## Lumbre alta solo mientras hay pedido al pastor; lo quemado se limpia.
 func _mind_trompo() -> bool:
 	var k := shift.kitchen
-	if k.trompo.portions <= 0:
-		return false
 	var wanted := _all_pending().any(func(u: Order.Item) -> bool: return u.meat == "pastor")
 	var ready := 0
 	for f in k.trompo.faces:
@@ -253,15 +244,6 @@ func _rescue_meat() -> bool:
 			return true
 	return false
 
-func _collect() -> bool:
-	for c in shift.customers:
-		if c.phase != Customer.Phase.PAYING:
-			continue
-		if shift.collect(c) == "sin_feria":
-			shift.fetch_change()
-		return true
-	return false
-
 static func _job(u: Order.Item) -> String:
 	return "tripa|" + u.state if u.meat == "tripa" else u.meat
 
@@ -298,8 +280,6 @@ func _start_meat() -> bool:
 			_drop_useless_pile(demand)
 			continue
 		if meat in ["cabeza", "lengua"]:
-			if int(k.stock.get(meat, 0)) <= 0:
-				continue
 			if not k.vaporera.open:
 				k.toggle_lid()
 				return true
@@ -310,7 +290,7 @@ func _start_meat() -> bool:
 			continue
 		if meat == "campechano":
 			meat = "suadero" if _tagged("suadero", j) <= _tagged("longaniza", j) else "longaniza"
-		if int(k.stock.get(meat, 0)) <= 0 or _fresh_other(meat, j):
+		if _fresh_other(meat, j):
 			continue
 		if k.drop_meat(meat):
 			# Oficio: ya que prendes la tanda, échale para el que sigue.

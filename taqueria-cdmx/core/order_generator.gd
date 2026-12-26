@@ -15,7 +15,7 @@ var _serial := 0
 func _init(p_rng: RandomNumberGenerator) -> void:
 	rng = p_rng
 
-func make(level: Dictionary, arch: Dictionary, burst := false, drinks := 0) -> Order:
+func make(level: Dictionary, arch: Dictionary, burst := false) -> Order:
 	var o := Order.new()
 	_serial += 1
 	o.id = "ORD_%s_%02d" % [String(level["turno"]).to_upper(), _serial]
@@ -54,7 +54,7 @@ func make(level: Dictionary, arch: Dictionary, burst := false, drinks := 0) -> O
 		o.extras.append(SALSAS.keys()[rng.randi() % 3])
 	if rng.randf() < 0.3:
 		o.extras.append("limon")
-	if int(level["dia"]) >= Db.DRINKS_FROM_DAY and rng.randf() < Db.DRINK_ODDS and drinks > 0:
+	if int(level["dia"]) >= Db.DRINKS_FROM_DAY and rng.randf() < Db.DRINK_ODDS:
 		o.extras.append(Db.DRINKS.keys()[rng.randi() % Db.DRINKS.size()])
 	o.build_pending()
 	o.dialogue = speak(o, arch)

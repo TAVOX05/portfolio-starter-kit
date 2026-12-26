@@ -1,10 +1,11 @@
 class_name Customer
 extends RefCounted
-## Cliente parado en la barra: paciencia, memoria del pedido y cobro.
+## Cliente parado en la barra: paciencia, memoria del pedido y lo que va pagando.
 
 enum Phase { WAITING, EATING, PAYING, GONE }
 
 const REPEAT_COST := 5.0   ## segundos de paciencia que cuesta «¿de qué me dijo, joven?»
+const PAY_SEC := 1.3       ## saca el billete, deja la propina y se va solo
 
 var archetype := ""
 var data := {}
@@ -14,14 +15,13 @@ var patience := 60.0
 var patience_max := 60.0
 var heard_ago := 0.0       ## segundos desde que dijo (o repitió) el pedido
 var eat_left := 0.0
+var pay_left := 0.0
 var seat := 0
-var due := 0               ## lo que se comió, en pesos
+var paid := 0              ## lo que ya pagó, con combo y bonos
 var eaten := 0
 var drinks := 0
 var tip_mult := 1.0
 var flawless := true
-var bill := 0
-var asked_repeat := false
 var rain := false
 
 func _init(p_arch: String, p_order: Order, p_seat: int, patience_mult: float) -> void:
@@ -41,18 +41,19 @@ func memory_alpha() -> float:
 
 func repeat_order() -> void:
 	heard_ago = 0.0
-	asked_repeat = true
 	patience -= REPEAT_COST
 
-func tick(dt: float) -> void:
+## `happy`: en la Fiesta nadie se desespera.
+func tick(dt: float, happy := false) -> void:
 	heard_ago += dt
 	match phase:
 		Phase.WAITING:
-			patience -= dt
-		Phase.PAYING:
-			patience -= dt * 0.7
+			if not happy:
+				patience -= dt
 		Phase.EATING:
 			eat_left -= dt
 			if eat_left <= 0.0:
 				phase = Phase.PAYING
-				patience = maxf(patience, 22.0)
+				pay_left = PAY_SEC
+		Phase.PAYING:
+			pay_left -= dt

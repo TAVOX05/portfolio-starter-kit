@@ -1,0 +1,151 @@
+class_name Juice
+extends Control
+## Lo que hace sentir el dinero: monedas que vuelan al contador, letreros que truenan y
+## papel picado. Todo se dibuja aquí en un solo Control; no decide nada del juego.
+
+signal landed(amount: int)      ## llegó el montón: ya se puede sumar en el contador
+
+const FLY := 0.62
+const GOLD := Color("ffcf33")
+const RIM := Color("8a5a00")
+const CONFETTI := [Color("ff4f8b"), Color("dcf23a"), Color("4fc3f7"), Color("ff8a1f"), Color("7ddc6a"), Color("f3ecdc")]
+
+var party := false
+var _coins: Array[Dictionary] = []
+var _texts: Array[Dictionary] = []
+var _bits: Array[Dictionary] = []
+var _shouts: Array[Dictionary] = []
+var _glow := 0.0
+var _t := 0.0
+
+func _init() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func clear() -> void:
+	_coins.clear()
+	_texts.clear()
+	_bits.clear()
+	_shouts.clear()
+	party = false
+	_glow = 0.0
+
+## Monedas de `from` a `to` con su letrero. Más dinero, más monedas.
+func money(from: Vector2, to: Vector2, amount: int, tag := "", color := Ui.FOSFO) -> void:
+	var n := clampi(3 + amount / 30, 4, 16)
+	for i in n:
+		var side := Vector2(randf_range(-150, 150), randf_range(-150, -30))
+		_coins.append({"a": from + Vector2(randf_range(-26, 26), randf_range(-16, 16)), "b": from + side, "c": to, "t": -0.028 * i, "r": randf_range(13, 18), "s": randf() * TAU,
+			"pay": amount if i == 0 else 0})
+	_texts.append({"at": from + Vector2(0, -10), "text": "+" + Ui.money(amount), "tag": tag, "color": color, "size": clampi(44 + amount / 12, 46, 84), "t": 0.0})
+
+func shout(text: String, sub := "", color := Ui.FOSFO, size_px := 110, seconds := 1.2) -> void:
+	if _shouts.size() > 2:
+		_shouts.resize(2)
+	_shouts.append({"text": text, "sub": sub, "color": color, "size": size_px, "t": 0.0, "life": seconds})
+
+func confetti(n := 90) -> void:
+	for i in n:
+		_bits.append({"p": Vector2(randf() * size.x, randf_range(-160, -10)), "v": Vector2(randf_range(-60, 60), randf_range(180, 380)), "c": CONFETTI[i % CONFETTI.size()], "s": randf() * TAU, "w": randf_range(9, 17), "t": 0.0})
+
+func _process(dt: float) -> void:
+	_t += dt
+	_glow = move_toward(_glow, 1.0 if party else 0.0, dt * 2.5)
+	for c in _coins:
+		c["t"] += dt
+		if c["t"] >= FLY and c["pay"] > 0:
+			landed.emit(c["pay"])
+	_coins = _coins.filter(func(c: Dictionary) -> bool: return c["t"] < FLY)
+	for x in _texts:
+		x["t"] += dt
+	_texts = _texts.filter(func(x: Dictionary) -> bool: return x["t"] < 1.25)
+	for b in _bits:
+		b["t"] += dt
+		b["p"] += (b["v"] + Vector2(sin(b["t"] * 5.0 + b["s"]) * 90.0, 0)) * dt
+	_bits = _bits.filter(func(b: Dictionary) -> bool: return b["p"].y < size.y + 20.0)
+	if not _shouts.is_empty():
+		_shouts[0]["t"] += dt
+		if _shouts[0]["t"] >= _shouts[0]["life"]:
+			_shouts.pop_front()
+	queue_redraw()
+
+func _draw() -> void:
+	if _glow > 0.0:
+		_draw_party()
+	for b in _bits:
+		draw_set_transform(b["p"], b["t"] * 3.0 + b["s"], Vector2(1.0, cos(b["t"] * 7.0 + b["s"])))
+		draw_rect(Rect2(-b["w"] * 0.5, -b["w"] * 0.32, b["w"], b["w"] * 0.64), b["c"])
+	for c in _coins:
+		if c["t"] < 0.0:
+			continue
+		var k: float = ease(c["t"] / FLY, -1.7)
+		var p: Vector2 = c["a"].bezier_interpolate(c["b"], c["b"].lerp(c["c"], 0.5), c["c"], k)
+		draw_coin(self, p, c["r"], absf(cos(c["t"] * 11.0 + c["s"])))
+	draw_set_transform(Vector2.ZERO)
+	for x in _texts:
+		var k: float = x["t"]
+		var pop := 1.0 + 0.55 * exp(-k * 9.0) * cos(k * 16.0)
+		var a := clampf((1.25 - k) / 0.35, 0.0, 1.0)
+		_word(x["text"], x["at"] + Vector2(0, -70.0 * ease(k / 1.25, 0.4)), x["size"], Color(x["color"], a), pop)
+		if x["tag"] != "":
+			_word(x["tag"], x["at"] + Vector2(0, -70.0 * ease(k / 1.25, 0.4) - x["size"] * 0.86), 34, Color(Ui.NARANJA, a), pop)
+	if not _shouts.is_empty():
+		_draw_shout(_shouts[0])
+	draw_set_transform(Vector2.ZERO)
+
+func _draw_shout(s: Dictionary) -> void:
+	var k: float = s["t"]
+	var life: float = s["life"]
+	var a := clampf((life - k) / 0.25, 0.0, 1.0)
+	var pop := 1.0 + 1.1 * exp(-k * 11.0) * cos(k * 15.0)
+	var at := Vector2(size.x * 0.5, size.y * 0.42)
+	_word(s["text"], at, s["size"], Color(s["color"], a), pop, deg_to_rad(-4.0))
+	if s["sub"] != "":
+		_word(s["sub"], at + Vector2(0, s["size"] * 0.62), 36, Color(Ui.PAPEL, a * clampf(k * 6.0, 0.0, 1.0)), 1.0, deg_to_rad(-4.0))
+
+## Palabra centrada en `at`, con contorno de plumón.
+func _word(text: String, at: Vector2, size_px: int, color: Color, pop := 1.0, tilt := 0.0) -> void:
+	var f := Ui.title_font
+	var dim := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px)
+	at.x = clampf(at.x, dim.x * 0.5 + 16.0, size.x - dim.x * 0.5 - 16.0)
+	at.y = maxf(at.y, size_px * 0.7)
+	# Solo dos tamaños de letra, y se escalan: cada tamaño nuevo ocupa su propia textura.
+	var base := 96 if size_px > 70 else 48
+	draw_set_transform(at, tilt, Vector2.ONE * maxf(pop, 0.05) * size_px / base)
+	var from := Vector2(-dim.x * 0.5 * base / size_px, base * 0.32)
+	draw_string_outline(f, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, base, base / 6, Color(0.05, 0.03, 0.05, color.a))
+	draw_string(f, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, base, color)
+
+## Marco de luces de feria que corre por la orilla mientras dura la Fiesta.
+func _draw_party() -> void:
+	var n := int(size.x / 58.0)
+	var m := int(size.y / 58.0)
+	for i in n + 1:
+		for y: float in [7.0, size.y - 7.0]:
+			_lamp(Vector2(size.x * i / n, y), i)
+	for i in m:
+		for x: float in [7.0, size.x - 7.0]:
+			_lamp(Vector2(x, size.y * (i + 0.5) / m), i)
+
+func _lamp(at: Vector2, i: int) -> void:
+	var c: Color = CONFETTI[posmod(i + int(_t * 8.0), CONFETTI.size() - 1)]
+	draw_circle(at, 22.0, Color(c, 0.22 * _glow))
+	draw_circle(at, 8.5, Color(c.lightened(0.35), _glow))
+
+static func draw_coin(on: CanvasItem, at: Vector2, r: float, turn := 1.0) -> void:
+	on.draw_set_transform(at, 0.0, Vector2(maxf(turn, 0.14), 1.0))
+	on.draw_circle(Vector2.ZERO, r, RIM)
+	on.draw_circle(Vector2.ZERO, r - 2.5, GOLD)
+	on.draw_circle(Vector2.ZERO, r * 0.56, GOLD.darkened(0.18))
+	on.draw_circle(Vector2(-r * 0.28, -r * 0.36), r * 0.16, Color(1, 1, 0.85))
+	on.draw_set_transform(Vector2.ZERO)
+
+static func star_points(at: Vector2, r: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in 10:
+		out.append(at + Vector2.from_angle(-PI * 0.5 + i * PI / 5.0) * (r if i % 2 == 0 else r * 0.46))
+	return out
+
+static func draw_star(on: CanvasItem, at: Vector2, r: float, won: bool) -> void:
+	on.draw_colored_polygon(star_points(at, r + maxf(3.0, r * 0.14)), Color(0.05, 0.03, 0.05, 0.9))
+	on.draw_colored_polygon(star_points(at, r), GOLD if won else Color(0.36, 0.34, 0.33))

@@ -56,3 +56,15 @@ save("calle_loop", bed + hum, .5)
 n = SR * 4; save("lluvia_loop", band(n, 900, 9000, -.35) + .4 * crackle(n, 500, 1500, 5000, .004), .5)
 print(sorted(os.listdir(OUT)))
 m = int(SR * .35); t = np.arange(m) / SR; save("bottle", (sum(a * np.sin(2 * np.pi * f * t) * np.exp(-t / d) for f, a, d in ((2150, 1, .09), (3480, .6, .06), (5230, .35, .04))) + .5 * band(m, 1500, 6000) * np.exp(-t / .006)), .4)
+def bell(m, notes, ring=.16, parts=((1, 1), (2.76, .35), (5.4, .12))):   # campanitas: (nota, inicio, volumen)
+    t = np.arange(m) / SR
+    return sum(v * a * np.sin(2 * np.pi * f * k * np.maximum(t - o, 0)) * np.exp(-np.maximum(t - o, 0) / (ring / k ** .5)) * (t > o) for f, o, v in notes for k, a in parts)
+m = int(SR * .55); save("cash", bell(m, ((1760, 0, .6), (2349, .075, 1)), .13) + .5 * band(m, 3000, 9000) * env(m, .002, .03), .5)
+m = int(SR * .10); save("tick", bell(m, ((2093, 0, 1),), .03), .35)
+m = int(SR * .6); save("combo", bell(m, ((523, 0, .8), (659, .06, .9), (784, .12, 1), (1047, .18, 1)), .16), .5)
+m = int(SR * 1.0); save("star", bell(m, ((1047, 0, .7), (1319, .09, .8), (1568, .18, .9), (2093, .27, 1)), .34), .5)
+# Fiesta: golpe de timbal y tres trompetazos.
+m = int(SR * 1.3); t = np.arange(m) / SR
+horn = sum(np.clip((t - o) / .015, 0, 1) * np.clip((o + d - t) / .05, 0, 1) * sum(np.sin(2 * np.pi * f * h * t + .25 * np.sin(2 * np.pi * 5.5 * t)) / h ** 1.1 for h in range(1, 9) for f in ch) for o, d, ch in ((.10, .13, (523, 659)), (.27, .13, (523, 659)), (.44, .62, (659, 784))))
+drum = sum(np.sin(2 * np.pi * (190 - 60 * np.minimum(np.maximum(t - o, 0) * 4, 1)) * np.maximum(t - o, 0)) * np.exp(-np.maximum(t - o, 0) / .09) * (t > o) for o in (0, .055, .11, .27, .44))
+save("party", .28 * horn + 1.1 * drum, .6)

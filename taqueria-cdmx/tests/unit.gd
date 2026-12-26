@@ -43,56 +43,20 @@ func _init() -> void:
 	# El pedido del ejemplo: 2 de tripa bien dorada con todo, 1 campechano sin cilantro, limones.
 	var want := func() -> Order: return order([item("tripa", "bien_dorada", ["cebolla", "cilantro"]), item("tripa", "bien_dorada", ["cebolla", "cilantro"]), item("campechano", "jugoso_sellado", ["cebolla"])], ["limon"])
 	var good := OrderEvaluator.evaluate(want.call(), plate([taco("campechano", "jugoso_sellado", ["cebolla"]), taco("tripa", "bien_dorada", ["cebolla", "cilantro"]), taco("tripa", "bien_dorada", ["cilantro", "cebolla"])], ["limon"]))
-	ok(good["perfect"] and is_equal_approx(good["tip_mult"], 1.25) and good["reputation"] == 10, "pedido exacto: +25 % de propina y +10 de fama")
+	ok(good["perfect"] and is_equal_approx(good["tip_mult"], 1.25), "pedido exacto: +25 % de propina")
 	var raw := OrderEvaluator.evaluate(want.call(), plate([taco("tripa", "chiclosa", ["cebolla", "cilantro"])], []))
-	ok(raw["reputation"] == -15 and raw["rejected"].size() == 1 and "Está chiclosa, carnal." in raw["quotes"], "tripa cruda: -15 y se tira")
+	ok(raw["rejected"].size() == 1 and "Está chiclosa, carnal." in raw["quotes"], "tripa cruda: se tira")
 	var cil := OrderEvaluator.evaluate(want.call(), plate([taco("campechano", "jugoso_sellado", ["cebolla", "cilantro"]), taco("tripa", "bien_dorada", ["cebolla", "cilantro"]), taco("tripa", "bien_dorada", ["cilantro", "cebolla"])], ["limon"]))
-	ok(is_equal_approx(cil["tip_mult"], 0.6) and cil["breaks_streak"], "cilantro donde no iba: -40 % y se rompe la racha")
+	ok(is_equal_approx(cil["tip_mult"], 0.6) and cil["breaks_streak"], "cilantro donde no iba: -40 % y baja el combo")
 	# Ventanas de la tripa.
 	ok(CookModel.window("tripa", "bien_dorada").is_equal_approx(Vector2(14.0, 18.5)), "ventana bien dorada 14.0-18.5 s")
 	for pair: Array in [[3.0, "chiclosa"], [8.0, "suave"], [12.0, "a_medias"], [16.0, "bien_dorada"], [19.5, "pasada"], [25.0, "quemada"]]:
 		ok(CookModel.phase("tripa", pair[0]) == pair[1], "tripa a %.1f s = %s" % pair)
-	# Caja: el cambio sale de piezas reales.
-	var box := CashBox.new()
-	box.add(100, 1)
-	box.add(20, 2)
-	ok(box.make_change(40) == {20: 2} or box.make_change(40).get(20, 0) == 2, "cambio exacto con dos de 20")
-	ok(box.make_change(30).has("imposible"), "30 no sale con 100 y 20s")
-	ok(not box.give({50: 1}) and box.total() == 140, "no se puede dar un billete que no hay")
-	# Los pesos no se crean ni se destruyen al cobrar, y nadie regala un $500 por hartarse.
-	var career := Career.new()
-	var s := Shift.new(career, Db.level(5), {"suadero": 10, "tortilla": 20}, 3)
-	var c := s.spawn_customer()
-	c.phase = Customer.Phase.PAYING
-	c.due = 100
-	c.eaten = 4
-	c.data = c.data.duplicate()
-	c.data["billetes"] = [500.0]
-	var before := s.cash.total()
-	s.cash = CashBox.new()
-	before = 0
-	ok(s.collect(c) == "sin_feria" and c.bill == 500 and s.served == 0, "paga con 500 y no hay cambio")
-	s._walk_out(c)
-	ok(s.cash.total() - before - s.fines == 0, "si se harta, recoge su billete")
-	var c2 := s.spawn_customer()
-	c2.phase = Customer.Phase.PAYING
-	c2.due = 87
-	c2.eaten = 4
-	c2.data = c2.data.duplicate()
-	c2.data["billetes"] = [500.0]
-	before = s.cash.total()
-	ok(s.collect(c2) == "sin_feria", "otro de 500 sin cambio")
-	s.fetch_change()
-	ok(s.collect(c2) == "ok" and s.cash.total() - before == 87 and s.served == 4, "ir por feria alcanza y cobra exacto")
-	ok(s.collect(c2) == "" and s.cash.total() - before == 87, "no se cobra dos veces")
-	for day in 3:
-		var easy := Shift.new(Career.new(), Db.level(day + 1), {}, day)
-		var c3 := easy.spawn_customer()
-		c3.phase = Customer.Phase.PAYING
-		c3.due = 44
-		ok(easy.collect(c3) == "ok", "los primeros días el cambio siempre alcanza")
+	_money()
+	_party()
+	_save()
 	# La lista «Siguen» descuenta lo que ya está en el plato y avisa cuando toca entregar.
-	var q := Shift.new(Career.new(), Db.level(6), {"suadero": 9}, 2)
+	var q := Shift.new(Career.new(), Db.level(6), 2)
 	for i in 2:
 		q.spawn_customer().order = order([item("suadero", "jugoso_sellado", ["cebolla"]), item("tripa", "suave", []), item("suadero", "jugoso_sellado", ["cebolla"])], ["limon"])
 	ok(TacoQueue.build(q).size() == 5 and TacoQueue.build(q)[0]["customer"] == q.customers[0], "cinco tacos, primero el que llegó primero")
@@ -102,33 +66,25 @@ func _init() -> void:
 	ok(TacoQueue.build(q)[0]["served"] and TacoQueue.build(q)[0]["missing"] == ["cebolla"], "con carne pero sin cebolla sigue en la lista")
 	q.kitchen.plates[0].tacos[2].add_topping("cebolla")
 	ok(TacoQueue.build(q)[0]["deliver"] and TacoQueue.build(q)[0]["extras"] == ["limon"], "todo listo: faltan los limones y entregar")
-	# Refrescos: se cobran al entregar, lo que nadie pidió vuelve al hielo y nadie pide lo que no hay.
-	var r := Shift.new(Career.new(), Db.level(6), {"refresco": 2}, 2)
+	# Refrescos: se cobran al entregar, lo que nadie pidió vuelve al hielo.
+	var r := Shift.new(Career.new(), Db.level(6), 2)
 	r.spawn_customer().order = order([item("suadero", "jugoso_sellado", [])], ["refresco_cola"])
 	r.kitchen.plates[0].tacos.assign([taco("suadero", "jugoso_sellado", [])])
 	TacoQueue.assign(r)
 	ok(not TacoQueue.is_ready(r, 0) and TacoQueue.plate_for_extra(r, "refresco_cola") == 0, "falta el refresco")
 	r.kitchen.add_extra(0, "refresco_cola")
 	r.kitchen.add_extra(0, "refresco_manzana")
-	ok(int(r.kitchen.stock["refresco"]) == 0 and TacoQueue.is_ready(r, 0), "dos botellas fuera del hielo")
-	ok(r.deliver(0, r.customers[0])["perfect"] and r.customers[0].due == Order.price_of("suadero", "con_copia") + Db.DRINK_PRICE and int(r.kitchen.stock["refresco"]) == 1, "cobra uno y regresa el que sobró")
-	var dry := OrderGenerator.new(RandomNumberGenerator.new())
-	ok(range(60).all(func(_i: int) -> bool: return dry.make(Db.level(6), Db.archetypes["godin"], false, 0).extras.all(func(x: String) -> bool: return x not in Db.DRINKS)), "sin refrescos nadie los pide")
+	ok(TacoQueue.is_ready(r, 0), "ya trae el suyo")
+	ok(r.deliver(0, r.customers[0])["perfect"] and r.drinks_sold == 1 and r.earned == roundi((Order.price_of("suadero", "con_copia") + Db.DRINK_PRICE) * Shift.FAST_PAY), "cobra uno, y de volada paga más")
 	# Suadero solo y campechano en el mismo pedido no se revuelven antes de tiempo.
-	var mix := Shift.new(Career.new(), Db.level(6), {"suadero": 9, "longaniza": 9, "tortilla": 9}, 2)
+	var mix := Shift.new(Career.new(), Db.level(6), 2)
 	mix.spawn_customer().order = order([item("campechano", "jugoso_sellado", []), item("suadero", "jugoso_sellado", [])], [])
 	ok(TacoQueue.to_start(mix, 9).get("longaniza", 0) == 0 and TacoQueue.to_start(mix, 9)["suadero"] == 1, "primero el que se pidió solo")
 	mix.customers[0].order.pending.pop_back()
 	mix.kitchen.piles[0].add("suadero", 1, "jugoso_sellado")
 	ok(TacoQueue.pile_for(mix, "longaniza", "jugoso_sellado") == 0, "luego la longaniza cae sobre el suadero")
-	# Se acabaron las tortillas dobles: se sirve en la sencilla que haya, y sin ninguna se avisa.
-	mix.kitchen.stock["tortilla"] = 0
-	mix.customers[0].order.pending.assign([item("suadero", "jugoso_sellado", [])])
-	ok(mix.is_missing_stock(mix.customers[0]), "sin tortillas hay que avisar")
-	mix.kitchen.plates[0].tacos.assign([taco("", "", [], "sencilla")])
-	ok(not mix.is_missing_stock(mix.customers[0]) and TacoQueue.wanted_taco(mix, "suadero", "jugoso_sellado") != null, "la sencilla saca del apuro")
 	# Tanque: tres toques; si ya se apagó, la manteca vuelve en segundos y lo avanzado cuenta.
-	var gas := Shift.new(Career.new(), Db.level(3), {"suadero": 5, "tortilla": 9}, 4)
+	var gas := Shift.new(Career.new(), Db.level(3), 4)
 	gas._schedule.clear()
 	gas.start_event("gas")
 	gas.event_action()
@@ -144,14 +100,6 @@ func _init() -> void:
 	for i in 55:
 		gas.kitchen.tick(0.1)
 	ok(is_equal_approx(gas.kitchen.heat, 1.0), "en 5 segundos está a punto")
-	# Compras y banca.
-	ok(career.purchase({"lengua": 999}).is_empty() and career.money == Career.START_MONEY, "sin dinero no hay mandado")
-	var st := career.purchase({"suadero": 10, "tortilla": 20})
-	ok(st == {"suadero": 10, "tortilla": 20} and is_equal_approx(career.money, 700.0 - 75.0 - 14.0), "el mandado cuesta lo que dice")
-	var copy := Career.new()
-	career.upgrades.append("focos_led")
-	copy.from_dict(JSON.parse_string(JSON.stringify(career.to_dict())))
-	ok(copy.to_dict()["upgrades"] == career.to_dict()["upgrades"] and is_equal_approx(copy.money, career.money), "la partida guardada regresa igual")
 	# Todos los pedidos generados se pueden cocinar ese día.
 	for day in range(1, 13):
 		var lv := Db.level(day)
@@ -167,3 +115,125 @@ func _init() -> void:
 						ok(false, "pedido imposible el día %d: %s" % [day, o.dialogue])
 	print("%d comprobaciones, %d fallas" % [_n, _fails])
 	quit(1 if _fails > 0 else 0)
+
+## Un pedido de `n` suaderos servido como se debe (o mal). Devuelve lo que cayó.
+func _serve(s: Shift, n := 1, good := true, slow := true) -> int:
+	var c := s.spawn_customer()
+	c.data = Db.archetypes["godin"]
+	var items := []
+	for i in n:
+		items.append(item("suadero", "jugoso_sellado", []))
+	c.order = order(items, [])
+	if slow:
+		c.patience = c.patience_max * 0.5
+	for i in n:
+		s.kitchen.plates[0].tacos.append(taco("suadero", "jugoso_sellado", [] if good else ["cilantro"]))
+	var before := s.earned
+	s.deliver(0, c)
+	c.phase = Customer.Phase.GONE
+	s.customers.erase(c)
+	return s.earned - before
+
+func _fresh(day := 2) -> Shift:
+	var s := Shift.new(Career.new(), Db.level(day), 3)
+	s._schedule.clear()
+	return s
+
+func _money() -> void:
+	var one := Order.price_of("suadero", "con_copia")
+	var s := _fresh()
+	var seen := {"n": 0}
+	s.paid.connect(func(_c: Customer, amount: int, _t: Array) -> void: seen["n"] += amount)
+	ok(_serve(s) == one and s.combo() == 1, "el primero paga el precio")
+	ok(_serve(s) == one * 2 and s.combo() == 2, "dos sin fallar: combo x2 y ya lo cobra")
+	for i in 20:
+		_serve(s)
+	ok(s.combo() == Shift.COMBO_MAX, "el combo topa en x5")
+	s.party_left = 0.0
+	s.party = 0.0
+	ok(_serve(s, 1, false) > 0 and s.combo() == Shift.COMBO_MAX - 1, "un error baja un escalón y aun así se cobra")
+	ok(seen["n"] == s.earned, "todo lo cobrado se anuncia en pantalla")
+	var had := s.earned
+	s._walk_out(s.spawn_customer())
+	ok(s.combo() == 1 and s.earned == had, "perder un cliente cuesta el combo, no dinero")
+	ok(_serve(_fresh(), 1, true, false) == roundi(one * Shift.FAST_PAY), "de volada paga más")
+	# Nadie espera a que le cobren: come, deja propina y se va.
+	var w := _fresh()
+	var c := w.spawn_customer()
+	c.order = order([item("suadero", "jugoso_sellado", [])], [])
+	w.kitchen.plates[0].tacos.append(taco("suadero", "jugoso_sellado", []))
+	w.deliver(0, c)
+	w.arrivals_open = false
+	for i in 80:
+		w.tick(0.1)
+	ok(c not in w.customers and w.tips > 0 and w.lost == 0, "paga y se va solo, con propina")
+	# Eventos: librarlos da bono; fallarlos no quita dinero.
+	var e := _fresh(6)
+	e.start_event("inspector")
+	for i in 8:
+		e.event_action()
+	ok(e.event == "" and e.earned == Shift.EVENT_BONUS, "librarla da bono")
+	e.start_event("inspector")
+	while e.event != "":
+		e.tick(0.1)
+	ok(e.earned == Shift.EVENT_BONUS and e.busy > 0.0, "si te agarran pierdes tiempo, no dinero")
+	# La última: el bote se multiplica o se rompe; lo vendido no se toca.
+	var u := _fresh()
+	u.earned = 500
+	u.tips = 100
+	u.time = 9999.0
+	u.arrivals_open = false
+	ok(u.can_encore() and u.close()["total"] == 600, "sin la última, el bote vale lo que trae")
+	u.start_encore()
+	ok(u.close()["total"] == 700 and u.total() == 600, "aguantar una vez lo hace doble")
+	u.encore_lost = Shift.ENCORE_MAX_LOST
+	ok(u.close()["total"] == 500, "bote roto: quedan las ventas")
+
+func _party() -> void:
+	var s := _fresh()
+	s.party = 0.99
+	s._fill_party(0.25)
+	s.tick(0.05)
+	ok(s.is_party() and s.kitchen.party, "medidor lleno, arranca la Fiesta")
+	var one := Order.price_of("suadero", "con_copia")
+	ok(_serve(s) == one * Shift.PARTY_PAY, "en la Fiesta todo vale doble")
+	s.kitchen.drop_meat("suadero")
+	s.kitchen.drop_meat("tripa")
+	s.kitchen.put_tortilla(false)
+	var c := s.spawn_customer()
+	var patience := c.patience
+	s.arrivals_open = false
+	for i in 200:
+		s.tick(0.05)
+	ok(s.kitchen.pieces.all(func(p: MeatPiece) -> bool: return not p.is_ruined()) and s.kitchen.pieces.size() == 2, "nada se quema en la Fiesta")
+	ok(s.kitchen.comal.size() == 1 and c.patience == patience, "ni la tortilla, ni se desespera nadie")
+	s.kitchen.piles[0].add("suadero", 3, "jugoso_sellado")
+	s.kitchen.piles[0].hit()
+	ok(s.kitchen.piles[0].is_chopped(s.kitchen.chop_bonus()), "se pica de un golpe")
+	for i in 100:
+		s.tick(0.05)
+	ok(not s.is_party() and not s.kitchen.party and s.party == 0.0, "se acaba y vuelve a empezar de cero")
+
+func _save() -> void:
+	var c := Career.new()
+	ok(not c.buy_upgrade("machete_carbono") and c.money == 0.0, "sin dinero no hay mejora")
+	ok(c.next_upgrade() == "machete_carbono", "siempre se sabe qué sigue")
+	var r := c.settle({"dia": 1, "total": 250, "estrellas": 0, "mejor_combo": 2, "ultimas": 0})
+	ok(c.day == 1 and c.money == 250.0 and not r["abre"], "sin estrella no se pasa, pero lo ganado se queda")
+	r = c.settle({"dia": 1, "total": 950, "estrellas": 2, "mejor_combo": 3, "ultimas": 1})
+	ok(c.day == 2 and r["record"] and c.stars_of(1) == 2 and c.best_of(1) == 950, "con estrella se abre el día 2")
+	c.settle({"dia": 1, "total": 400, "estrellas": 1, "mejor_combo": 1, "ultimas": 0})
+	ok(c.day == 2 and c.stars_of(1) == 2 and c.best_of(1) == 950 and c.money == 1600.0, "repetir nunca quita estrellas")
+	ok(c.buy_upgrade("machete_carbono") and c.money == 1300.0 and not c.buy_upgrade("machete_carbono"), "la mejora cuesta lo que dice, una vez")
+	var copy := Career.new()
+	copy.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
+	ok(copy.to_dict() == c.to_dict(), "la partida guardada regresa igual")
+	# Partida de la 0.5: con deuda, mandado y reputación.
+	var old := Career.new()
+	old.from_dict({"money": -120.0, "reputation": 240.0, "day": 5.0, "upgrades": ["machete_carbono", "focos_led"], "carry": {"suadero": 4.0}, "debt": 800.0, "loans": 1.0, "best_streak": 14.0, "best_encore": 2.0, "over": true, "learned": ["tutorial"], "help": false})
+	ok(old.day == 5 and old.money == 0.0 and old.total_stars() == 4 and old.upgrades.size() == 2 and not old.help, "las partidas viejas siguen, sin deudas")
+	# Metas que suben y mejoras que se pueden pagar.
+	for day in range(1, 13):
+		var g: Array = Db.level(day)["estrellas"]
+		ok(g[0] < g[1] and g[1] < g[2] and (day == 1 or g[0] >= Db.level(day - 1)["estrellas"][0]), "estrellas en orden el día %d" % day)
+	ok(float(Db.upgrades["machete_carbono"]["precio"]) <= float(Db.level(1)["estrellas"][0]), "con la primera estrella alcanza la primera mejora")

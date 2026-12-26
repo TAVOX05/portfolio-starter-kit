@@ -6,10 +6,12 @@ const FOV_H := 90.0
 const TOP_EDGE := deg_to_rad(-13.0)
 const DRINK_TINT := {"refresco_cola": Color(0.10, 0.025, 0.012), "refresco_toronja": Color(0.90, 0.26, 0.18), "refresco_manzana": Color(0.80, 0.40, 0.03)}
 const BITS := 26            ## pedacitos por ración
+const PARTY_BULBS := [Color(1.0, 0.30, 0.62), Color(1.0, 0.72, 0.20), Color(1.0, 0.42, 0.40), Color(1.0, 0.86, 0.42)]
 const REFRESH := 0.08       ## el shader anima cada cuadro; la geometría se rehace a ~12 Hz
 
 @onready var camera: Camera3D = $Camera
 @onready var bulb: OmniLight3D = $Luces/Foco
+@onready var WARM_BULB: Color = bulb.light_color
 @onready var env: WorldEnvironment = $Ambiente
 
 var shift: Shift
@@ -274,6 +276,7 @@ func _process(dt: float) -> void:
 	var dark := shift != null and shift.blackout > 0.0
 	var flick := 1.0 + 0.05 * _noise_flicker.get_noise_1d(_clock * 900.0)
 	bulb.light_energy = lerpf(bulb.light_energy, 0.04 if dark else 2.6 * flick, minf(1.0, dt * 14.0))
+	_party_lights(dt)
 	if shift == null:
 		return
 	var k := shift.kitchen
@@ -292,10 +295,16 @@ func _process(dt: float) -> void:
 	if held != null or drag_plate >= 0:
 		_t = 0.0        # lo que trae el dedo se dibuja a cuadro completo
 
+## Foco de sonidero: en la Fiesta la luz va de rosa a ámbar al ritmo. Nada de verde: apaga la carne.
+func _party_lights(dt: float) -> void:
+	var goal := WARM_BULB
+	if shift != null and shift.is_party():
+		goal = WARM_BULB.lerp(PARTY_BULBS[int(_clock * 2.2) % PARTY_BULBS.size()], 0.55)
+	bulb.light_color = bulb.light_color.lerp(goal, minf(1.0, dt * 9.0))
+
 func _refresh(k: Kitchen) -> void:
 	var tm := MaterialLib.get_mat("M_trompo") as ShaderMaterial
 	tm.set_shader_parameter("caras", k.trompo.faces)
-	tm.set_shader_parameter("merma", 1.0 - clampf(k.trompo.portions / 24.0, 0.0, 1.0))
 	(_nodes["Trompo"] as Node3D).visible = "pastor" in shift.level["carnes"]
 	var fat := MaterialLib.get_mat("M_manteca") as ShaderMaterial
 	fat.set_shader_parameter("calor", k.heat)
@@ -303,7 +312,7 @@ func _refresh(k: Kitchen) -> void:
 	(MaterialLib.get_mat("M_radiante") as StandardMaterial3D).emission_energy_multiplier = (0.9 if k.trompo.low_flame else 3.2) if k.gas_on else 0.02
 	for id: String in _s:
 		(_s[id] as Swarm).begin()
-	_trays(k)
+	_trays()
 	_pot(k, fat)
 	_piles(k)
 	_tortillas(k)
@@ -346,11 +355,10 @@ func _chunks(meat: String, at: Vector3, portions: int, done: float, grease: floa
 		var a := TAU * _h(s + 2)
 		(_s[id] as Swarm).put(_rot(s, 0.8), at + Vector3(cos(a) * r, 0.006 + 0.007 * (i / 5), sin(a) * r), _state(meat, done, grease, s))
 
-func _trays(k: Kitchen) -> void:
+func _trays() -> void:
 	for m: String in Layout.TRAYS:
-		var n := int(k.stock.get(m, 0))
 		var per: int = {"suadero": 4, "longaniza": 1, "tripa": 3}[m]
-		for i in mini(n, 11) * per:
+		for i in 11 * per:
 			var s := i + hash(m) % 900
 			var o: Vector3 = Layout.TRAYS[m] + Vector3((_h(s) - 0.5) * 0.125, 0.012 + 0.006 * (i / 7), (_h(s + 1) - 0.5) * 0.19)
 			(_s[m.capitalize()] as Swarm).put(_rot(s, 0.7), o, _state(m, 0.06, 0.25, s))
@@ -404,7 +412,7 @@ func _piles(k: Kitchen) -> void:
 
 func _tortillas(k: Kitchen) -> void:
 	var sw := _s["Tortilla"] as Swarm
-	for i in mini(18, int(k.stock.get("tortilla", 0)) / 3 + 1):
+	for i in 18:
 		sw.put(Basis(Vector3.UP, i * 1.7), Layout.STACK + Vector3((_h(i) - 0.5) * 0.008, 0.004 + i * 0.0036, (_h(i + 40) - 0.5) * 0.008), Color(0.05, 0.0, 0, _h(i)))
 	for i in k.comal.size():
 		var t := k.comal[i]
@@ -461,12 +469,8 @@ func _sprinkle(t: Taco, at: Vector3, yaw: Basis, s: int) -> void:
 			var n := s + i * 5 + (400 if top == "cebolla" else 900)
 			sw.put(yaw * _rot(n, 2.6), at + yaw * Vector3((_h(n) - 0.5) * 0.034, 0.008 * _h(n + 2), (_h(n + 1) - 0.5) * 0.086))
 
-## Botellas en la barra mientras haya, y la que ya va en cada plato.
+## La botella que ya va en cada plato.
 func _bottles(k: Kitchen) -> void:
-	var left := int(k.stock.get("refresco", 0))
-	for x: String in Layout.DRINKS:
-		for i in 2:
-			(_nodes["%s_%d" % [x, i]] as Node3D).visible = left > i * 3
 	for pi in 3:
 		var b := _nodes["bottle%d" % pi] as MeshInstance3D
 		b.visible = false
@@ -489,9 +493,9 @@ func _bowls() -> void:
 		(_s["PinaRebanada"] as Swarm).put(_rot(i, 1.2), (Layout.BOWLS["pina"] as Vector3) + Vector3((_h(i) - 0.5) * 0.07, 0.045 + 0.003 * i, (_h(i + 4) - 0.5) * 0.07))
 		(_s["Limon"] as Swarm).put(_rot(i + 30, 2.6), (Layout.EXTRAS["limon"] as Vector3) + Vector3((_h(i + 8) - 0.5) * 0.085, 0.040 + 0.004 * i, (_h(i + 3) - 0.5) * 0.085))
 	if shift.kitchen.vaporera.open:
-		for i in mini(6, int(shift.kitchen.stock.get("cabeza", 0))):
+		for i in 6:
 			(_s["Cabeza"] as Swarm).put(_rot(i, 0.5), Layout.STEAMER + Vector3(-0.09 + 0.05 * (_h(i) - 0.5), 0.125 + 0.006 * i, (_h(i + 3) - 0.5) * 0.20), _state("cabeza", 0.55, 0.6, i))
-		for i in mini(4, int(shift.kitchen.stock.get("lengua", 0))):
+		for i in 4:
 			(_s["Lengua"] as Swarm).put(_rot(i + 60, 0.3), Layout.STEAMER + Vector3(0.09, 0.125 + 0.010 * i, -0.08 + 0.05 * i), _state("lengua", 0.55, 0.5, i))
 
 func _pina_flight(k: Kitchen) -> void:
@@ -555,6 +559,8 @@ func _mood_of(c: Customer) -> String:
 			return "come"
 		Customer.Phase.PAYING:
 			return "paga"
+	if shift.is_party():
+		return "fiesta"
 	return "apura" if c.patience < c.patience_max * 0.42 else "espera"
 
 func _on_left(c: Customer, happy: bool) -> void:

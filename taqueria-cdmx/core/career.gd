@@ -1,24 +1,19 @@
 class_name Career
 extends RefCounted
-## Lo que sobrevive entre turnos: dinero, reputación, mejoras, deudas y el perro.
+## Lo que sobrevive entre turnos: dinero, estrellas por día, mejoras y el perro.
+## El dinero solo sube o se gasta en mejoras: nunca se pierde y nadie quiebra.
 
-const START_MONEY := 700.0
-const LOAN := 800.0
-const LOAN_DEBT := 1000.0
-const LOAN_PAYMENT := 200.0
 const FIRULAIS_MEALS := 4
+const VIP_STARS := 4         ## con esta fama empieza a venir el que sí sabe
 
-var money := START_MONEY
-var reputation := 0
-var day := 1
+var money := 0.0
+var day := 1                 ## el último día abierto
+var stars: Array[int] = []   ## estrellas de cada día, desde el 1
+var best: Array[int] = []    ## récord de cada día
 var upgrades: Array[String] = []
-var carry := {}              ## carne que aguantó en hielo para mañana
-var debt := 0.0
-var loans := 0
 var dog_meals := 0
-var best_streak := 0
+var best_combo := 1
 var best_encore := 0
-var over := false
 var help := true               ## puntos numerados de lo que sigue, todos los días
 var learned: Array[String] = []   ## carnes ya despachadas y "tutorial": el compadre no repite
 
@@ -45,82 +40,56 @@ func buy_upgrade(id: String) -> bool:
 	upgrades.append(id)
 	return true
 
-## `basket`: raciones por insumo. Cobra y devuelve el stock con el que abres.
-func purchase(basket: Dictionary) -> Dictionary:
-	var cost := basket_cost(basket)
-	if cost > money:
-		return {}
-	money -= cost
-	var stock := carry.duplicate()
-	for k: String in basket:
-		stock[k] = int(stock.get(k, 0)) + int(basket[k])
-	carry = {}
-	return stock
-
-static func basket_cost(basket: Dictionary) -> float:
-	var c := 0.0
-	for k: String in basket:
-		c += float(basket[k]) * Db.unit_cost(k)
-	return c
-
-## Demanda esperada: es el consejo que da la marchanta.
-static func forecast(level: Dictionary, seats := 4) -> Dictionary:
-	var customers := float(level["seg"]) / float(level["llegada_seg"])
-	customers = minf(customers, seats * 4.0)
-	var tacos := customers * (float(level["max_tacos"]) * 0.68)
-	var buyable: Array = level["carnes"].filter(func(m: String) -> bool: return m != "campechano")
-	var weights := {}
-	var sum := 0.0
-	for m: String in buyable:
-		var w := float(Db.meats[m]["antojo"])
-		if m in ["suadero", "longaniza"] and "campechano" in level["carnes"]:
-			w += 0.5 * float(Db.meats["campechano"]["antojo"])
-		weights[m] = w
-		sum += w
-	var out := {}
-	for m: String in buyable:
-		out[m] = ceili(tacos * float(weights[m]) / sum) + 2   # que sobre poquito: casi todo aguanta
-	out["tortilla"] = ceili(tacos * 1.5) + 10
-	if int(level["dia"]) >= Db.DRINKS_FROM_DAY:
-		out["refresco"] = ceili(customers * Db.DRINK_ODDS)
+## La mejora más barata que falta: siempre hay algo por lo que ir. "" si ya tienes todas.
+func next_upgrade() -> String:
+	var out := ""
+	for id: String in Db.upgrades:
+		if id not in upgrades and (out == "" or float(Db.upgrades[id]["precio"]) < float(Db.upgrades[out]["precio"])):
+			out = id
 	return out
 
-## Aplica el corte de caja. Devuelve el reporte ya con el saldo final.
+func stars_of(d: int) -> int:
+	return stars[d - 1] if d <= stars.size() else 0
+
+func best_of(d: int) -> int:
+	return best[d - 1] if d <= best.size() else 0
+
+func total_stars() -> int:
+	return stars.reduce(func(a: int, b: int) -> int: return a + b, 0)
+
+## Guarda el resultado de un turno y le agrega al reporte lo que cambió.
 func settle(report: Dictionary) -> Dictionary:
-	money += float(report["ventas"]) + float(report["propinas"]) - float(report["cuota"]) - float(report["sueldo"]) - float(report["multas"])
-	if debt > 0.0:
-		var pay := minf(debt, LOAN_PAYMENT)
-		debt -= pay
-		money -= pay
-		report["abono"] = pay
-	reputation = clampi(reputation + int(report["reputacion"]), 0, 1000)
-	best_streak = maxi(best_streak, int(report["mejor_racha"]))
+	var d := int(report["dia"])
+	while stars.size() < d:
+		stars.append(0)
+		best.append(0)
+	report["record"] = best[d - 1] > 0 and int(report["total"]) > best[d - 1]
+	report["antes"] = money
+	money += float(report["total"])
+	stars[d - 1] = maxi(stars[d - 1], int(report["estrellas"]))
+	best[d - 1] = maxi(best[d - 1], int(report["total"]))
+	best_combo = maxi(best_combo, int(report["mejor_combo"]))
 	best_encore = maxi(best_encore, int(report["ultimas"]))
-	carry = report["sobrante"]
-	day += 1
-	if money < 0.0:
-		if loans == 0:
-			loans += 1
-			money += LOAN
-			debt += LOAN_DEBT
-			report["prestamo"] = true
-		else:
-			over = true
-	report["saldo"] = money
+	report["abre"] = d == day and stars[d - 1] > 0
+	if report["abre"]:
+		day += 1
 	return report
 
 func to_dict() -> Dictionary:
-	return {"money": money, "reputation": reputation, "day": day, "upgrades": upgrades, "carry": carry,
-		"debt": debt, "loans": loans, "dog_meals": dog_meals, "best_streak": best_streak,
-		"best_encore": best_encore, "over": over, "learned": learned, "help": help}
+	return {"money": money, "day": day, "stars": stars, "best": best, "upgrades": upgrades, "dog_meals": dog_meals,
+		"best_combo": best_combo, "best_encore": best_encore, "learned": learned, "help": help}
 
 func from_dict(d: Dictionary) -> void:
-	for k: String in ["money", "debt"]:
-		set(k, float(d.get(k, get(k))))
-	for k: String in ["reputation", "day", "loans", "dog_meals", "best_streak", "best_encore"]:
+	money = maxf(0.0, float(d.get("money", 0.0)))
+	for k: String in ["day", "dog_meals", "best_combo", "best_encore"]:
 		set(k, int(d.get(k, get(k))))
-	over = bool(d.get("over", false))
 	help = bool(d.get("help", true))
-	upgrades.assign(d.get("upgrades", []))
+	upgrades.assign((d.get("upgrades", []) as Array).filter(func(u: String) -> bool: return Db.upgrades.has(u)))
 	learned.assign(d.get("learned", []))
-	carry = d.get("carry", {})
+	stars.assign((d.get("stars", []) as Array).map(func(n: float) -> int: return int(n)))
+	best.assign((d.get("best", []) as Array).map(func(n: float) -> int: return int(n)))
+	# Partidas de antes de las estrellas: cada día ya pasado vale una.
+	while stars.size() < day - 1:
+		stars.append(1)
+	while best.size() < stars.size():
+		best.append(0)

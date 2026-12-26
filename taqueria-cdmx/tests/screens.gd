@@ -1,9 +1,9 @@
 extends SceneTree
 ## Captura las pantallas del juego con estado preparado.
-##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,toma0..toma5,bienvenida,pausa,tutorial,tutorial2,mercado,turno,cobro,evento,gas,ultima,corte]
+##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,toma0..toma5,pausa,tutorial,tutorial2,dia,turno,cobro,combo,fiesta,evento,gas,ultima,corte,corte2,corte0,mejoras]
 var main: Node
 var _dir := "."
-var _todo: Array = ["mercado", "turno", "cobro", "evento", "ultima", "corte"]
+var _todo: Array = ["turno", "cobro", "fiesta", "evento", "ultima", "corte2", "mejoras"]
 var _settle := 0
 var _now := ""
 
@@ -41,13 +41,18 @@ func _process(_dt: float) -> bool:
 
 func _clear() -> void:
 	main._close_title()
-	if main._card != null:
-		main._card.visible = false
 
 func _stage(id: String) -> void:
-	if id == "mercado":
+	if id == "mejoras":
 		_clear()
-		main.market.open(main.career)
+		main.hud.visible = false
+		main.career.day = 5
+		main.career.money = 2480.0
+		main.career.stars.assign([3, 3, 2, 1])
+		main.career.best.assign([2310, 3105, 2890, 1450])
+		main.career.upgrades.assign(["machete_carbono", "cartulina"])
+		main.result.visible = false
+		main.shop.open(main.career)
 		return
 	if id.begins_with("toma"):          # toma0, toma1… : la pantalla de inicio en cada escena
 		if not main.title.visible:
@@ -59,14 +64,10 @@ func _stage(id: String) -> void:
 	if id == "inicio":                   # con partida empezada salen todas las cartulinas
 		main.career.day = 4
 		main.career.money = 1250.0
-		main.career.reputation = 40
 		main._open_title()
 		main.title._t = 3.0
 		main.cinema.start(1, 0.8)
 		main.cinema.set_process(false)
-		return
-	if id == "bienvenida":
-		main._play()
 		return
 	if id == "pausa":
 		_clear()
@@ -82,23 +83,31 @@ func _stage(id: String) -> void:
 			p.tick(1.5)
 			main.view.seat_all()
 		elif id == "tutorial2":
+			main.hud.juice.clear()
 			p.kitchen.drop_meat("suadero")
 			for i in 120:
 				p.tick(0.05)
 		return
 	if main.shift == null or main.shift is Practice:
-		main.career.day = 2 if "turno" in OS.get_cmdline_user_args()[0] else 6
-		main._start_shift({"tortilla": 0})
-		main.shift.kitchen.stock = {"suadero": 14, "longaniza": 12, "tripa": 10, "pastor": 20, "cabeza": 8, "lengua": 4, "tortilla": 60, "refresco": 12}
+		main._start_shift(2 if "turno" in OS.get_cmdline_user_args()[0] else 6)
 		Showcase.fill(main.shift)
-		main.shift.streak = 7
-		main.shift.tips = 186.0
+		main.hud.juice.clear()
+		main.shift.streak = 5
+		main.shift.earned = 3900
+		main.shift.stars = 1
+		main.shift.party = 0.6
+		main.shift.tips = 186
+		main.hud.score.shown = 4086.0
 		for c in main.shift.customers:
 			c.heard_ago = c.seat * 1.4
 		main.view.seat_all()
 	_clear()
 	var s: Shift = main.shift
+	var j: Juice = main.hud.juice
 	match id:
+		"dia":
+			j.shout("Día 6", "Salida del antro  ·  junta $1600")
+			_advance(j, 0.5)
 		"arrastre":
 			var p: MeatPiece = s.kitchen.pieces[1]
 			var g := {"kind": "piece", "piece": p, "start": main.view.screen(Layout.pot_slot(p.slot)), "last": Vector2(1010, 400), "t0": 0.0, "out": true, "phase_cook": p.cook}
@@ -106,29 +115,47 @@ func _stage(id: String) -> void:
 			main.view.held = p
 			main.view.held_pos = main.view.touch_to_counter(g["last"]) + Vector3(0, 0.10, -0.03)
 		"cobro":
+			j.clear()
 			main.touch.cancel_all()
-			var c: Customer = s.customers[1]
-			c.phase = Customer.Phase.PAYING
-			c.due = 150
-			c.eaten = 6
-			c.data = c.data.duplicate()
-			c.data["billetes"] = [500.0]
-			s.cash = CashBox.new()
-			main.hud._collect(c)
+			s.paid.emit(s.customers[1], 264, ["volada"])
+			_advance(j, 0.42)
+		"combo":
+			j.clear()
+			s.combo_changed.emit(3, true)
+			_advance(j, 0.3)
+		"fiesta":
+			j.clear()
+			s.start_party()
+			main.view.bulb.light_color = Color(1.0, 0.45, 0.6)
+			_advance(j, 1.0)
 		"evento":
-			main.hud._cobro.close()
-			s.start_event("lluvia")
+			j.clear()
+			s.party_left = 0.0
+			j.party = false
+			s.start_event("inspector")
 		"gas":
-			main.hud._cobro.close()
+			j.clear()
+			s.event = ""
 			s.start_event("gas")
 			s.event_action()
 			main.hud._show_tank()
 		"ultima":
 			main.hud._event.visible = false
 			main.result.ask_encore(s)
-		"corte":
+		"corte", "corte2", "corte0":
 			s.served = 41
-			s.perfects = 9
-			s.lost = 2
-			s.best_streak = 14
+			s.parties = 2
+			s.best_combo = 4
+			main.career.money = 900.0
+			if id == "corte0":
+				s.earned = 700
+				s.tips = 0
+				s.stars = 0
 			main._close_shift()
+			main.result._t = {"corte": 1.0, "corte2": 3.6, "corte0": 3.6}[id]
+			for i in 20:
+				main.result._process(0.02)
+
+func _advance(j: Juice, sec: float) -> void:
+	for i in int(sec / 0.02):
+		j._process(0.02)

@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" path="res://scenes/puesto.tscn" id="2"]
 [ext_resource type="Script" path="res://view/touch_input.gd" id="3"]
 [ext_resource type="Script" path="res://ui/hud.gd" id="4"]
-[ext_resource type="Script" path="res://ui/market_screen.gd" id="5"]
+[ext_resource type="Script" path="res://ui/shop_screen.gd" id="5"]
 [ext_resource type="Script" path="res://ui/result_screen.gd" id="6"]
 [ext_resource type="Script" path="res://ui/title_screen.gd" id="7"]
 
@@ -22,10 +22,10 @@ script = ExtResource("3")
 [node name="Hud" type="Control" parent="Capa"]
 script = ExtResource("4")
 
-[node name="Mercado" type="PanelContainer" parent="Capa"]
+[node name="Mejoras" type="PanelContainer" parent="Capa"]
 script = ExtResource("5")
 
-[node name="Resultado" type="PanelContainer" parent="Capa"]
+[node name="Resultado" type="Control" parent="Capa"]
 script = ExtResource("6")
 
 [node name="Inicio" type="Control" parent="Capa"]

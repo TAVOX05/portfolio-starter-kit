@@ -145,7 +145,7 @@ func veil(k: float) -> void:
 	_veil.color.a = k
 
 func _write() -> void:
-	var fresh := career.day == 1 and career.reputation == 0
+	var fresh := career.day == 1 and career.money == 0.0
 	_star.text = "¡Pásele!"
 	_star.add_theme_font_size_override("font_size", 60)
 	_tag.text = "abrir el puesto" if fresh else "día %d · %s" % [career.day, Ui.money(career.money)]

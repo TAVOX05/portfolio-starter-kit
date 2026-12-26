@@ -3,7 +3,7 @@ extends Node
 ## sale de la tanda que está más cerca de pasarse. En nivel 4+ es la única ayuda.
 
 const LOOPS := {"low": "sizzle_low_loop", "crisp": "sizzle_high_pitch_crisp", "burn": "sizzle_burn_loop", "calle": "calle_loop", "lluvia": "lluvia_loop"}
-const SHOTS := ["sizzle_drop", "sizzle_pull", "chop_0", "chop_1", "chop_2", "chop_3", "slice", "whoosh", "catch", "lid", "bottle", "coin", "bill", "fail", "perfect"]
+const SHOTS := ["sizzle_drop", "sizzle_pull", "chop_0", "chop_1", "chop_2", "chop_3", "slice", "whoosh", "catch", "lid", "bottle", "coin", "bill", "fail", "perfect", "cash", "tick", "combo", "star", "party"]
 
 ## Canciones del autor del juego.
 const SONGS := {"el_sazon_de_la_esquina": "El sazón de la esquina", "noche_en_san_felipe": "Noche en San Felipe", "fiesta_en_la_esquina": "Fiesta en la esquina"}
@@ -45,6 +45,7 @@ func _ready() -> void:
 ## Prende la bocina con `song` ("" deja la que ya suena). Al acabar una rola sigue la otra.
 func music(db := MUSIC_DB, song := "") -> void:
 	_music_db = db
+	_music.pitch_scale = 1.0
 	if song != "" and song != _song:
 		_song = song
 		_music.stop()
@@ -57,6 +58,12 @@ func music(db := MUSIC_DB, song := "") -> void:
 	_music.volume_db = db
 	_music.stream = load("res://assets/music/%s.ogg" % _song)
 	_music.play()
+
+## La bocina a todo lo que da mientras dure la Fiesta.
+func party(on: bool) -> void:
+	var tw := create_tween().set_parallel()
+	tw.tween_property(_music, "volume_db", MUSIC_DB + (8.0 if on else 0.0), 0.4)
+	tw.tween_property(_music, "pitch_scale", 1.07 if on else 1.0, 0.4)
 
 func next_song() -> void:
 	var ids := SONGS.keys()
@@ -72,7 +79,8 @@ func set_music(on: bool) -> void:
 	cfg.save(SETTINGS)
 	music(_music_db)
 
-func play(id: String, db := -4.0) -> void:
+## `pitch` en 0 varía tantito cada vez; con valor fijo sirve para que la escala suba con el combo.
+func play(id: String, db := -4.0, pitch := 0.0) -> void:
 	if id == "chop":
 		id = "chop_%d" % (randi() % 4)
 	if not _streams.has(id):
@@ -80,7 +88,7 @@ func play(id: String, db := -4.0) -> void:
 	var p := _pool[_next]
 	_next = (_next + 1) % _pool.size()
 	p.stream = _streams[id]
-	p.pitch_scale = randf_range(0.95, 1.06)
+	p.pitch_scale = pitch if pitch > 0.0 else randf_range(0.95, 1.06)
 	p.volume_db = db
 	p.play()
 

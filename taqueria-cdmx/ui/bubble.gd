@@ -7,11 +7,10 @@ const WIDTH := 262.0
 var customer: Customer
 var _text: Label
 var _bar: ProgressBar
-var _sold_out: Button
 var _say_left := 0.0
 var _nagged := false
 
-func setup(c: Customer, show_patience: float, on_sold_out: Callable) -> void:
+func setup(c: Customer, show_patience: float) -> void:
 	customer = c
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(WIDTH, 0)
@@ -37,9 +36,6 @@ func setup(c: Customer, show_patience: float, on_sold_out: Callable) -> void:
 	_bar.add_theme_stylebox_override("background", Ui.box(Color(1, 1, 1, 0.14), 3, 0, 0))
 	_bar.add_theme_stylebox_override("fill", Ui.box(Ui.VERDE, 3, 0, 0))
 	v.add_child(_bar)
-	_sold_out = Ui.button("Ya no hay, joven", on_sold_out, 20, Ui.NARANJA, Vector2(0, 44))
-	_sold_out.visible = false
-	v.add_child(_sold_out)
 
 func set_width(w: float) -> void:
 	custom_minimum_size.x = w
@@ -49,10 +45,9 @@ func say(text: String) -> void:
 	_text.text = text
 	_say_left = 2.6
 
-func refresh(dt: float, can_sell_out: bool) -> void:
+func refresh(dt: float) -> void:
 	_say_left -= dt
 	_bar.value = customer.patience
-	_sold_out.visible = can_sell_out
 	if _say_left > 0.0:
 		_text.modulate = Color.WHITE
 		return
@@ -72,5 +67,5 @@ func refresh(dt: float, can_sell_out: bool) -> void:
 			_text.text = "Mmm…"
 			_text.modulate = Color(1, 1, 1, 0.5)
 		Customer.Phase.PAYING:
-			_text.text = "¿Cuánto le debo, jefe?"
-			_text.modulate = Ui.FOSFO if fmod(Time.get_ticks_msec() / 1000.0, 1.0) < 0.6 else Ui.PAPEL
+			_text.text = "Quédese con el cambio, jefe." if customer.flawless else "Ahí le va, jefe."
+			_text.modulate = Ui.FOSFO

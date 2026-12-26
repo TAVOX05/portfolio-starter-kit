@@ -16,7 +16,7 @@ const LANE_OUT := -2.87                               ## por la orilla, casi en 
 const ROOM := 1.15                                    ## m que se guardan al cruzarse
 const CLOSE := 0.8                                    ## tan cerca ya no se para: mejor que acabe de pasar
 const DOG_SIDE := -1.05                               ## más a la izquierda está el perro: se le da la vuelta
-const MOODS := {"espera": ["espera", "mira"], "apura": ["apura", "espera"], "come": ["come"], "paga": ["paga"]}
+const MOODS := {"espera": ["espera", "mira"], "apura": ["apura", "espera"], "come": ["come"], "paga": ["paga"], "fiesta": ["mira", "espera"]}
 const ONCE := ["saluda", "adios", "reniega"]
 
 enum Mode { STAND, WALK, FAREWELL, TURN }
@@ -31,6 +31,7 @@ var _v := 0.0
 var _pace := PACE * randf_range(0.93, 1.08)
 var _face := (randf() - 0.5) * 0.35
 var _mood := "espera"
+var _beat := 0.0
 var _left := 0.0                 ## lo que le queda al gesto de ahorita
 var _leaving := false
 var _dir := 0.0                  ## por qué lado entra o sale
@@ -106,6 +107,15 @@ func settle(spot: Vector3) -> void:
 	_play(_mood, 0.0, true)
 
 ## Qué anda haciendo en la barra: "espera", "apura", "come" o "paga".
+## En la Fiesta se mecen con la rola; al acabar se quedan derechos.
+func _dance(dt: float) -> void:
+	var on := _mood == "fiesta"
+	if not on and rotation.z == 0.0 and position.y == 0.0:
+		return
+	_beat += dt
+	rotation.z = 0.055 * sin(_beat * 6.0 + _face * 9.0) if on else move_toward(rotation.z, 0.0, dt * 0.3)
+	position.y = 0.022 * absf(sin(_beat * 6.0 + _face * 9.0)) if on else move_toward(position.y, 0.0, dt * 0.2)
+
 func feel(mood: String) -> void:
 	if mood == _mood:
 		return
@@ -150,6 +160,7 @@ func _process(dt: float) -> void:
 		Mode.STAND:
 			if _left <= 0.0:
 				_pick()
+			_dance(dt)
 		Mode.FAREWELL:
 			if _left <= 0.35 and not _blocked():
 				mode = Mode.TURN

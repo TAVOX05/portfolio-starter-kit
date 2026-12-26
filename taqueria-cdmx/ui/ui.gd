@@ -81,4 +81,6 @@ static func panel(c := NOCHE) -> PanelContainer:
 	return p
 
 static func money(v: float) -> String:
-	return ("-$%d" if v < 0.0 else "$%d") % absi(roundi(v))
+	var n := absi(roundi(v))
+	var s := str(n) if n < 1000 else ("%d,%03d" % [n / 1000, n % 1000] if n < 1000000 else "%d,%03d,%03d" % [n / 1000000, n / 1000 % 1000, n % 1000])
+	return ("-$" if v < 0.0 else "$") + s

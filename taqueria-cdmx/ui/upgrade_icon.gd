@@ -1,0 +1,93 @@
+class_name UpgradeIcon
+extends Control
+## Dibujo de plumón de cada mejora: se entiende sin leer.
+
+const INK := Color("14120f")
+
+const BIG := 1.5
+
+var id := ""
+
+func _init(p_id: String) -> void:
+	id = p_id
+	custom_minimum_size = Vector2(150, 118) * BIG
+	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func _line(pts: Array, w := 7.0) -> void:
+	draw_polyline(PackedVector2Array(pts), INK, w, true)
+	for p: Vector2 in pts:
+		draw_circle(p, w * 0.5, INK)
+
+func _fill(pts: Array, c: Color) -> void:
+	draw_colored_polygon(PackedVector2Array(pts), c)
+	_line(pts + [pts[0]], 6.0)
+
+func _box(r: Rect2, c: Color) -> void:
+	_fill([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)], c)
+
+func _disc(at: Vector2, r: float, c: Color) -> void:
+	draw_circle(at, r + 3.0, INK)
+	draw_circle(at, r - 3.0, c)
+
+func _word(s: String, at: Vector2, px: int, c := INK) -> void:
+	draw_string(TitleScreen.MARKER, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
+
+func _draw() -> void:
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * BIG)
+	match id:
+		"machete_carbono":
+			_fill([Vector2(14, 34), Vector2(104, 24), Vector2(108, 66), Vector2(22, 72)], Color("d9dfe4"))
+			_line([Vector2(108, 48), Vector2(142, 54)], 17.0)
+			for x: float in [30.0, 58.0, 86.0]:
+				_line([Vector2(x, 88), Vector2(x - 8, 104)], 6.0)
+		"cartulina":
+			_fill([Vector2(24, 18), Vector2(128, 10), Vector2(132, 98), Vector2(20, 106)], Color("ff5fa2"))
+			_word("$", Vector2(54, 88), 82)
+		"bote_grande":
+			_box(Rect2(42, 34, 66, 76), Color("bfe3ee"))
+			_box(Rect2(36, 20, 78, 16), Color("e8b23a"))
+			for p: Vector2 in [Vector2(62, 92), Vector2(86, 94), Vector2(74, 76), Vector2(90, 70)]:
+				_disc(p, 11, Juice.GOLD)
+		"bocina":
+			_box(Rect2(40, 8, 70, 104), Color("4a4650"))
+			_disc(Vector2(75, 34), 15, Color("9b96a4"))
+			_disc(Vector2(75, 80), 26, Color("9b96a4"))
+			_disc(Vector2(75, 80), 10, INK)
+			for d: float in [0.0, 14.0]:
+				draw_arc(Vector2(100, 58), 28 + d, -0.6, 0.6, 12, INK, 6.0, true)
+				draw_arc(Vector2(50, 58), 28 + d, PI - 0.6, PI + 0.6, 12, INK, 6.0, true)
+		"tanque_respaldo":
+			for x: float in [28.0, 82.0]:
+				_box(Rect2(x, 34, 42, 74), Color("d8553c"))
+				_box(Rect2(x + 12, 16, 18, 16), Color("c9c4bb"))
+		"tercer_plato":
+			for i in 3:
+				_disc(Vector2(36 + i * 39, 74 - 14 * (i % 2)), 25, Color("f0572b") if i == 2 else Color("f3ecdc"))
+			_word("+1", Vector2(94, 86), 34)
+		"papeles":
+			_box(Rect2(36, 8, 78, 102), Color("fbf7ec"))
+			for y: float in [28.0, 44.0, 60.0]:
+				_line([Vector2(50, y), Vector2(100, y)], 5.0)
+			_disc(Vector2(96, 90), 19, Color("48a7d8"))
+			_line([Vector2(87, 90), Vector2(94, 98), Vector2(106, 82)], 6.0)
+		"focos_led":
+			_disc(Vector2(75, 46), 33, Color("fff2a0"))
+			_box(Rect2(60, 80, 30, 22), Color("b9b4ab"))
+			for a: float in [-2.6, -2.0, -1.14, -0.54]:
+				_line([Vector2(75, 46) + Vector2.from_angle(a) * 42, Vector2(75, 46) + Vector2.from_angle(a) * 54], 6.0)
+		"chalan":
+			_fill([Vector2(34, 112), Vector2(42, 80), Vector2(108, 80), Vector2(116, 112)], Color("f3ecdc"))
+			_disc(Vector2(75, 58), 25, Color("c98a5a"))
+			_fill([Vector2(48, 44), Vector2(52, 18), Vector2(98, 18), Vector2(102, 44)], Color("dcf23a"))
+			_line([Vector2(66, 66), Vector2(75, 71), Vector2(84, 66)], 5.0)
+		"doble_bola":
+			_disc(Vector2(75, 60), 50, Color("a7adb3"))
+			_disc(Vector2(75, 60), 38, Color("e9a53a"))
+			for p: Vector2 in [Vector2(58, 48), Vector2(86, 44), Vector2(74, 66), Vector2(94, 70), Vector2(56, 74)]:
+				draw_circle(p, 8, Color("7a3a16"))
+		"taqueria_nocturna":
+			_box(Rect2(22, 40, 106, 70), Color("f3ecdc"))
+			_fill([Vector2(14, 44), Vector2(26, 14), Vector2(124, 14), Vector2(136, 44)], Color("e23b4a"))
+			_box(Rect2(34, 62, 26, 48), Color("6a4a36"))
+			_box(Rect2(74, 62, 42, 28), Color("ffe58a"))

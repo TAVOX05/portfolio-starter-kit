@@ -15,16 +15,15 @@ func _process(dt: float) -> bool:
 			main.title.visible = false
 			main.career.day = _day
 			main.career.learned.assign(["tutorial", "suadero", "longaniza", "campechano", "pastor", "tripa", "cabeza", "lengua"])
-			main.career.money = 5000.0
-			main._start_shift(Career.forecast(Db.level(_day)))
+			main._start_shift(_day)
 			main.shift.spoke.connect(func(_c: Customer, text: String) -> void:
 				print("RECLAMO %5.1f %s" % [main.shift.time, text]))
-			main.shift.kitchen.wasted.connect(func(what: String, _cost: float, why: String) -> void: print("MERMA %5.1f %s: %s" % [main.shift.time, what, why]))
+			main.shift.kitchen.wasted.connect(func(what: String, why: String) -> void: print("MERMA %5.1f %s: %s" % [main.shift.time, what, why]))
 		return false
 	var s: Shift = main.shift
 	if not main.running:
-		var stuck := _worst > 25.0
-		print("día %d turno %s: tacos=%d refrescos=%d sin fallar=%d perdidos=%d fama=%d ventas=%d merma=%d, mayor espera %.0f s (%s)" % [_day, OS.get_environment("TURNO"), s.served, s.drinks_sold, s.perfects, s.lost, s.reputation, s.cash.total() - s._float, s.waste_cost, _worst, _worst_text])
+		var stuck := _worst > 25.0 or s.stars == 0 or s.lost > 2   # seguir los puntos tiene que alcanzar para pasar el día
+		print("día %d turno %s: tacos=%d refrescos=%d sin fallar=%d perdidos=%d combo=%d fiestas=%d estrellas=%d total=%d, mayor espera %.0f s (%s)" % [_day, OS.get_environment("TURNO"), s.served, s.drinks_sold, s.perfects, s.lost, s.best_combo, s.parties, s.stars, s.total(), _worst, _worst_text])
 		quit(1 if stuck else 0)
 		return true
 	_t += dt
@@ -46,9 +45,6 @@ func _process(dt: float) -> bool:
 			_event(s)
 		else:
 			tap(main.hud._event.get_global_rect().position + Vector2(60, 40))
-		return false
-	if main.hud._cobro.visible:
-		press("Ir por feria")
 		return false
 	var o: CookOverlay = main.hud._overlay
 	if o.guide.is_empty() or o.guide["kind"] == "wait":

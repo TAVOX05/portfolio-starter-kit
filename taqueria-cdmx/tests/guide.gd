@@ -1,6 +1,6 @@
 extends "res://tests/touch.gd"
 ## Un jugador que no sabe nada: solo repite el gesto que le señala el dedo del tutorial.
-## Tiene que terminar la práctica y despachar sin error cada carne nueva.
+## Tiene que terminar la práctica, armar la Fiesta, llegar solo al día 1 y despachar sin error cada carne nueva.
 ##   godot --headless --fixed-fps 60 --path . -s tests/guide.gd
 ## LOCO=n hace que antes alguien toque a lo loco 40 s con la semilla n; no debe atorarse.
 const LESSONS := [[2, "campechano", ""], [3, "pastor", ""], [4, "tripa", "bien_dorada"], [4, "tripa", "suave"], [5, "cabeza", ""], [6, "lengua", ""]]
@@ -9,6 +9,7 @@ var _since := 0.0
 var _last_text := ""
 var _guest: Customer
 var _steps := 0
+var _parties := 0
 var _crazy: Bot
 
 func _process(dt: float) -> bool:
@@ -36,17 +37,19 @@ func _process(dt: float) -> bool:
 				_crazy.tick(0.05)
 				main.shift.tick(0.05)
 			main.shift.kitchen.vaporera.open = false   # con el dedo no se puede abrir el día 1
-		if main.running:
-			_follow()
-		elif "tutorial" in main.career.learned:
-			print("tutorial completo en %d s, %d pasos" % [int(_since), _steps])
-			if not press("Al mercado") or main.career.money != Career.START_MONEY:
-				return _done("la tarjeta final no sale o la práctica tocó el dinero")
+		if main.running and not main.shift is Practice:
+			print("tutorial completo en %d s, %d pasos, %d pesos, %d fiestas" % [int(_since), _steps, main.career.money, _parties])
+			if main.career.money < 100.0 or _parties != 1:
+				return _done("el tutorial debe pagar y enseñar la Fiesta")
 			_q.clear()
 			_next_lesson()
+		elif main.running:
+			_parties = main.shift.parties
+			_follow()
+		elif "tutorial" in main.career.learned:
+			return _done("al acabar el tutorial no abrió el día 1")
 		else:
-			if not press("¡Pásele!"):
-				press("Enséñame")
+			press("¡Pásele!")
 		return false
 	if _guest.phase == Customer.Phase.WAITING:
 		_follow()
@@ -73,8 +76,7 @@ func _next_lesson() -> void:
 	_steps = 0
 	var l: Array = LESSONS[_i]
 	main.career.learned.clear()
-	main._card.visible = false
-	var s := Shift.new(main.career, Db.level(l[0]), {"suadero": 9, "longaniza": 9, "tripa": 9, "pastor": 9, "cabeza": 9, "lengua": 9, "tortilla": 40}, 5)
+	var s := Shift.new(main.career, Db.level(l[0]), 5)
 	s._schedule.clear()
 	s.arrivals_open = false
 	main._run(s)

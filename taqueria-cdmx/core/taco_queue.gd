@@ -79,7 +79,7 @@ static func unserved(s: Shift, c: Customer) -> Array[Order.Item]:
 static func extras_left(s: Shift, c: Customer) -> Array[String]:
 	var pi := plate_of(s, c)
 	return c.order.extras.filter(func(x: String) -> bool:
-		return (pi < 0 or x not in s.kitchen.plates[pi].extras) and (x not in Db.DRINKS or int(s.kitchen.stock.get("refresco", 0)) > 0))
+		return (pi < 0 or x not in s.kitchen.plates[pi].extras))
 
 ## ¿El plato ya trae todo lo que pidió su dueño?
 static func is_ready(s: Shift, pi: int) -> bool:
@@ -283,7 +283,7 @@ static func wanted_taco(s: Shift, meat: String, state: String) -> Taco:
 		for u in unserved(s, c):
 			if u.meat == meat and (meat != "tripa" or u.state == state):
 				for t in s.kitchen.plates[pi].tacos:
-					if not t.is_filled() and (t.tortilla == u.tortilla or s.kitchen.out_of_tortillas(u.tortilla == "con_copia")):
+					if not t.is_filled() and t.tortilla == u.tortilla:
 						return t
 	return null
 
