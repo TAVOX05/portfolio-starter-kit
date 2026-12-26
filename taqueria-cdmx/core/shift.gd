@@ -27,6 +27,8 @@ const PARTY_PAY := 2
 const PARTY_SEC := 12.0
 const EVENT_BONUS := 60
 const WALK_OUT := 30             ## cliente que se va enojado
+const DOG_CALM := 8.0            ## ni en la Fiesta ni recién acabada llega el perro
+const CALM_FULL := 0.85          ## con el medidor así de lleno la Fiesta ya viene: tampoco
 const WASTE_DAY := 0.25          ## cada día la merma pesa un poco más, hasta el noveno
 const ENCORE_MULT := [1, 2, 3, 5, 8]
 const ENCORE_SEC := 40.0
@@ -68,6 +70,8 @@ var jar_broken := false
 var chase: DogChase           ## el perro que viene: mientras dura, la cocina se congela
 var _spill := 0.0            ## lo que se tiró en este instante: se cobra junto, en un solo letrero
 var _spill_why := ""
+var _calm := 0.0             ## respiro después de la Fiesta
+var _mate := ""              ## quien viene acompañado: el siguiente en llegar
 var _strays := 1             ## perros de más que atrae la comida tirada
 var _schedule: Array = []
 var _wet_left := 0.0
@@ -155,7 +159,7 @@ func tick(dt: float) -> void:
 	_tick_party(dt)
 	kitchen.tick(dt)
 	if kitchen.fx.has("chalan"):
-		_serve_drinks()
+		_chalan()
 	_tick_arrivals(dt)
 	_tick_event(dt)
 	for c: Customer in customers.duplicate():
@@ -189,10 +193,18 @@ func spawn_customer(burst := false) -> Customer:
 	var pool: Array[String] = []
 	for id: String in Db.archetypes:
 		var a: Dictionary = Db.archetypes[id]
+		if a.get("pareja", false) and customers.any(func(c: Customer) -> bool: return c.archetype == id):
+			continue                 # con una pareja basta
 		if level["turno"] in a["turnos"] and (not a["vip"] or career.total_stars() >= Career.VIP_STARS):
 			for _i in int(a["peso"]):
 				pool.append(id)
 	var arch: String = pool[rng.randi() % pool.size()]
+	if _mate != "":
+		arch = _mate
+		_mate = ""
+	elif Db.archetypes[arch].get("pareja", false) and customers.size() + 1 < seats():
+		_mate = arch                 # los polis andan de dos en dos
+		next_arrival = minf(next_arrival, 1.8)
 	var taken := customers.map(func(c: Customer) -> int: return c.seat)
 	var seat := 0
 	while seat in taken:
@@ -204,8 +216,16 @@ func spawn_customer(burst := false) -> Customer:
 	customer_arrived.emit(c)
 	return c
 
-## El chalán pone los refrescos en cuanto hay plato para ese cliente.
-func _serve_drinks() -> void:
+## Un toque al montón: salen al comal justo las tortillas que lleva el pedido que sigue.
+func warm_tortillas() -> int:
+	var n := 0
+	for copia in TacoQueue.tortillas_short(self):
+		n += int(kitchen.put_tortilla(copia))
+	return n
+
+## El chalán calienta las tortillas de cada pedido y pone los refrescos en cuanto hay plato.
+func _chalan() -> void:
+	warm_tortillas()
 	TacoQueue.assign(self)
 	for c in TacoQueue.waiting(self):
 		var pi := TacoQueue.plate_of(self, c)
@@ -328,6 +348,7 @@ func _tick_party(dt: float) -> void:
 		if party_left <= 0.0:
 			party = 0.0
 			kitchen.party = false
+			_calm = DOG_CALM
 			party_changed.emit(false)
 	elif party >= 1.0 and event == "" and kitchen.gas_on and is_open():
 		start_party()
@@ -377,9 +398,13 @@ func _tick_event(dt: float) -> void:
 		return
 	if is_party():      # a la mitad de la Fiesta nadie interrumpe
 		return
+	_calm = maxf(0.0, _calm - dt)
+	var no_dog := _calm > 0.0 or party >= CALM_FULL
 	if not _schedule.is_empty() and time >= float(_schedule[0]["at"]):
+		if no_dog and _schedule[0]["id"] == "perro":
+			return
 		start_event(_schedule.pop_front()["id"])
-	elif kitchen.on_floor > 0 and _strays > 0 and is_open() and rng.randf() < 0.02 * dt * 60.0:
+	elif not no_dog and kitchen.on_floor > 0 and _strays > 0 and is_open() and rng.randf() < 0.02 * dt * 60.0:
 		_strays -= 1
 		kitchen.on_floor = 0
 		start_event("perro")

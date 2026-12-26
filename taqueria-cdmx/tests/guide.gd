@@ -100,8 +100,6 @@ func _follow() -> void:
 	match o.guide["kind"]:
 		"tap":
 			tap(at)
-		"hold":
-			tap(at, 0.5)
 		"chop":
 			for _j in 3:
 				_q.append_array([[0.16, "down", at], [0.06, "up", at]])

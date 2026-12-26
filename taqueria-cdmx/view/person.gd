@@ -4,8 +4,8 @@ extends Node3D
 ## por la banqueta, saluda, espera (cada quien a su modo), come, paga y se va caminando.
 ## El taquero solo "pica".
 
-const WHO := ["godin", "taxista", "antrero", "vecina", "antrera", "taquero"]
-const FOR_ARCH := {"godin": ["godin"], "taxista": ["taxista"], "conocedor": ["taxista", "godin"], "vecina": ["vecina"], "antrero": ["antrero", "antrera"], "crudo": ["antrero"]}
+const WHO := ["godin", "taxista", "antrero", "vecina", "antrera", "poli", "oficial", "taquero"]
+const FOR_ARCH := {"godin": ["godin"], "taxista": ["taxista"], "conocedor": ["taxista", "godin"], "vecina": ["vecina"], "antrero": ["antrero", "antrera"], "crudo": ["antrero"], "policia": ["poli", "oficial"]}
 
 const LOD := 0.35
 const CLIP_PACE := 2.0 * 0.29 / (0.6 * 28.0 / 30.0)   ## m/s a los que el pie no patina (build_people.py)

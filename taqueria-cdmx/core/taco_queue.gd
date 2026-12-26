@@ -308,6 +308,51 @@ static func tortillas_left(s: Shift, c: Customer, copia: bool) -> int:
 		return 0
 	return maxi(0, n - s.kitchen.plates[pi].tacos.filter(func(t: Taco) -> bool: return not t.is_filled() and t.tortilla == kind).size())
 
+## Tortillas que le faltan al primer pedido que todavía no las tiene ni en su plato ni en el
+## comal: una entrada por taco, `true` si va con copia. Ni una de más.
+static func tortillas_short(s: Shift) -> Array[bool]:
+	assign(s)
+	var have := {false: 0, true: 0}
+	for t in s.kitchen.comal:
+		have[t.copia] += int(not s.kitchen.is_burnt(t))
+	var out: Array[bool] = []
+	for c in waiting(s):
+		for copia: bool in have:
+			var need := tortillas_left(s, c, copia)
+			var ready := mini(need, have[copia])
+			have[copia] -= ready
+			for _i in need - ready:
+				out.append(copia)
+		if not out.is_empty():
+			break
+	return out
+
+## Cómo va el pedido de ese plato, para dibujarlo abajo:
+##   tacos  = por cada uno, 0 nada, 1 tortilla, 2 carne, 3 completo
+##   extras = [cuál, ¿ya está en el plato?]
+static func progress(s: Shift, pi: int) -> Dictionary:
+	var pl := s.kitchen.plates[pi]
+	var c := pl.owner
+	if c == null or c.phase != Customer.Phase.WAITING or c.order.pending.is_empty():
+		return {}
+	var m := matched(c, pl)
+	var tacos: Array[int] = []
+	for _i in c.eaten:                  # los que ya se le entregaron
+		tacos.append(3)
+	for t: Taco in m:
+		tacos.append(3 if m[t].toppings.all(func(x: String) -> bool: return x in t.toppings) else 2)
+	var bare := {"sencilla": 0, "con_copia": 0}
+	for t in pl.tacos:
+		if not t.is_filled():
+			bare[t.tortilla] += 1
+	for u in c.order.pending:
+		if u not in m.values():
+			tacos.append(int(bare[u.tortilla] > 0))
+			bare[u.tortilla] -= 1
+	tacos.sort()
+	tacos.reverse()
+	return {"tacos": tacos, "done": tacos.count(3), "extras": c.order.extras.map(func(x: String) -> Array: return [x, x in pl.extras]), "ready": is_ready(s, pi)}
+
 static func plate_for_tortilla(s: Shift, copia: bool) -> int:
 	assign(s)
 	for c in waiting(s):

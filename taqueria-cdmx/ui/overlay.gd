@@ -2,8 +2,11 @@ class_name CookOverlay
 extends Control
 ## Anillos de cocción sobre la comida, más tenues con los días, y el dedo del tutorial.
 
+const EXTRA_COLOR := {"limon": Color("a6d93a"), "salsa_verde": Color("4caf3d"), "salsa_roja": Color("e5392c"), "salsa_arbol": Color("ff8a1f"), "refresco_cola": Color("a9643c"), "refresco_toronja": Color("ff7a6b"), "refresco_manzana": Color("e8b53a")}
+
 var view: PuestoView
 var shift: Shift
+var floor_y := 1.0e6              ## de aquí para abajo es del marcador
 var guide := {}                ## paso de Coach que se está señalando
 var next: Array = []           ## los puntos 2 y 3
 var finger := true             ## en lecciones, el dedo hace el gesto; después basta el número
@@ -29,17 +32,50 @@ func _draw() -> void:
 	if not guide.is_empty():
 		_finger(_at(guide["at"]), guide["kind"], _at(guide["to"]) if guide["to"] != null else Vector2.ZERO)
 
-## Cada plato lleva la franja del color de su cliente, el mismo del globo y de la lista.
+## Abajo de cada plato, cómo va su pedido: un tramo por taco, que se llena con la tortilla, la
+## carne y la verdura, y un punto por cada salsa o refresco. Trae el color de su cliente.
 func _owners() -> void:
 	for i in shift.kitchen.plates.size():
-		var c := shift.kitchen.plates[i].owner
-		if c == null or c.phase != Customer.Phase.WAITING:
+		var p := TacoQueue.progress(shift, i)
+		if p.is_empty():
 			continue
+		var c := shift.kitchen.plates[i].owner
 		var at := view.plate_pos(i) + Vector3(0, 0.01, 0.116)
-		var a := view.screen(at - Vector3(0.10, 0, 0))
-		var b := view.screen(at + Vector3(0.10, 0, 0))
-		draw_line(a, b, Color(0, 0, 0, 0.6), 15.0, true)
-		draw_line(a, b, NextList.SEAT_COLOR[c.seat % NextList.SEAT_COLOR.size()], 9.0, true)
+		var mid := view.screen(at)
+		var w := maxf(196.0, view.screen(at + Vector3(0.12, 0, 0)).x - view.screen(at - Vector3(0.12, 0, 0)).x)
+		_progress(Rect2(mid.x - w * 0.5, minf(mid.y - 13.0, floor_y - 28.0), w, 26), p, NextList.SEAT_COLOR[c.seat % NextList.SEAT_COLOR.size()])
+
+func _progress(r: Rect2, p: Dictionary, mine: Color) -> void:
+	var ready: bool = p["ready"]
+	var back := Ui.box(Ui.VERDE if ready else Color(0.05, 0.047, 0.05, 0.92), 9, 0, 0)
+	back.border_width_left = 7
+	back.border_color = mine
+	draw_style_box(back, r)
+	if ready:
+		_centered("¡Listo! Tócalo", r, 21, Ui.TINTA)
+		return
+	var tacos: Array = p["tacos"]
+	var extras: Array = p["extras"]
+	_centered("%d/%d" % [p["done"], tacos.size()], Rect2(r.position + Vector2(9, 0), Vector2(42, r.size.y)), 21, Ui.PAPEL)
+	var left := r.position.x + 54.0
+	var step := (r.end.x - 7.0 - extras.size() * 19.0 - left) / tacos.size()
+	for i in tacos.size():
+		var cell := Rect2(left + step * i, r.position.y + 7, step - 4.0, r.size.y - 14)
+		draw_rect(cell, Color(1, 1, 1, 0.17))
+		var n: int = tacos[i]
+		if n > 0:
+			draw_rect(Rect2(cell.position, Vector2(cell.size.x * [0.0, 0.34, 0.70, 1.0][n], cell.size.y)), [Color.WHITE, Color("f0d9a8"), Ui.NARANJA, Ui.VERDE][n])
+	for i in extras.size():
+		var at := Vector2(r.end.x - 13.0 - 19.0 * (extras.size() - 1 - i), r.get_center().y)
+		draw_circle(at, 7.5, Color(1, 1, 1, 0.22))
+		if extras[i][1]:
+			draw_circle(at, 7.5, EXTRA_COLOR[extras[i][0]])
+		else:
+			draw_arc(at, 6.5, 0, TAU, 20, EXTRA_COLOR[extras[i][0]], 2.5, true)
+
+func _centered(text: String, r: Rect2, px: int, c: Color) -> void:
+	var w := Ui.title_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	draw_string(Ui.title_font, r.position + Vector2((r.size.x - w) * 0.5, r.size.y * 0.5 + px * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
 
 ## Número en un disco, un poco arriba para no tapar la comida.
 func _pin(at: Vector2, n: int) -> void:
@@ -92,9 +128,6 @@ func _finger(from: Vector2, kind: String, to: Vector2) -> void:
 			press = 1.0 if pulse < 0.35 else 0.0
 		"chop":
 			press = 1.0 if fmod(_t, 0.32) < 0.13 else 0.0
-		"hold":
-			press = 1.0
-			draw_arc(from, 40, -PI / 2, -PI / 2 + TAU * pulse, 32, Ui.PAPEL, 9.0, true)
 		"drag":
 			press = 1.0
 			var dir := (to - from).normalized()

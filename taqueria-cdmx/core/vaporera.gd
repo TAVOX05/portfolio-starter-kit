@@ -1,7 +1,7 @@
 class_name Vaporera
 extends RefCounted
 ## Cabeza y lengua viven al vapor. Destapar para sacar cuesta humedad; antes de resecar
-## la carne la tapa cae sola y hay que esperar a que vuelva a agarrar vapor.
+## la carne el plástico se tapa solo y hay que esperar a que vuelva a agarrar vapor.
 
 const DRY_LIMIT := 0.45
 const READY := 0.65          ## con menos vapor que esto no se destapa

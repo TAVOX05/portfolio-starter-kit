@@ -108,17 +108,43 @@ def lump(name, size, material, sub=3, amp=.35, freq=30.0, seed=0, uv=.05, cut=Fa
                 if over > 0: v.co -= n * over * .93
     return obj(name, bm, material, uv=uv)
 
-def knife_cut(name, size, seed, cuts=4, bevel=.00045):
-    """Pedacito picado: bloque tajado por planos, con filo apenas matado. Sin curvas de frijol."""
+def paint(o, fn):
+    """Color de vértice (sale como COLOR en el shader): 1 = corazón jugoso, 0 = orilla tostada."""
+    col = o.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+    for v in o.data.vertices: k = max(0, min(1, fn(v.co))); col.data[v.index].color = (k, k, k, 1)
+    o.data.color_attributes.active_color = col
+
+def knife_cut(name, size, seed, cuts=5):
+    """Trozo picado: bloque tajado por planos, con una cara desgarrada. Nada de cubitos parejos."""
     rnd = random.Random(seed); bm = bmesh.new(); bmesh.ops.create_cube(bm, size=2)
-    for v in bm.verts: v.co = Vector(tuple(v.co[i] * size[i] * rnd.uniform(.72, 1.12) for i in range(3)))
+    for v in bm.verts: v.co = Vector(tuple(v.co[i] * size[i] * rnd.uniform(.60, 1.15) for i in range(3)))
     for _ in range(cuts):
-        n = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))).normalized(); d = rnd.uniform(.50, .72) * sum(abs(n[i]) * size[i] for i in range(3))
+        n = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))).normalized(); d = rnd.uniform(.44, .70) * sum(abs(n[i]) * size[i] for i in range(3))
         bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=n * d, plane_no=n, clear_outer=True)
         bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary])
-    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=.0004)
-    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=bevel, segments=1, affect='EDGES'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    o = obj(name, bm, "M_carne", uv=.016); o.data.use_auto_smooth = True; o.data.auto_smooth_angle = math.radians(52); return o
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=.0011); bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    for v in bm.verts: v.co *= 1 + .16 * noise.noise(v.co * 260 + Vector((seed, 0, 0)))
+    bmesh.ops.bevel(bm, geom=[e for e in bm.edges if e.calc_face_angle(0) > .5], offset=.0010, segments=1, affect='EDGES'); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=.0005)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = obj(name, bm, "M_carne", uv=.022); o.data.use_auto_smooth = True; o.data.auto_smooth_angle = math.radians(65)
+    paint(o, lambda c: 1.25 - 1.0 * max(abs(c[i]) / size[i] for i in range(3)) ** 2); return o
+
+def shred(name, L, W, T, seed, n=6):
+    """Hebra: lámina delgada desgarrada a lo largo de la fibra, torcida y con las puntas deshilachadas."""
+    rnd = random.Random(seed); bm = bmesh.new(); uvl = bm.loops.layers.uv.new("UVMap"); rows = []
+    for i in range(n):
+        t = i / (n - 1); x = (t - .5) * L; k = (.42 + .58 * math.sin(math.pi * (.12 + .76 * t))); z = .22 * L * (t - .5) ** 2 * 2 + rnd.uniform(-.25, .25) * T; tw = .9 * (t - .5)
+        a, b = W * k * rnd.uniform(.55, 1.2), W * k * rnd.uniform(.55, 1.2); m = rnd.uniform(-.3, .3) * W
+        row = []
+        for y, h in ((-a, 0), (m, T * k * rnd.uniform(.7, 1.3)), (b, 0), (m, -T * k * .8)): row.append(bm.verts.new((x + rnd.uniform(-.04, .04) * L, y * math.cos(tw) - h * math.sin(tw), z + y * math.sin(tw) + h * math.cos(tw))))
+        rows.append(row)
+    for i in range(n - 1):
+        for j in range(4):
+            q = (j + 1) % 4; f = bm.faces.new((rows[i][j], rows[i + 1][j], rows[i + 1][q], rows[i][q]))
+            for lp in f.loops: lp[uvl].uv = (lp.vert.co.x / .050, lp.vert.co.y / .014 + .3 * (j > 1))      # textura estirada: se ve la fibra
+    bm.faces.new(list(reversed(rows[0]))); bm.faces.new(rows[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = obj(name, bm, "M_carne"); o.data.use_auto_smooth = True; o.data.auto_smooth_angle = math.radians(75)
+    paint(o, lambda c: 1.15 - .75 * (abs(c.y) / W) ** 1.5 - .9 * max(0, abs(c.x) / (L * .5) - .55)); return o
 
 def export(name):
     bpy.ops.export_scene.gltf(filepath=f"{OUT}/{name}.glb", export_format='GLB', export_apply=True, export_tangents=True, export_animations=False, export_materials='EXPORT', export_yup=True)
@@ -168,10 +194,40 @@ def build_puesto():
     q = [box("q0", (.23, .05, .50), "M_acero_grasa", (0, 0, .30), .006, .4), box("q1", (.20, .012, .44), "M_radiante", (0, -.030, .31), .003, .08)]
     for i in range(5): q.append(box(f"qb{i}", (.215, .008, .006), "M_fierro", (0, -.04, .12 + i * .095), 0, .2))
     join(q, "QuemadorTrompo")
-    # Vaporera y tapa ------------------------------------------------------
-    lathe("Vaporera", [(.17, 0), (.205, .004), (.212, .02), (.212, .15), (.222, .156), (.222, .162), (.205, .162), (.203, .11), (.0001, .108)], "M_acero", 72, .4, cap=False)
-    lid = [lathe("t0", [(.226, 0), (.228, .012), (.20, .030), (.13, .052), (.05, .062), (.0001, .063)], "M_acero", 72, .4, cap=False), lathe("t1", [(.0001, .062), (.014, .062), (.010, .078), (.024, .086), (.026, .098), (.015, .106), (.0001, .108)], "M_baquelita", 24, .1, cap=False)]
-    join(lid, "Tapa")
+    # Vaporera: charola honda con cama perforada; encima solo lleva un plástico -----
+    def pan(hx, hy, z, rad=.045, seg=7):
+        out = []
+        for cx, cy, a0 in ((hx - rad, hy - rad, 0), (rad - hx, hy - rad, 90), (rad - hx, rad - hy, 180), (hx - rad, rad - hy, 270)):
+            for k in range(seg): a = math.radians(a0 + 90 * k / (seg - 1)); out.append((cx + rad * math.cos(a), cy + rad * math.sin(a), z))
+        return out
+    HX, HY = .188, .150; bm = bmesh.new(); rings = [[bm.verts.new(p) for p in pan(HX + d, HY + d, z, .045 + d)] for d, z in ((-.006, 0), (0, .004), (0, .076), (.012, .078), (.012, .081), (-.002, .081), (-.003, .046))]
+    n = len(rings[0]); bm.faces.new(list(reversed(rings[0])))
+    for A, B in zip(rings, rings[1:]):
+        for i in range(n): bm.faces.new((A[i], A[(i + 1) % n], B[(i + 1) % n], B[i]))
+    bm.faces.new(rings[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    pn = [obj("Vaporera", bm, "M_acero", uv=.4)]; pn[0].data.use_auto_smooth = True; pn[0].data.auto_smooth_angle = math.radians(35)
+    bm = bmesh.new()                                    # hoyitos por donde sube el vapor
+    for ix in range(-8, 9):
+        for iy in range(-6, 7):
+            if (ix + iy) % 2 == 0: c = Vector((ix * .0205, iy * .0205, .0464)); bm.faces.new([bm.verts.new(c + Vector((.0042 * math.cos(a), .0042 * math.sin(a), 0))) for a in [math.pi / 3 * k for k in range(6)]])
+    pn.append(obj("hoyos", bm, "M_fierro", uv=.2)); join(pn, "Vaporera")
+    # El plástico: tendido sobre la carne y colgando de las orillas, arrugado
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.new("UVMap"); NX, NY = 34, 28; grid = []
+    for iy in range(NY + 1):
+        row = []
+        for ix in range(NX + 1):
+            x, y = (ix / NX - .5) * .46, (iy / NY - .5) * .385; q = Vector((x * 9, y * 9, 4)); wave = noise.noise(q) + .5 * noise.noise(q * 2.7)
+            x += .010 * noise.noise(Vector((y * 14, 3, 0))); y += .010 * noise.noise(Vector((x * 14, 7, 0)))
+            out = max(abs(x) - HX - .008, abs(y) - HY - .008); inn = max(0, min(1, -out / .05))
+            z = .088 + .034 * inn * inn * (3 - 2 * inn) + .007 * wave * inn + .0035 * abs(noise.noise(q * 3.3 + Vector((9, 0, 0))))
+            if out > 0: z -= out * 1.5 + .25 * out * noise.noise(Vector((x * 40, y * 40, 1)))
+            row.append(bm.verts.new((x, y, max(.004, z))))
+        grid.append(row)
+    for iy in range(NY):
+        for ix in range(NX):
+            f = bm.faces.new((grid[iy][ix], grid[iy][ix + 1], grid[iy + 1][ix + 1], grid[iy + 1][ix]))
+            for lp, (u, w) in zip(f.loops, ((ix, iy), (ix + 1, iy), (ix + 1, iy + 1), (ix, iy + 1))): lp[uvl].uv = (u / NX, w / NY)
+    obj("Plastico", bm, "M_plastico_vapor")
     # Tronco para picar ----------------------------------------------------
     def bark(v, a, r, z):
         k = 1 + (.030 * noise.noise(Vector((math.cos(a) * 3, math.sin(a) * 3, z * 5))) + .012 * noise.noise(Vector((math.cos(a) * 11, math.sin(a) * 11, z * 8)))) * (1 if r > .1 else 0)
@@ -216,7 +272,7 @@ def build_puesto():
     lathe("SalseraContenido", [(.0001, .0), (.03, .001), (.055, .0), (.066, .0)], "M_salsa", 40, .1, cap=False, flip=True)
     # Tortilla
     def tor(v, a, r, z): return Vector((v.x, v.y, z + .0028 * noise.noise(Vector((v.x * 38, v.y * 38, 1))) * (r / .06)))
-    t = lathe("Tortilla", [(.0001, .0018), (.02, .0018), (.04, .0018), (.055, .0016), (.0605, .0006), (.0605, 0), (.055, -.0006), (.03, -.0006), (.0001, -.0006)], "M_tortilla", 40, None, (0, 0, 0), tor, cap=False, flip=True)
+    t = lathe("Tortilla", [(.0001, .0018), (.032, .0018), (.055, .0016), (.0605, .0006), (.0605, -.0002), (.0001, -.0006)], "M_tortilla", 36, None, (0, 0, 0), tor, cap=False, flip=True)
     l = t.data.uv_layers.active
     for p in t.data.polygons:
         for li in p.loop_indices:
@@ -235,20 +291,21 @@ def build_puesto():
 def build_comida():
     reset()
     lump("Suadero", (.031, .021, .0105), "M_carne", 3, .72, seed=1, uv=.07, cut=True)
-    knife_cut("Bit", (.0092, .0058, .0042), 11, bevel=.0008)
-    lump("Cabeza", (.05, .035, .022), "M_carne", 3, .35, seed=9, uv=.08)
+    knife_cut("Trozo", (.0082, .0062, .0047), 11)
+    shred("Hebra", .0230, .0046, .0014, 5)
+    lump("Cabeza", (.046, .031, .019), "M_carne", 2, .85, seed=9, uv=.045, cut=True)
     # Longaniza: tramo curvo con amarre y piel arrugada
     pts = [(math.sin(t * 1.5 - .75) * .042, math.cos(t * 1.5 - .75) * .042 - .037, 0) for t in [i / 16 for i in range(17)]]
     o = tube("Longaniza", pts, .0155, "M_carne", 18, rfun=lambda t: max(.12, min(1, math.sin(math.pi * t) * 3.2)) * (1 + .05 * math.sin(t * 40)), uvs=(2, 3))
     for v in o.data.vertices: v.co += v.normal * .0009 * noise.noise(v.co * 260)
     # Tripa: tubo rizado, hueco en las puntas
-    pts = [(math.cos(t * 7.2) * (.017 + .008 * t), math.sin(t * 7.2) * (.017 + .008 * t), .006 * math.sin(t * 17)) for t in [i / 46 for i in range(47)]]
-    o = tube("Tripa", pts, .0078, "M_carne", 14, rfun=lambda t: 1 + .22 * math.sin(t * 90) + .15 * math.sin(t * 37), uvs=(1, 8))
+    pts = [(math.cos(t * 7.2) * (.017 + .008 * t), math.sin(t * 7.2) * (.017 + .008 * t), .006 * math.sin(t * 17)) for t in [i / 38 for i in range(39)]]
+    o = tube("Tripa", pts, .0078, "M_carne", 10, rfun=lambda t: 1 + .22 * math.sin(t * 90) + .15 * math.sin(t * 37), uvs=(1, 8))
     for v in o.data.vertices: v.co += v.normal * .0016 * noise.noise(v.co * 330)
     # Lengua entera, tajada
-    lump("Lengua", (.075, .032, .020), "M_carne", 4, .16, seed=12, uv=.1)
+    lump("Lengua", (.075, .032, .020), "M_carne", 3, .16, seed=12, uv=.1)
     # Cebolla: cuadritos con cara curva
-    bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=2, y_segments=2, size=.0034)
+    bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=2, y_segments=1, size=.0034)
     for v in bm.verts: v.co.z = -60 * (v.co.x ** 2)
     r = bmesh.ops.extrude_face_region(bm, geom=bm.faces[:]); bmesh.ops.translate(bm, vec=(0, 0, .0018), verts=[e for e in r["geom"] if isinstance(e, bmesh.types.BMVert)])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); obj("Cebolla", bm, "M_cebolla", False, .02)

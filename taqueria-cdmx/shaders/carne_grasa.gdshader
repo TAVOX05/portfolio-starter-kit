@@ -11,6 +11,7 @@ const int CARNES = 6;   // 0 tripa, 1 suadero, 2 longaniza, 3 cabeza, 4 lengua, 
 uniform vec3 color_crudo[CARNES] : source_color;
 uniform vec3 color_suave[CARNES] : source_color;
 uniform vec3 color_dorado[CARNES] : source_color;
+uniform vec3 color_gordo[CARNES] : source_color;      // la grasita y el nervio: claros, casi translúcidos
 uniform vec3 color_carbon : source_color = vec3(0.020, 0.015, 0.012);
 uniform sampler2D tex_albedo : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D tex_normal : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -19,11 +20,11 @@ uniform float relieve : hint_range(0.0, 2.0) = 1.0;
 uniform float burbujeo : hint_range(0.0, 1.0) = 0.0;   // lo sube la temperatura de la manteca
 
 varying flat vec4 v_estado;
-varying vec3 v_pos;
+varying flat float v_lote;
 
 void vertex() {
 	v_estado = INSTANCE_CUSTOM;
-	v_pos = VERTEX;
+	v_lote = fract(INSTANCE_CUSTOM.w * 7.31);
 	// La carne se encoge y se enrosca al dorarse; el carbón ya no brinca en la manteca.
 	float encoge = 1.0 - 0.16 * smoothstep(0.35, 1.0, v_estado.x);
 	VERTEX *= encoge;
@@ -41,15 +42,19 @@ void fragment() {
 
 	// Las crestas se doran antes que los valles: el dorado avanza desigual, no como tinte.
 	float cresta = det.g * 0.65 + orm.r * 0.35;
-	float local = clamp(coccion + (cresta - 0.62) * 0.34 * smoothstep(0.05, 0.5, coccion), 0.0, 1.0);
+	float orilla = 1.0 - COLOR.r;                              // punta o filo del trozo picado: se tuesta primero
+	float local = clamp(coccion + ((cresta - 0.62) * 0.34 + orilla * 0.10) * smoothstep(0.05, 0.5, coccion), 0.0, 1.0);
 	vec3 base = mix(color_crudo[k], color_suave[k], smoothstep(0.05, 0.36, local));
 	base = mix(base, color_dorado[k], smoothstep(0.40, 0.68, local));
 	float carbon = smoothstep(0.76, 0.98, local);
 	base = mix(base, color_carbon, carbon);
 	// Ningún pedazo es igual a otro: unos más grasos, otros más tostados.
-	float lote = fract(v_estado.w * 7.31);
-	base = mix(base, color_suave[k] * 1.15, 0.45 * smoothstep(0.70, 1.0, lote) * (1.0 - carbon));
-	ALBEDO = base * mix(0.45, 1.25, det.g) * mix(0.68, 1.16, fract(v_estado.w * 3.17));
+	base = mix(base, color_suave[k] * 1.12, 0.65 * smoothstep(0.45, 0.80, v_lote) * COLOR.r * (1.0 - carbon));
+	bool vapor = k == 3 || k == 4;                              // al vapor no hay costra: más lisa y más gordito
+	float gordo = smoothstep(k == 3 ? 0.55 : 0.80, k == 3 ? 0.70 : 0.90, v_lote) * smoothstep(0.30, 0.50, coccion) * (1.0 - carbon);
+	base = mix(base, color_gordo[k], gordo * mix(0.35, 0.80, COLOR.r));
+	base *= mix(1.0, 0.42, orilla * smoothstep(0.35, 0.60, coccion));
+	ALBEDO = base * mix(vapor ? 0.80 : 0.55, vapor ? 1.12 : 1.25, det.g) * mix(0.66, 1.18, fract(v_estado.w * 3.17));
 
 	// Curva de rugosidad pedida por diseño: 0.22 manteca -> 0.35 dorado -> 0.85 carbón.
 	float rug = mix(0.58, 0.22, smoothstep(0.02, 0.30, coccion));
@@ -63,6 +68,6 @@ void fragment() {
 
 	NORMAL_MAP = texture(tex_normal, uv).rgb;
 	// La película de grasa rellena el relieve; lo crujiente lo devuelve con creces.
-	NORMAL_MAP_DEPTH = relieve * mix(0.55, 1.45, smoothstep(0.40, 0.85, local));
+	NORMAL_MAP_DEPTH = relieve * mix(0.55, 1.45, smoothstep(0.40, 0.85, local)) * (vapor ? 0.40 : 1.0);
 
 }

@@ -3,7 +3,7 @@ extends RefCounted
 ## El compadre. Mira la cocina y a toda la fila, y dice qué sigue: el punto 1 es lo que
 ## toca ahorita, el 2 y el 3 lo que viene. Todo lo que señala se hace con un toque.
 ##
-## Un paso es {text, kind, at, to}: kind = tap | hold | chop | drag | wait; `at` y `to`
+## Un paso es {text, kind, at, to}: kind = tap | chop | drag | wait; `at` y `to`
 ## son un punto del mostrador (Vector3), un Customer o "basura".
 
 const TOPPING := {"cebolla": "la cebolla", "cilantro": "el cilantro", "pina": "la piña"}
@@ -131,24 +131,13 @@ static func _start(s: Shift) -> Array:
 	var k := s.kitchen
 	var out := []
 	var tortilla := []
-	for copia: bool in [false, true]:
-		var want := 0
-		for c in TacoQueue.waiting(s):
-			want += TacoQueue.tortillas_left(s, c, copia)
-		if want <= 0:
-			continue
-		var warming := 0
-		for i in k.comal.size():
-			if k.comal[i].copia != copia or k.comal[i].t >= k.tortilla_burn:
-				continue
-			if k.comal[i].t >= Kitchen.TORTILLA_WARM + 0.1:
-				out.append(_p("Ya están calientes. Toca una y pasan al plato.", "tap", Layout.comal_slot(i)))
-			warming += 1
-		if warming < want and k.comal.size() < Kitchen.COMAL_SLOTS:
-			if copia:
-				tortilla.append(_p("«Con copia» son dos tortillas: deja el dedo en el montón.", "hold", Layout.STACK + UP))
-			else:
-				tortilla.append(_p("Toca el montón y se calientan las tortillas que faltan.", "tap", Layout.STACK + UP))
+	for i in k.comal.size():
+		var t := k.comal[i]
+		if t.t >= Kitchen.TORTILLA_WARM + 0.1 and not k.is_burnt(t) and TacoQueue.plate_for_tortilla(s, t.copia) >= 0:
+			out.append(_p("Ya están calientes. Toca una y pasan al plato.", "tap", Layout.comal_slot(i)))
+	var lacking := TacoQueue.tortillas_short(s)
+	if not lacking.is_empty() and k.comal.size() < Kitchen.COMAL_SLOTS:
+		tortilla.append(_p("Toca el montón: salen justo las de este pedido." if true not in lacking else "Toca el montón: «con copia» salen dobles.", "tap", Layout.STACK + UP))
 	var short := TacoQueue.to_start(s, k.plates.size() + 1)
 	var room := k.piles.filter(func(p: ChopPile) -> bool: return p.is_empty()).size()
 	var cooking := {}
@@ -177,11 +166,11 @@ static func _start(s: Shift) -> Array:
 		if not k.vaporera.open and not k.vaporera.can_open():
 			continue
 		if not k.vaporera.open:
-			out.append(_p("La %s está al vapor. Toca la tapa para abrir." % m, "tap", Layout.STEAMER + Vector3(0, 0.15, 0)))
+			out.append(_p("La %s está al vapor. Toca el plástico para destapar." % m, "tap", Layout.STEAMER + Vector3(0, Layout.STEAM_TOP, 0)))
 		else:
-			out.append(_p("Toca la %s para pasarla al tronco." % m, "tap", Layout.STEAMER + Vector3(-0.1 if m == "cabeza" else 0.1, 0.15, 0)))
+			out.append(_p("Toca la %s para pasarla al tronco." % m, "tap", Layout.STEAMER + Vector3(-0.10 if m == "cabeza" else 0.10, Layout.STEAM_TOP, 0.03)))
 	if k.vaporera.open and not steam:
-		out.append(_p("Tapa la vaporera, que se va el vapor.", "tap", Layout.LID_OPEN))
+		out.append(_p("Tapa la carne con el plástico, que se va el vapor.", "tap", Layout.LID_OPEN))
 	if k.trompo.low_flame and TacoQueue.wanted_taco(s, "pastor", "dorado") != null:
 		out.append(_p("Toca la lumbre del trompo para subirla.", "tap", Layout.TROMPO + Vector3(0.11, 0.33, -0.27)))
 	return out + tortilla

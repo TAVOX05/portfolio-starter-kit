@@ -5,7 +5,10 @@ extends Node3D
 const FOV_H := 90.0
 const TOP_EDGE := deg_to_rad(-13.0)
 const DRINK_TINT := {"refresco_cola": Color(0.10, 0.025, 0.012), "refresco_toronja": Color(0.90, 0.26, 0.18), "refresco_manzana": Color(0.80, 0.40, 0.03)}
-const BITS := 26            ## pedacitos por ración
+const BITS := 44            ## pedacitos por ración ya picada
+## Cómo queda cada carne bajo el machete: [cuánta es hebra y no trozo, tamaño, qué tan plana].
+## Visto en fotos de taquería: trozos y migajas revueltos, nunca cubitos iguales.
+const CUT := {"suadero": [0.40, 1.0, 0.9], "longaniza": [0.12, 0.82, 1.0], "tripa": [0.45, 0.95, 0.9], "cabeza": [0.70, 1.10, 0.9], "lengua": [0.22, 1.25, 0.8], "pastor": [0.78, 1.15, 0.7]}
 const PARTY_BULBS := [Color(1.0, 0.30, 0.62), Color(1.0, 0.72, 0.20), Color(1.0, 0.42, 0.40), Color(1.0, 0.86, 0.42)]
 const REFRESH := 0.08       ## el shader anima cada cuadro; la geometría se rehace a ~12 Hz
 
@@ -26,6 +29,7 @@ var _s := {}
 var _seats := {}
 var _t := 0.0
 var _clock := 0.0
+var _peel := 0.0                       ## 0 tapada con el plástico, 1 destapada
 var _chop_anim := 0.0
 var _chop_at := 0
 var _noise_flicker := FastNoiseLite.new()
@@ -69,8 +73,8 @@ func _mesh(id: String) -> Mesh:
 func _build_swarms() -> void:
 	var meat := MaterialLib.get_mat("M_carne")
 	var spec := {
-		"Suadero": [230, meat, true], "Longaniza": [70, meat, true], "Tripa": [130, meat, true], "Bit": [1300, meat, false],
-		"Cabeza": [14, meat, false], "Lengua": [10, meat, false],
+		"Suadero": [230, meat, true], "Longaniza": [70, meat, true], "Tripa": [130, meat, true], "Trozo": [1300, meat, false],
+		"Hebra": [1300, meat, false], "Cabeza": [18, meat, false], "Lengua": [6, meat, false],
 		"Cebolla": [900, MaterialLib.get_mat("M_cebolla"), false], "Cilantro": [900, MaterialLib.get_mat("M_cilantro"), false],
 		"PinaRebanada": [50, MaterialLib.get_mat("M_pina"), false], "Limon": [24, MaterialLib.get_mat("M_limon"), false],
 	}
@@ -95,7 +99,7 @@ func _tinted(id: String, tint: Color) -> StandardMaterial3D:
 
 func _place_props() -> void:
 	var at := {"Trompo": Layout.TROMPO, "TrompoBase": Layout.TROMPO, "Pina": Layout.TROMPO + Vector3(0, 0.545, 0), "QuemadorTrompo": Layout.TROMPO + Vector3(0, 0, -0.27),
-		"Vaporera": Layout.STEAMER, "Tapa": Layout.STEAMER + Vector3(0, 0.162, 0), "Tronco": Layout.BLOCK, "Comal": Layout.COMAL,
+		"Vaporera": Layout.STEAMER, "Plastico": Layout.STEAMER, "Tronco": Layout.BLOCK, "Comal": Layout.COMAL,
 		"Servilletero": Vector3(-0.62, 1.074, -0.80), "Tanque": Vector3(1.75, 0, -0.2),
 		"Foco": Vector3(0.10, 1.98, -0.36), "Perro": Vector3(-1.75, 0, -1.9), "Taxi": Vector3(0.6, -0.14, -5.2)}
 	for id: String in at:
@@ -130,12 +134,12 @@ func _place_props() -> void:
 	for i in 3:
 		_nodes["bottle%d" % i] = _clone("Refresco", Layout.PLATES[i])
 		(_nodes["bottle%d" % i] as Node3D).visible = false
-	_s["Tortilla"] = Swarm.create(_mesh("Tortilla"), 80, MaterialLib.get_mat("M_tortilla"), false)
+	_s["Tortilla"] = Swarm.create(_mesh("Tortilla"), 84, MaterialLib.get_mat("M_tortilla"), false)
 	add_child(_s["Tortilla"])
 	(_nodes["Machete"] as Node3D).position = Layout.BLOCK + Vector3(-0.02, 0.128, 0.19)
 	(_nodes["Lona"] as Node3D).visible = true
 	(_nodes["Perro"] as Node3D).rotation.y = -0.9
-	for id: String in ["Trompo", "Lona", "Fachada", "Asfalto", "Banqueta", "Cortinas", "PosteCables", "Ventanas"]:
+	for id: String in ["Trompo", "Lona", "Plastico", "Fachada", "Asfalto", "Banqueta", "Cortinas", "PosteCables", "Ventanas"]:
 		if id not in ["Trompo"]:
 			(_nodes[id] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -230,7 +234,7 @@ func _warm_up_steam() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1, 1)
 	quad.center_offset = Vector3(0, 0.5, 0)
-	for spec: Array in [["pot", Layout.POT + Vector3(0, 0.06, 0), Vector2(0.75, 0.62), 0.22], ["steam", Layout.STEAMER + Vector3(0, 0.15, 0), Vector2(0.55, 0.85), 0.0], ["block", Layout.BLOCK + Vector3(0, 0.12, 0), Vector2(0.42, 0.42), 0.0]]:
+	for spec: Array in [["pot", Layout.POT + Vector3(0, 0.06, 0), Vector2(0.75, 0.62), 0.22], ["steam", Layout.STEAMER + Vector3(0, 0.08, 0), Vector2(0.50, 0.80), 0.0], ["block", Layout.BLOCK + Vector3(0, 0.12, 0), Vector2(0.42, 0.42), 0.0]]:
 		var mi := MeshInstance3D.new()
 		mi.mesh = quad
 		mi.position = spec[1]
@@ -408,19 +412,26 @@ static func _look(meat: String, state: String) -> float:
 		"seca", "pasada": return 0.80
 	return 1.0
 
+## Un pedacito picado: trozo o hebra según la carne. Muchas migajas y pocos pedazos grandes.
+func _bit(meat: String, at: Vector3, yaw: Basis, size: float, done: float, n: int) -> void:
+	var cut: Array = CUT[meat]
+	var strand := _h(n + 13) < float(cut[0])
+	var big := size * float(cut[1]) * lerpf(0.50, 1.55, pow(_h(n + 4), 1.7))
+	var shape := Vector3(0.75 + 0.6 * _h(n + 8), float(cut[2]) * (0.8 + 0.5 * _h(n + 11)), 0.75 + 0.6 * _h(n + 15)) * big
+	(_s["Hebra" if strand else "Trozo"] as Swarm).put(yaw * _rot(n, 1.5 if strand else 2.4) * Basis.from_scale(shape), at, _state(meat, clampf(done + 0.10 * (_h(n + 17) - 0.5), 0.0, 1.0), 0.85, n))
+
 func _bits(kind: String, state: String, at: Vector3, n: int, size: float, r: float, seed_n: int, ratio := 0.5) -> void:
-	var sw := _s["Bit"] as Swarm
 	var done := _look(kind, state)
 	for i in n:
-		var s := seed_n * 31 + i
-		var rr := r * sqrt(_h(s + 1))
-		var a := TAU * _h(s + 2)
+		var s := seed_n * 31 + i * 3
+		# En girasol: revuelto pero sin dejar hoyos.
+		var rr := r * minf(1.0, sqrt((i + 0.5) / n) * (0.88 + 0.24 * _h(s + 1)))
+		var a := i * 2.39996 + seed_n + 0.5 * _h(s + 2)
 		var meat := kind
 		if kind == "campechano":
 			meat = "suadero" if _h(s + 7) < ratio else "longaniza"
-		var top := (1.0 - rr / maxf(r, 0.001)) * 0.016 * minf(1.5, n / 30.0)
-		var cut := Vector3(0.7 + 0.8 * _h(s + 4), 0.7 + 0.6 * _h(s + 8), 0.7 + 0.7 * _h(s + 11)) * size
-		sw.put(_rot(s, 2.4) * Basis.from_scale(cut), at + Vector3(cos(a) * rr, 0.004 + top * _h(s + 6), sin(a) * rr), _state(meat, done, 0.85, s))
+		var top := (1.0 - rr / maxf(r, 0.001)) * 0.024 * minf(1.5, n / 40.0)
+		_bit(meat, at + Vector3(cos(a) * rr, 0.003 + top * sqrt(_h(s + 6)), sin(a) * rr), Basis.IDENTITY, size, done, s)
 
 func _piles(k: Kitchen) -> void:
 	for i in k.piles.size():
@@ -428,7 +439,7 @@ func _piles(k: Kitchen) -> void:
 		if p.is_empty():
 			continue
 		var prog := 1.0 if p.is_chopped(k.chop_bonus()) else float(p.hits) / maxf(1.0, p.required_hits(k.chop_bonus()))
-		_bits(p.kind(), p.state, Layout.BLOCK + Layout.PILES[i], mini(p.left, 6) * BITS, lerpf(2.5, 1.05, prog), 0.036 + 0.0062 * mini(p.left, 6), 100 + i * 700, p.suadero_ratio())
+		_bits(p.kind(), p.state, Layout.BLOCK + Layout.PILES[i], int(minf(p.left, 6.0) * lerpf(11.0, BITS * 0.8, prog)), lerpf(2.4, 1.0, prog), 0.036 + 0.0062 * mini(p.left, 6), 100 + i * 700, p.suadero_ratio())
 
 func _tortillas(k: Kitchen) -> void:
 	var sw := _s["Tortilla"] as Swarm
@@ -465,18 +476,23 @@ func _plates(k: Kitchen) -> void:
 				for q in 2:
 					(_s["Limon"] as Swarm).put(_rot(q + pi, 0.6), plate_pos(pi) + Vector3(0.135, 0.030, -0.02 + 0.04 * q))
 
-## La carne va a lo largo de la tortilla, no en bola.
+## Alto del montoncito de carne en ese punto de la tortilla.
+static func _mound(x: float, z: float) -> float:
+	return 0.019 * maxf(0.0, 1.0 - pow(x / 0.031, 2.0) - pow(z / 0.052, 2.0))
+
+## La carne va en montón a lo largo de la tortilla y casi la tapa.
 func _line_bits(t: Taco, at: Vector3, yaw: Basis, s: int) -> void:
-	var sw := _s["Bit"] as Swarm
 	var done := _look(t.meat, t.state)
-	for i in BITS + 4:
+	for i in BITS:
 		var n := s + i * 3
 		var meat := t.meat
 		if meat == "campechano":
 			meat = "suadero" if _h(n + 7) < t.suadero_ratio else "longaniza"
-		var l := Vector3((_h(n) - 0.5) * 0.030, 0.010 * _h(n + 2), (_h(n + 1) - 0.5) * 0.090)
-		var size := (Vector3(1.9, 0.55, 1.5) if t.meat == "pastor" else Vector3.ONE * 1.15) * (0.8 + 0.5 * _h(n + 4))
-		sw.put(yaw * _rot(n, 2.0).scaled(size), at + yaw * l, _state(meat, done, 0.8, n))
+		var a := i * 2.39996 + s + 0.5 * _h(n + 1)
+		var r := sqrt((i + 0.5) / BITS) * (0.88 + 0.24 * _h(n))
+		var x := cos(a) * r * 0.026
+		var z := sin(a) * r * 0.047
+		_bit(meat, at + yaw * Vector3(x, 0.002 + _mound(x, z) * sqrt(_h(n + 2)), z), yaw, 1.15, done, n)
 
 func _sprinkle(t: Taco, at: Vector3, yaw: Basis, s: int) -> void:
 	for top in t.toppings:
@@ -487,7 +503,9 @@ func _sprinkle(t: Taco, at: Vector3, yaw: Basis, s: int) -> void:
 		var sw := _s["Cebolla" if top == "cebolla" else "Cilantro"] as Swarm
 		for i in 16:
 			var n := s + i * 5 + (400 if top == "cebolla" else 900)
-			sw.put(yaw * _rot(n, 2.6), at + yaw * Vector3((_h(n) - 0.5) * 0.034, 0.008 * _h(n + 2), (_h(n + 1) - 0.5) * 0.086))
+			var x := (_h(n) - 0.5) * 0.042
+			var z := (_h(n + 1) - 0.5) * 0.080
+			sw.put(yaw * _rot(n, 2.6), at + yaw * Vector3(x, _mound(x, z) - 0.006 + 0.005 * _h(n + 2), z))
 
 ## La botella que ya va en cada plato.
 func _bottles(k: Kitchen) -> void:
@@ -512,11 +530,36 @@ func _bowls() -> void:
 	for i in 12:
 		(_s["PinaRebanada"] as Swarm).put(_rot(i, 1.2), (Layout.BOWLS["pina"] as Vector3) + Vector3((_h(i) - 0.5) * 0.07, 0.045 + 0.003 * i, (_h(i + 4) - 0.5) * 0.07))
 		(_s["Limon"] as Swarm).put(_rot(i + 30, 2.6), (Layout.EXTRAS["limon"] as Vector3) + Vector3((_h(i + 8) - 0.5) * 0.085, 0.040 + 0.004 * i, (_h(i + 3) - 0.5) * 0.085))
-	if shift.kitchen.vaporera.open:
-		for i in 6:
-			(_s["Cabeza"] as Swarm).put(_rot(i, 0.5), Layout.STEAMER + Vector3(-0.09 + 0.05 * (_h(i) - 0.5), 0.125 + 0.006 * i, (_h(i + 3) - 0.5) * 0.20), _state("cabeza", 0.55, 0.6, i))
-		for i in 4:
-			(_s["Lengua"] as Swarm).put(_rot(i + 60, 0.3), Layout.STEAMER + Vector3(0.09, 0.125 + 0.010 * i, -0.08 + 0.05 * i), _state("lengua", 0.55, 0.5, i))
+	_steam_tray()
+
+## Cabeza deshebrada a la izquierda y lengua a la derecha: siempre se ven, tapadas o no.
+func _steam_tray() -> void:
+	if not ("cabeza" in shift.level["carnes"] or "lengua" in shift.level["carnes"]):
+		return
+	var at := Layout.STEAMER + Vector3(0, 0.052, 0)
+	for i in 10:
+		(_s["Cabeza"] as Swarm).put(_rot(i, 0.9), at + Vector3(-0.090 + 0.075 * (i % 3 - 1) * 0.8 + 0.02 * _h(i), 0.008 + 0.012 * _h(i + 7), -0.105 + 0.068 * (i / 3)), _state("cabeza", 0.42 + 0.2 * _h(i + 5), 0.7, i))
+	for i in 3:
+		(_s["Lengua"] as Swarm).put(Basis(Vector3.UP, 0.25 + 0.5 * (_h(i + 60) - 0.5)), at + Vector3(0.096, 0.020, -0.105 + 0.055 * i), _state("lengua", 0.50, 0.6, i))
+	# Encima, hasta el borde: cabeza deshebrada con su gordito y lengua en rebanadas.
+	for i in 205:
+		var n := 300 + i * 7
+		var x := fposmod(0.21 + i * 0.7548777, 1.0) - 0.5
+		var tongue := x > 0.02
+		if tongue and i % 3 == 0:
+			continue
+		var z := fposmod(0.37 + i * 0.5698403, 1.0) - 0.5
+		if tongue:
+			z = 0.5 - 0.66 * (z + 0.5)
+		var size := 1.3 + 1.7 * pow(_h(n + 4), 2.0)
+		var o := at + Vector3(x * 0.345, 0.018 + 0.030 * (1.0 - 2.4 * x * x - 1.6 * z * z) * sqrt(_h(n + 2)), z * 0.27)
+		var cut := Vector3(1.5, 0.75, 1.5) * size if tongue else Vector3.ONE * size
+		(_s["Hebra" if _h(n + 5) < (0.10 if tongue else 0.62) else "Trozo"] as Swarm).put(_rot(n, 1.0) * Basis.from_scale(cut), o, _state("lengua" if tongue else "cabeza", 0.40 + 0.22 * _h(n + 6), 0.8, n))
+	# Sobre el plástico se calientan unas tortillas; al destapar se van con él.
+	for i in 3:
+		var flat := Layout.STEAMER + Vector3([-0.055, 0.075, 0.035][i], 0.127 + 0.002 * i, [-0.055, -0.085, 0.010][i])
+		var away := Layout.LID_OPEN + Vector3(-0.02 + 0.02 * i, 0.030 + 0.005 * i, 0.0)
+		(_s["Tortilla"] as Swarm).put(Basis(Vector3.UP, i * 2.1).scaled(Vector3.ONE * 0.85), flat.lerp(away, _peel), Color(0.18, 0.0, 0, _h(i + 70)))
 
 func _pina_flight(k: Kitchen) -> void:
 	var fly := _nodes.get("fly") as MeshInstance3D
@@ -546,11 +589,15 @@ func _machete(dt: float) -> void:
 	m.position = hitp + Vector3(-0.115, 0.012 + 0.10 * absf(sin(_chop_anim * PI)), 0.0)
 	m.rotation = Vector3(0, 0.35, 0.30 * _chop_anim)
 
+## El plástico se pela hacia atrás y se queda hecho bola; al tapar, vuelve a tenderse.
 func _lid(k: Kitchen, dt: float) -> void:
-	var lid := _nodes["Tapa"] as Node3D
-	var goal := Layout.LID_OPEN if k.vaporera.open else Layout.STEAMER + Vector3(0, 0.162, 0)
-	lid.position = lid.position.lerp(goal, minf(1.0, dt * 9.0))
-	lid.rotation.x = lerpf(lid.rotation.x, 1.25 if k.vaporera.open else 0.0, minf(1.0, dt * 9.0))
+	var goal := 1.0 if k.vaporera.open else 0.0
+	if _peel != goal:
+		_t = 0.0                    # las tortillas de encima se mueven a cuadro completo
+	_peel = move_toward(_peel, goal, dt * 3.4)
+	var m := MaterialLib.get_mat("M_plastico_vapor") as ShaderMaterial
+	m.set_shader_parameter("abierto", smoothstep(0.0, 1.0, _peel))
+	m.set_shader_parameter("vaho", k.vaporera.humidity)
 
 # --- Clientes ------------------------------------------------------------------
 
@@ -558,7 +605,7 @@ func _on_arrived(c: Customer) -> void:
 	var used: Array = get_children().filter(func(q: Node) -> bool: return q is Person).map(func(q: Person) -> String: return q.who)
 	var pick: Array = Person.FOR_ARCH[c.archetype]
 	var free := pick.filter(func(w: String) -> bool: return w not in used)
-	if free.is_empty():      # antes que repetir ropa, que venga cualquiera de los demás
+	if free.is_empty() and c.archetype != "policia":      # antes que repetir ropa, que venga cualquiera de los demás
 		free = ["godin", "taxista", "antrero", "vecina", "antrera"].filter(func(w: String) -> bool: return w not in used)
 	var who := Person.create((free if not free.is_empty() else pick).pick_random())
 	add_child(who)

@@ -1,4 +1,4 @@
-"""Gente del puesto: el taquero y cinco clientes, con ropa, esqueleto y animaciones.
+"""Gente del puesto: el taquero, cinco clientes y una pareja de policías, con ropa, esqueleto y animaciones.
 Base: cuerpos, ropa, pelo y pieles de MakeHuman, que sus autores liberaron como CC0.
   blender -b --python tools/blender/build_people.py -- <carpeta data de MakeHuman> [quien ...]
 Escribe assets/models/gente_*.glb y assets/textures/gente/*.png"""
@@ -6,7 +6,7 @@ import bpy, bmesh, json, math, os, sys
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 A = sys.argv[sys.argv.index("--") + 1:]; D = A[0]; ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 MOD, TEX = f"{ROOT}/assets/models", f"{ROOT}/assets/textures/gente"; FPS = 30
 STEP, CYCLE = .29, 28 / 30        # medio paso (m) y ciclo (s): view/person.gd usa la misma velocidad, 2·STEP / (0.6·CYCLE)
@@ -21,7 +21,10 @@ WHO = {
     "antrero": dict(sex="male", age=0, mus=.25, wei=-.1, hei=.1, mix=(.45, .40, .15), cloth="male_casualsuit03", hair="short01", shoe="shoes06", skin=("young_lightskinned_male_diffuse3", "young_darkskinned_male_diffuse", .26), tint=(.95, .86, .80), brow=4),
     "vecina": dict(sex="female", age=.42, mus=0, wei=.42, hei=0.0, mix=(.40, .46, .14), cloth="female_casualsuit01", hair="ponytail01", shoe="shoes02", skin=("middleage_lightskinned_female_diffuse", "middleage_darkskinned_female_diffuse", .30), tint=(.93, .84, .78), brow=10),
     "antrera": dict(sex="female", age=0, mus=0, wei=0, hei=-.15, mix=(.45, .42, .13), cloth="female_elegantsuit01", hair="long01", shoe="shoes03", skin=("young_lightskinned_female_diffuse3", "young_darkskinned_female_diffuse", .26), tint=(.93, .83, .77), brow=11),
+    "poli": dict(sex="male", age=.35, mus=.15, wei=.50, hei=-.1, mix=(.38, .47, .15), cloth="male_casualsuit01", hair="short04", shoe="shoes03", skin=("old_lightskinned_male_diffuse2", "middleage_darkskinned_male_diffuse", .38), tint=(.90, .82, .77), brow=6),
+    "oficial": dict(sex="female", age=.22, mus=.1, wei=.15, hei=.05, mix=(.40, .46, .14), cloth="male_casualsuit01", hair="ponytail01", shoe="shoes03", skin=("young_lightskinned_female_diffuse3", "middleage_darkskinned_female_diffuse", .36), tint=(.92, .83, .77), brow=10),
 }
+COPS = ("poli", "oficial"); FONT = "PassionOne-Bold.woff2"
 
 FACE = {"mouth-corner-puller": .55, "eyebrows-left-inner-up": .55, "eyebrows-right-inner-up": .55, "eyebrows-left-up": .25, "eyebrows-right-up": .25}
 def B(v): v = np.asarray(v); return np.stack([v[..., 0], -v[..., 2], v[..., 1]], -1) * .1      # MakeHuman (dm, Y arriba) -> Blender (m, Z arriba)
@@ -134,26 +137,44 @@ def paint(who, p):
         x = np.where(mask[..., None], g * np.array([1.35, .30, .50]), x)
     if who == "godin": x = np.where((x[..., 2:] > x[..., :1] * 1.22) & ((np.arange(w)[None, :, None] < 670) | (np.arange(w)[None, :, None] > 1430)), (x.mean(2, keepdims=True) * 2.0) ** .9 * np.array([.62, .78, 1.0]), x)
     if who == "antrera": x = np.where(x[..., :1] > x[..., 1:2] * 1.12, x.mean(2, keepdims=True) * np.array([2.1, 1.45, .55]) + np.array([.10, .06, .0]), x)
+    if who in COPS: x = x.mean(2, keepdims=True) * np.array([.24, .30, .47])      # azul marino, parejo de camisa y pantalón
     if who == "antrero": x = x * np.array([.72, .80, 1.1])
     if ao is not None: x = x * (.35 + .65 * np.asarray(ao).astype(float)[..., None] / 255)
-    Image.fromarray((x.clip(0, 1) * 255).astype("uint8")).resize((N, N), Image.LANCZOS).save(f"{TEX}/{who}_ropa.png")
-    Image.open(cd + "_normal.png").convert("RGB").resize((N // 2, N // 2), Image.LANCZOS).save(f"{TEX}/{who}_ropa_n.png")
+    Image.fromarray((x.clip(0, 1) * 255).astype("uint8")).resize((N, N), Image.LANCZOS).save(f"{TEX}/{ropa_de(who)}_ropa.png")
+    Image.open(cd + "_normal.png").convert("RGB").resize((N // 2, N // 2), Image.LANCZOS).save(f"{TEX}/{ropa_de(who)}_ropa_n.png")
     # pelo a la izquierda, ceja y pestaña a la derecha
-    h = Image.new("RGBA", (768, 512), (14, 10, 9, 0)); hd = f"{D}/hair/{p['hair']}/"; f = [x for x in os.listdir(hd) if x.endswith("diffuse.png")][0]
+    h = Image.new("RGBA", (AW(who), 512), (14, 10, 9, 0)); hd = f"{D}/hair/{p['hair']}/"; f = [x for x in os.listdir(hd) if x.endswith("diffuse.png")][0]
     for im2, box in ((Image.open(hd + f), (0, 0, 512, 512)), (Image.open(f"{D}/eyebrows/eyebrow{p['brow']:03d}/eyebrow{p['brow']:03d}.png"), (512, 0, 768, 256)), (Image.open(f"{D}/eyelashes/eyelashes01/eyelashes01.png"), (512, 256, 768, 512))):
         y = np.asarray(im2.convert("RGBA").resize((box[2] - box[0], box[3] - box[1]), Image.LANCZOS)).astype(float); lum = y[..., :3].mean(2, keepdims=True); grey = .30 if who in ("taxista",) else 0
         col = lum / max(1, np.percentile(lum[y[..., 3] > 128], 95)) * np.array([64, 48, 40]) * (1 + grey) + grey * 40
         h.paste(Image.fromarray(np.concatenate([col, y[..., 3:]], 2).clip(0, 255).astype("uint8"), "RGBA"), box[:2])
+    if who in COPS: uniform(h)
     h.save(f"{TEX}/{who}_pelo.png")
+def ropa_de(who): return "poli" if who in COPS else who       # el uniforme es el mismo: una sola textura
+def AW(who): return 1280 if who in COPS else 768      # a los polis se les agrega gorra y chaleco en el mismo lienzo: ni un dibujo más
+FRONT, BACK, CAP = (768, 0, 1024, 256), (1024, 0, 1280, 256), (768, 256, 1024, 512)
+def uniform(h):
+    """Chaleco y gorra genéricos: dicen POLICÍA y traen una estrella; no copian el escudo de nadie."""
+    d = ImageDraw.Draw(h); rng = np.random.default_rng(3); font = lambda s: ImageFont.truetype(f"{ROOT}/assets/fonts/{FONT}", s)
+    d.rectangle((768, 0, 1280, 512), fill=(17, 19, 25, 255)); d.rectangle(CAP, fill=(19, 25, 42, 255))
+    def star(cx, cy, r, col): d.polygon([(cx + r * (1 if i % 2 == 0 else .45) * math.sin(math.pi * i / 5), cy - r * (1 if i % 2 == 0 else .45) * math.cos(math.pi * i / 5)) for i in range(10)], fill=col)
+    for (x, y, _, _), size in ((FRONT, 38), (BACK, 52)):
+        cx = x + 128
+        for k in range(5): d.line((x + 20, y + 118 + k * 26, x + 236, y + 118 + k * 26), fill=(32, 35, 44, 255), width=7)      # cintas del chaleco
+        d.rectangle((cx - 100, y + 44, cx + 100, y + 104), fill=(12, 13, 18, 255)); d.text((cx, y + 74), "POLICÍA", font=font(size), fill=(226, 228, 232, 255), anchor="mm")
+    x, y = FRONT[:2]; d.line((x + 128, y, x + 128, y + 42), fill=(40, 43, 52, 255), width=5)
+    for bx in (34, 170): d.rounded_rectangle((x + bx, y + 158, x + bx + 54, y + 226), 6, fill=(25, 28, 36, 255), outline=(44, 48, 58, 255), width=3)
+    cx, cy = CAP[0] + 128, CAP[1] + 122; d.ellipse((cx - 25, cy - 25, cx + 25, cy + 25), fill=(168, 138, 62, 255)); star(cx, cy, 21, (236, 214, 150, 255))
+    a = np.asarray(h).astype(float).copy(); a[:, 768:, :3] *= rng.uniform(.86, 1.12, (512, 512, 1)); h.paste(Image.fromarray(a.clip(0, 255).astype("uint8"), "RGBA"))
 HB, BB, LB = (0, 0, 512, 512), (512, 0, 768, 256), (512, 256, 768, 512)
-def hair_uv(r, u): return [((r[0] + x * (r[2] - r[0])) / 768, 1 - (r[1] + (1 - y) * (r[3] - r[1])) / 512) for x, y in u]
+def hair_uv(r, u, w=768): return [((r[0] + x * (r[2] - r[0])) / w, 1 - (r[1] + (1 - y) * (r[3] - r[1])) / 512) for x, y in u]
 
 # ------------------------------------------------------------------ persona
 def build(who):
     p = WHO[who]; bpy.ops.wm.read_factory_settings(use_empty=True); paint(who, p)
     v = shape(p); names, W = bone_weights(); parts = []
     joint = lambda n: B(v[RIG["joints"][n]].mean(0))
-    skinp, ropa, pelo = f"M_gente_{who}_piel", f"M_gente_{who}_ropa", f"M_gente_{who}_pelo"
+    skinp, ropa, pelo = f"M_gente_{who}_piel", f"M_gente_{ropa_de(who)}_ropa", f"M_gente_{who}_pelo"
     dele = set(); floor = 1e9
     def wear(kind, name, mat, uvf, off=0.0, cut=None):
         nonlocal floor
@@ -162,8 +183,8 @@ def build(who):
         o = mesh(name, c, F, [uvf(u) for u in U], mat, ww, names); parts.append(o); return o
     cloth = wear("clothes", p["cloth"], ropa, lambda u: u)
     if p["shoe"]: wear("clothes", p["shoe"], skinp, lambda u: into(SHOE, u))
-    keep_head = set(dele); hair = wear("hair", p["hair"], pelo, lambda u: hair_uv(HB, u)); dele = keep_head
-    wear("eyebrows", f"eyebrow{p['brow']:03d}", pelo, lambda u: hair_uv(BB, u)); wear("eyelashes", "eyelashes01", pelo, lambda u: hair_uv(LB, u)); wear("eyes", "low-poly", skinp, lambda u: into(EYE, u)); dele = keep_head
+    keep_head = set(dele); hair = wear("hair", p["hair"], pelo, lambda u: hair_uv(HB, u, AW(who))); dele = keep_head
+    wear("eyebrows", f"eyebrow{p['brow']:03d}", pelo, lambda u: hair_uv(BB, u, AW(who))); wear("eyelashes", "eyelashes01", pelo, lambda u: hair_uv(LB, u, AW(who))); wear("eyes", "low-poly", skinp, lambda u: into(EYE, u)); dele = keep_head
     # cuerpo sin lo que tapa la ropa
     F, U = [], []
     for f, u, g in zip(BASE["fvert"], BASE["fuvs"], BASE["group"]):
@@ -176,6 +197,7 @@ def build(who):
             if q[2] > top - .27: g.add([i], 1.0, "REPLACE")
         m = body.modifiers.new("d", "DECIMATE"); m.ratio = .55; m.vertex_group = "aligera"
     if who == "taquero": extras_taquero(v, W, names, cloth, body, parts)
+    if who in COPS: extras_poli(v, W, names, cloth, hair, pelo, parts)
     # esqueleto
     arm = bpy.data.objects.new("Esqueleto", bpy.data.armatures.new("Esqueleto")); bpy.context.collection.objects.link(arm); bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode="EDIT")
     for n, d in RIG["bones"].items():
@@ -252,8 +274,12 @@ def extras_taquero(v, W, names, cloth, body, parts):
             t = i / 12; x = a.x + (s * .062 - a.x) * t; yy = a.y + t * (.055 - a.y); hit = tr.ray_cast(Vector((x, yy, top)), Vector((0, 0, -1)))[0]; hf = tr.ray_cast(Vector((x, -1, a.z + .16 * t)), Vector((0, 1, 0)))[0]
             pts.append(Vector((x, min(yy, hf.y - .006) if hf and t < .55 else yy, (hit.z + .006) if hit and t >= .55 else a.z + .16 * t)))
         ribbon(pts, .010, lambda q: (1, 0, 0))
-    # Gorra: casquete ajustado a la cabeza y visera curva
-    hb = B(v[:13380]); hd = hb[hb[:, 2] > top - .115]; cx, cy = 0, (hd[:, 1].min() + hd[:, 1].max()) / 2; rx, ry = np.abs(hd[:, 0]).max() + .010, (hd[:, 1].max() - hd[:, 1].min()) / 2 + .012; z0 = top - .070; co, F = [], []
+    gorra(v, names, "M_gorra", lambda c: (c[0] * 3 + .5, c[1] * 3 + c[2] * 3), parts)
+    bigote(v, names, fb, parts)
+
+def gorra(v, names, mat, uv, parts):
+    """Casquete ajustado a la cabeza y visera curva."""
+    top = B(v[:13380])[:, 2].max(); hb = B(v[:13380]); hd = hb[hb[:, 2] > top - .115]; cx, cy = 0, (hd[:, 1].min() + hd[:, 1].max()) / 2; rx, ry = np.abs(hd[:, 0]).max() + .010, (hd[:, 1].max() - hd[:, 1].min()) / 2 + .012; z0 = top - .070; co, F = [], []
     P, Q = 28, 9
     for q in range(Q):
         a = q / (Q - 1) * math.pi / 2; k = math.cos(a) ** .62 if q < Q - 1 else .02
@@ -264,8 +290,44 @@ def extras_taquero(v, W, names, cloth, body, parts):
         for i in range(K): t = -math.pi / 2 + (i / (K - 1) - .5) * 2.1; u = j / (J - 1); g = math.cos((i / (K - 1) - .5) * math.pi) ** .6; co.append((cx + rx * math.cos(t) * (1 + .04 * u), cy + ry * math.sin(t) - .072 * u * g, z0 + .016 * math.sin(t) + .004 - .020 * u * g - .012 * u * abs(math.cos(t)) ** 2))
     F += [[n0 + j * K + i, n0 + (j + 1) * K + i, n0 + (j + 1) * K + i + 1, n0 + j * K + i + 1] for j in range(J - 1) for i in range(K - 1)]
     WH = np.zeros((len(co), len(names))); WH[:, names.index("head")] = 1
-    o = mesh("Gorra", co, F, [[(co[i][0] * 3 + .5, co[i][1] * 3 + co[i][2] * 3) for i in f] for f in F], "M_gorra", WH, names); m = o.modifiers.new("s", "SOLIDIFY"); m.thickness = .0025; parts.append(o)
-    # Bigote pegado al labio
+    o = mesh("Gorra", co, F, [[uv(co[i]) for i in f] for f in F], mat, WH, names); m = o.modifiers.new("s", "SOLIDIFY"); m.thickness = .0025; parts.append(o)
+    return cx, cy, rx, ry, z0
+
+def extras_poli(v, W, names, cloth, hair, mat, parts):
+    """Gorra, chaleco sobre la camisa y cola de caballo que no atraviesa la gorra."""
+    top = B(v[:13380])[:, 2].max(); at = lambda r, a, b: ((r[0] + a * (r[2] - r[0])) / 1280, 1 - (r[1] + b * (r[3] - r[1])) / 512)
+    cx, cy, rx, ry, z0 = gorra(v, names, mat, lambda c: at(CAP, min(.98, max(.02, .5 + c[0] * 4.2)), min(.98, max(.02, (top + .03 - c[2]) * 5.4))), parts)
+    for q in hair.data.vertices:
+        c = q.co; k = max(0, min(1, (c.z - z0 + .012) / .012)); d = math.hypot((c.x - cx) / rx, (c.y - cy) / ry); h = max(0, (c.z - z0) / .082)
+        lim = .90 * math.sqrt(max(.0, 1 - min(1, h) ** 2)); f = min(1, lim / d) if d > 1e-6 else 1
+        c.x += (cx + (c.x - cx) * f - c.x) * k; c.y += (cy + (c.y - cy) * f - c.y) * k; c.z = min(c.z, z0 + .070) if k > 0 else c.z
+    me = cloth.data; me.update(); torso = [names.index(n) for n in names if n.startswith(("spine", "clavicle", "neck", "pelvis"))]
+    gn = {g.index: names.index(g.name) for g in cloth.vertex_groups}; share = [sum(g.weight for g in q.groups if gn[g.group] in torso) for q in me.vertices]
+    lo, hi = top - .72, top - .285; ok = lambda i: share[i] > .55 and lo < me.vertices[i].co.z < hi and abs(me.vertices[i].co.x) < .185
+    F = [list(p.vertices) for p in me.polygons if all(ok(i) for i in p.vertices)]; used = sorted({i for f in F for i in f}); inv = {i: k for k, i in enumerate(used)}
+    nr = [me.vertices[i].normal.copy() for i in used]; co = [me.vertices[i].co + n * .013 for i, n in zip(used, nr)]
+    edges = {}                                          # orilla pareja, como costura y no como tijeretazo
+    for f in F:
+        for a, b in zip(f, f[1:] + f[:1]): k = (min(a, b), max(a, b)); edges[k] = edges.get(k, 0) + 1
+    rim = {}
+    for (a, b), n in edges.items():
+        if n == 1: rim.setdefault(inv[a], []).append(inv[b]); rim.setdefault(inv[b], []).append(inv[a])
+    for _ in range(14): new = {i: co[i] * .4 + sum((co[j] for j in q), Vector()) * (.6 / len(q)) for i, q in rim.items()}; [co.__setitem__(i, q) for i, q in new.items()]
+    co = [tuple(q) for q in co]; xs = max(abs(c[0]) for c in co); zs = [c[2] for c in co]
+    def uvf(f):
+        r = FRONT if sum(nr[i].y for i in f) < 0 else BACK; s = 1 if r is FRONT else -1
+        return [at(r, .5 + s * .47 * co[i][0] / xs, .03 + .94 * (max(zs) - co[i][2]) / (max(zs) - min(zs))) for i in f]
+    F = [[inv[i] for i in f] for f in F]; WC = np.zeros((len(co), len(names)))
+    for k, i in enumerate(used):
+        for g in me.vertices[i].groups: WC[k, gn[g.group]] = g.weight
+    o = mesh("Chaleco", co, F, [uvf(f) for f in F], mat, WC, names); d = o.modifiers.new("d", "DECIMATE"); d.ratio = .30; m = o.modifiers.new("s", "SOLIDIFY"); m.thickness = .010; m.offset = -1; m.use_rim_only = True; parts.append(o)
+    # La camisa que tapa el chaleco no se ve: fuera. Y al resto le sobran polígonos.
+    edge = [me.vertices[used[i]].co.copy() for i in rim]; deep = {i for i in used if min((me.vertices[i].co - q).length for q in edge) > .045}
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(q.index in deep for q in f.verts)], context="FACES"); bm.to_mesh(me); bm.free()
+    cloth.modifiers.new("d", "DECIMATE").ratio = .5
+
+def bigote(v, names, fb, parts):
+    """Bigote pegado al labio."""
     lp = lip_point(v, 0); co, F = [], []; K, J = 21, 6
     for j in range(J):
         for i in range(K):

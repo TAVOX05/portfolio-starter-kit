@@ -19,8 +19,9 @@ func _initialize() -> void:
 
 func _process(_dt: float) -> bool:
 	if main.curtain.visible:
-		if Time.get_ticks_msec() < (75000 if "toma" in str(_todo) or "inicio" in _todo or "perro" in str(_todo) else 25000):
+		if Time.get_ticks_msec() < 55000:      # sin GPU los pipelines tardan: sin esperarlos, la comida sale negra
 			main._calm = 0.0
+			main._warm = minf(main._warm, 5.0)
 		return false
 	if _now != "":
 		_settle += 1
@@ -170,6 +171,9 @@ func _stage(id: String) -> void:
 			s.kitchen.comal[0].t = 30.0
 			s.kitchen.comal[2].t = s.kitchen.tortilla_burn - 1.5
 			s.kitchen.comal[3].t = s.kitchen.tortilla_burn - 2.5
+		"destapada":
+			s.kitchen.vaporera.open = true
+			main.view._lid(s.kitchen, 1.0)
 		"ultima":
 			main.hud._event.visible = false
 			main.result.ask_encore(s)

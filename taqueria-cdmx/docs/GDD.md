@@ -16,7 +16,7 @@ El juego comprime el tiempo: una tripa real tarda de 12 a 15 minutos en dorarse 
 | **Suadero** | Choricera (cazo con bola al centro) | 5.0 a 11.5 s: jugoso y sellado | Dejarlo hasta que se seca (después de 11.5 s) | Confitar en manteca y sellar en la orilla solo lo que se va a picar |
 | **Longaniza** | Choricera | 7.5 a 13.0 s: tronada por fuera, jugosa por dentro | Sacarla antes de tiempo: se deshace en el tronco | Suelta su grasa roja y sazona la manteca donde va el suadero |
 | **Campechano** | Tronco (suadero y longaniza picados juntos) | Mitad y mitad, con tolerancia de ±18 puntos | «Este campechano trae pura longaniza» | Picar las dos carnes en el mismo montón para que se mezclen |
-| **Cabeza** | Vaporera | Caliente y húmeda, con la tapa puesta | Dejar la tapa abierta: se va el vapor y se enfría | Destapar y servir lo de varios tacos: la tapa cae sola antes de que se reseque |
+| **Cabeza** | Vaporera | Caliente y húmeda, bajo su plástico | Dejarla destapada: se va el vapor y se enfría | Destapar y servir lo de varios tacos: el plástico se tapa solo antes de que se reseque |
 | **Lengua** | Vaporera | Suave, sin orilla seca | Hacer esperar a quien vino solo por ella | Es la que mejor paga: sacarla en cuanto la piden |
 | **Tripa** | Choricera | **Suave** 6.0 a 10.5 s; **bien dorada** 14.0 a 18.5 s | Antes de 6 s está chiclosa y se tira; pasando 20.5 s es carbón | Dorar en tandas chicas y guiarse por el sonido: cuando truena agudo, ya está |
 
@@ -26,7 +26,7 @@ Entre suave y dorada hay un hueco (10.5 a 14.0 s) donde la tripa no le sirve a n
 
 - **Trompo.** Piña con penacho arriba, quemador vertical atrás. Doce caras que se doran por separado mientras gira.
 - **Choricera.** Cazo ancho con la bola al centro y la manteca hirviendo en el canal. Ahí conviven suadero, longaniza y tripa.
-- **Vaporera.** Cabeza y lengua, siempre tapada.
+- **Vaporera.** Charola de acero con el fondo perforado, llena hasta el borde de cabeza y lengua. No lleva tapa: la cubre un plástico transparente, arrugado, con unas tortillas calentándose encima. Al destapar se pela hacia atrás.
 - **Tronco.** Rodaja de madera con el machete y tres montones a la vez.
 - **Comal y montón de tortillas.** Fría se rompe (menos de 2.2 s), pasada truena (más de 11 s).
 - **Barra.** Cebolla picada, cilantro, limones, verde cruda, roja asada y de árbol. Los platos son de plástico y llevan su bolsa.
@@ -37,7 +37,7 @@ Con todo es cebolla y cilantro; existe «pura cebolla», «puro cilantro» y «s
 
 ### Riesgos y folklore de banqueta
 
-La ráfaga que llega junta, el cliente que cambia a medio corte, el conteo de memoria («¿Cuántos fueron, güero?»), la lluvia y la lona, el tanque en reserva, la verificación, el perro que ronda el tronco y el apagón. Los públicos cambian con la hora: godínez en la tarde, crudos el domingo, salida del antro de madrugada.
+La ráfaga que llega junta, el cliente que cambia a medio corte, el conteo de memoria («¿Cuántos fueron, güero?»), la lluvia y la lona, el tanque en reserva, la verificación, el perro que ronda el tronco y el apagón. Los públicos cambian con la hora: godínez en la tarde, crudos el domingo, salida del antro de madrugada. A toda hora puede caer una pareja de policías en su rondín: uniforme genérico, sin escudo de ninguna corporación, y a lo más una pareja a la vez.
 
 Quedan fuera a propósito la extorsión y la alerta sísmica: no dan una mecánica que valga lo que costaría tratarlas a la ligera.
 
@@ -46,7 +46,8 @@ Quedan fuera a propósito la extorsión y la alerta sísmica: no dan una mecáni
 - Tripa, término y tiempos: [Gran Receta](https://granreceta.com/tacos-de-tripa), [Chilango](https://www.chilango.com/comida-y-tragos/mejores-tacos-de-tripa-en-la-cdmx), [El Economista](https://www.eleconomista.com.mx/bistronomie/receta-tacos-tripa-secreto-limpieza-lograr-dorado-perfecto-20260413-808319.html), [Animal Gourmet](https://www.animalgourmet.com/2018/11/14/como-reconocer-unas-tripas-bien-cocinadas)
 - Suadero y choricera: [Grupo Animal](https://grupoanimal.mx/gastronomia/recetas/como-preparar-suadero-como-taqueros), [Chilango](https://www.chilango.com/comida/mejores-tacos-de-suadero-de-la-cdmx/)
 - Pastor y trompo: [Milenio](https://www.milenio.com/estilo/gastronomia/sabes-cuantos-kilos-de-carne-tiene-un-trompo-de-tacos-al-pastor), [El Universal](https://www.eluniversal.com.mx/menu/como-nacieron-los-tacos-al-pastor-orgullo-gastronomico-mexicano/)
-- Cabeza: [Chilango](https://www.chilango.com/comida-y-tragos/los-mejores-tacos-de-cabeza-en-la-cdmx/)
+- Cabeza: [Chilango](https://www.chilango.com/comida-y-tragos/los-mejores-tacos-de-cabeza-en-la-cdmx/). El plástico y la charola perforada: [Animal Gourmet](https://www.animalgourmet.com/2014/01/31/la-taqueria-de-los-hermanos-luna-unos-de-cabeza-por-favor), [Larousse Cocina](https://laroussecocina.mx/palabra/tacos-de-cabeza-de-res) y una foto de un puesto de Iztapalapa que mandó el autor del juego
+- Carne picada: fotos de tacos de Open Images y [Tourme](https://www.tourme.app/mx/blog/tacos-de-suadero-mexico-city-guide)
 - Jornada del taquero: [Posta](https://www.posta.com.mx/cdmx/video-lo-que-nadie-ve-de-los-taqueros-en-cdmx-desde-armar-el-trompo-hasta-atender-a-los-clientes/v-vl2238666). Taquero y chalán: [Eater](https://www.eater.com/2016/3/21/11150664/mexico-city-taco-stand-how-order). Platos con bolsa: [tesis UNAM](https://ru.dgb.unam.mx/server/api/core/bitstreams/ebad8a4e-0acb-43bb-b97e-bcb637c9fd9f/content)
 - Precios 2026: [Sabor Ciudad](https://saborciudad.com/guia/cuanto-cuesta-un-taco). Costos y merma: [Parrot](https://parrotsoftware.com.mx/blog/negocio-de-tacos), [Repos](https://repos.mx/contenido/costo-de-una-orden-de-tacos)
 - Permisos y vía pública: [Chilango](https://www.chilango.com/noticias/vender-en-la-calle-sin-permiso/), [El Economista](http://www.eleconomista.com.mx/bistronomie/3-000-20-000-pesos-disputa-puestos-comida-callejera-cdmx-20261021-839575.html)
@@ -85,7 +86,7 @@ Todo se juega con toques. Cada toque sabe a qué plato va: usa los pedidos pendi
 | Echar carne | Tocar la charola: cae la tanda que piden los clientes | Enfriar la manteca |
 | Sacar carne | Tocarla cuando ya está: brinca al tronco. También se arrastra | Sacarla fuera de la ventana |
 | Picar | Tocar el montón, un golpe cada 0.15 a 0.9 s | Aporrear lo vuelve puré |
-| Tortillas | Tocar el montón: salen al comal todas las que faltan. Sostener saca una con copia | Olvidada se quema: ya no sirve y hay que tirarla |
+| Tortillas | Tocar el montón: salen al comal justo las del pedido que sigue, dobles si va con copia. Otro toque, las del siguiente; si ya están todas, no sale ninguna | Olvidada se quema: ya no sirve y hay que tirarla |
 | Emplatar | Tocar una tortilla caliente: van al plato de su cliente | Plato lleno |
 | Servir carne | Tocar el montón ya picado: llena los tacos que la esperan | Falta tortilla |
 | Rebanar pastor | Tocar el trompo dorado, o deslizar hacia abajo | Tajo antes de dorar |
@@ -94,7 +95,9 @@ Todo se juega con toques. Cada toque sabe a qué plato va: usa los pedidos pendi
 | Entregar | Tocar el plato completo o al cliente | Falta algo |
 | Tirar | Tocar un montón frío o carne quemada, o arrastrar a la basura | Cuesta lo que vale |
 
-**Puntos de ayuda.** Tres puntos numerados marcan lo que sigue: el 1, en verde, es el toque de este momento; el 2 y el 3 adelantan los que vienen. Abajo sale la instrucción del 1. Vienen prendidos y se apagan en la pausa. La raya de color bajo cada plato dice de qué cliente es. `ui/coach.gd` decide los puntos y `tests/follow.gd` comprueba que tocando solo el 1 se termina cada día.
+**Puntos de ayuda.** Tres puntos numerados marcan lo que sigue: el 1, en verde, es el toque de este momento; el 2 y el 3 adelantan los que vienen. Abajo sale la instrucción del 1. Vienen prendidos y se apagan en la pausa. `ui/coach.gd` decide los puntos y `tests/follow.gd` comprueba que tocando solo el 1 se termina cada día.
+
+**Avance del pedido.** Abajo de cada plato, una barra con el color de su cliente: cuántos tacos van, un tramo por taco que se llena con la tortilla, la carne y la verdura, y un punto por cada salsa, limón o refresco. Completo se pone verde y dice «¡Listo! Tócalo». Lo calcula `TacoQueue.progress`.
 
 **Refrescos.** Desde el día 2, unos cuatro de cada diez clientes piden de cola, toronja o manzana. Suman $22 al pedido, también multiplicados. El Chalán los sirve solo.
 
@@ -110,10 +113,10 @@ Cada dedo lleva su propio gesto: se puede picar con una mano mientras la otra ar
 
 | Día | Turno | Dura | Nuevo | Pedido visible | Anillos de cocción | Llega cliente cada | Paciencia | Máx. tacos | Estrellas |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 Martes flojo | Noche | 100 s | Suadero, longaniza | Siempre | Completos | 19 s | +30 % | 3 | $500, $1,400 y $2,200 |
-| 2 Miércoles de campechano | Tarde | 120 s | Campechano y refrescos | 15 s | Completos | 18 s | +30 % | 4 | $800, $1,800 y $3,000 |
-| 3 Jueves de trompo | Tarde | 140 s | Pastor | 10 s | Completos | 17 s | +50 % | 5 | $1,000, $2,800 y $4,800 |
-| 4 Viernes de quincena | Noche | 160 s | Tripa | 8 s | Al 70 % | 17 s | +60 % | 5 | $1,300, $4,000 y $8,000 |
+| 1 Martes flojo | Noche | 100 s | Suadero, longaniza | Siempre | Completos | 19 s | +30 % | 3 | $600, $1,700 y $2,700 |
+| 2 Miércoles de campechano | Tarde | 120 s | Campechano y refrescos | 15 s | Completos | 18 s | +30 % | 4 | $900, $2,100 y $3,500 |
+| 3 Jueves de trompo | Tarde | 140 s | Pastor | 10 s | Completos | 17 s | +50 % | 5 | $1,100, $3,300 y $6,500 |
+| 4 Viernes de quincena | Noche | 160 s | Tripa | 8 s | Al 70 % | 17 s | +60 % | 5 | $1,300, $4,400 y $9,000 |
 | 5 Domingo de crudos | Mañana | 170 s | Cabeza | 7 s | Al 50 % | 17 s | +65 % | 5 | $1,400, $4,500 y $8,500 |
 | 6 Salida del antro | Madrugada | 180 s | Lengua | 6 s | Al 35 % | 17 s | +85 % | 6 | $1,700, $6,000 y $12,500 |
 | 7 en adelante | Rota | 180 s | Todas | 6 s | Al 35 % | Baja 0.25 s por día, hasta 10.5 s | +85 % | 6 | Suben 5 % por día |
@@ -139,7 +142,7 @@ La cocción también se lee en la comida: el color, el humo y el chisporroteo.
 | ¡Ahí viene la camioneta! | Aviso de 8 s | Guardar todo: ocho toques en el letrero | 5 s sin manos y el combo vuelve a x1 |
 | Apagón | 18 s a oscuras | Cocinar de oído | Tanda quemada |
 
-Librar un evento da un bono de $60 por el combo que traigas. Durante la Fiesta no cae ninguno.
+Librar un evento da un bono de $60 por el combo que traigas. Durante la Fiesta no cae ninguno. El perro, además, espera 8 s después de que se acaba y no llega con el medidor arriba de 85 %.
 
 ### El perro
 
@@ -203,17 +206,17 @@ Tres jugadores artificiales usan las mismas acciones que los dedos. 12 carreras 
 
 | Jugador | Cómo juega | Estrellas por día | Día 1 | Día 4 | Día 8 | Regado el día 8 | Mejoras al final |
 |---|---|---|---|---|---|---|---|
-| Machacador | Toca 6 veces por segundo sin mirar | 0.0 a 0.0 | $0 | $0 | $4 | $198 | 0.0 de 11 |
-| Aprendiz | Falla la tripa por más de 1 s y olvida verduras | 0.8 a 1.2 | $981 | $2,163 | $3,006 | $725 | 2.9 de 11 |
-| Maestro | 3 acciones por segundo, lee la carne | 1.9 a 2.5 | $1,824 | $7,560 | $9,926 | $334 | 5.5 de 11 |
+| Machacador | Toca 6 veces por segundo sin mirar | 0.0 a 0.0 | $0 | $1 | $0 | $198 | 0.0 de 11 |
+| Aprendiz | Falla la tripa por más de 1 s y olvida verduras | 0.8 a 1.3 | $1,275 | $3,380 | $3,247 | $775 | 3.4 de 11 |
+| Maestro | 3 acciones por segundo, lee la carne | 2.0 a 2.3 | $2,206 | $7,984 | $10,474 | $714 | 5.5 de 11 |
 
-El aprendiz se quedó sin estrella en 11 de 96 turnos: ya se puede perder un día, y repetirlo no cuesta. En la 0.6 el maestro sacaba $4,745 el día 1 y compraba varias mejoras de golpe. Falta contrastarlo con personas: un robot no se distrae.
+El aprendiz se quedó sin estrella en 8 de 96 turnos: ya se puede perder un día, y repetirlo no cuesta. En la 0.8 ya no se desperdician tortillas y se gana más los primeros días; por eso subieron las metas de los días 1 a 4. En la 0.6 el maestro sacaba $4,745 el día 1 y compraba varias mejoras de golpe. Falta contrastarlo con personas: un robot no se distrae.
 
 ## 3. Pipeline Gráfico Fotorrealista
 
 ### Materiales
 
-Todo es PBR metálico-rugoso con albedo, normal y ORM (oclusión en R, rugosidad en G, metálico en B). El acero, el asfalto, la banqueta, la pared y la tela usan materiales CC0 de ambientCG; carne, trompo, tortilla, salsa, madera, lona y lámina son procedurales. Siete shaders propios:
+Todo es PBR metálico-rugoso con albedo, normal y ORM (oclusión en R, rugosidad en G, metálico en B). El acero, el asfalto, la banqueta, la pared y la tela usan materiales CC0 de ambientCG; carne, trompo, tortilla, salsa, madera, lona y lámina son procedurales. Ocho shaders propios:
 
 | Shader | Qué resuelve |
 |---|---|
@@ -224,6 +227,9 @@ Todo es PBR metálico-rugoso con albedo, normal y ORM (oclusión en R, rugosidad
 | `vapor` | Humo suave que cambia con la humedad y la lluvia |
 | `asfalto_mojado` | Charcos que reflejan la luz del poste |
 | `lluvia` | Gotas por GPU, sin partículas de CPU |
+| `plastico` | El plástico de la vaporera: pliegues con brillo, gotas y cómo se pela al destapar |
+
+**Carne picada.** En las fotos no hay cubitos iguales: hay migajas y trozos de hasta centímetro y medio, revueltos con hebras desgarradas, gordito claro y orillas tostadas. Aquí son dos mallas, `Trozo` y `Hebra`, y cada carne tiene su mezcla en `CUT` (`view/puesto_view.gd`): la cabeza y el pastor son casi pura hebra; la lengua y la longaniza, casi puro trozo.
 
 Se escriben en Godot Shading Language, el dialecto de GLSL ES 3.0 que Godot compila a SPIR-V para Vulkan. Un `.glsl` suelto no funciona como material en Godot.
 
@@ -243,6 +249,7 @@ const int CARNES = 6;   // 0 tripa, 1 suadero, 2 longaniza, 3 cabeza, 4 lengua, 
 uniform vec3 color_crudo[CARNES] : source_color;
 uniform vec3 color_suave[CARNES] : source_color;
 uniform vec3 color_dorado[CARNES] : source_color;
+uniform vec3 color_gordo[CARNES] : source_color;      // la grasita y el nervio: claros, casi translúcidos
 uniform vec3 color_carbon : source_color = vec3(0.020, 0.015, 0.012);
 uniform sampler2D tex_albedo : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D tex_normal : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -251,11 +258,11 @@ uniform float relieve : hint_range(0.0, 2.0) = 1.0;
 uniform float burbujeo : hint_range(0.0, 1.0) = 0.0;   // lo sube la temperatura de la manteca
 
 varying flat vec4 v_estado;
-varying vec3 v_pos;
+varying flat float v_lote;
 
 void vertex() {
 	v_estado = INSTANCE_CUSTOM;
-	v_pos = VERTEX;
+	v_lote = fract(INSTANCE_CUSTOM.w * 7.31);
 	// La carne se encoge y se enrosca al dorarse; el carbón ya no brinca en la manteca.
 	float encoge = 1.0 - 0.16 * smoothstep(0.35, 1.0, v_estado.x);
 	VERTEX *= encoge;
@@ -273,15 +280,19 @@ void fragment() {
 
 	// Las crestas se doran antes que los valles: el dorado avanza desigual, no como tinte.
 	float cresta = det.g * 0.65 + orm.r * 0.35;
-	float local = clamp(coccion + (cresta - 0.62) * 0.34 * smoothstep(0.05, 0.5, coccion), 0.0, 1.0);
+	float orilla = 1.0 - COLOR.r;                              // punta o filo del trozo picado: se tuesta primero
+	float local = clamp(coccion + ((cresta - 0.62) * 0.34 + orilla * 0.10) * smoothstep(0.05, 0.5, coccion), 0.0, 1.0);
 	vec3 base = mix(color_crudo[k], color_suave[k], smoothstep(0.05, 0.36, local));
 	base = mix(base, color_dorado[k], smoothstep(0.40, 0.68, local));
 	float carbon = smoothstep(0.76, 0.98, local);
 	base = mix(base, color_carbon, carbon);
 	// Ningún pedazo es igual a otro: unos más grasos, otros más tostados.
-	float lote = fract(v_estado.w * 7.31);
-	base = mix(base, color_suave[k] * 1.15, 0.45 * smoothstep(0.70, 1.0, lote) * (1.0 - carbon));
-	ALBEDO = base * mix(0.45, 1.25, det.g) * mix(0.68, 1.16, fract(v_estado.w * 3.17));
+	base = mix(base, color_suave[k] * 1.12, 0.65 * smoothstep(0.45, 0.80, v_lote) * COLOR.r * (1.0 - carbon));
+	bool vapor = k == 3 || k == 4;                              // al vapor no hay costra: más lisa y más gordito
+	float gordo = smoothstep(k == 3 ? 0.55 : 0.80, k == 3 ? 0.70 : 0.90, v_lote) * smoothstep(0.30, 0.50, coccion) * (1.0 - carbon);
+	base = mix(base, color_gordo[k], gordo * mix(0.35, 0.80, COLOR.r));
+	base *= mix(1.0, 0.42, orilla * smoothstep(0.35, 0.60, coccion));
+	ALBEDO = base * mix(vapor ? 0.80 : 0.55, vapor ? 1.12 : 1.25, det.g) * mix(0.66, 1.18, fract(v_estado.w * 3.17));
 
 	// Curva de rugosidad pedida por diseño: 0.22 manteca -> 0.35 dorado -> 0.85 carbón.
 	float rug = mix(0.58, 0.22, smoothstep(0.02, 0.30, coccion));
@@ -295,7 +306,7 @@ void fragment() {
 
 	NORMAL_MAP = texture(tex_normal, uv).rgb;
 	// La película de grasa rellena el relieve; lo crujiente lo devuelve con creces.
-	NORMAL_MAP_DEPTH = relieve * mix(0.55, 1.45, smoothstep(0.40, 0.85, local));
+	NORMAL_MAP_DEPTH = relieve * mix(0.55, 1.45, smoothstep(0.40, 0.85, local)) * (vapor ? 0.40 : 1.0);
 
 }
 ```
@@ -308,15 +319,15 @@ Curva de rugosidad: 0.22 en la manteca, 0.35 al dorar, 0.85 en carbón.
 - Lumbre naranja del trompo, que parpadea con ruido y baja con la perilla.
 - Una sonda de reflejos que se captura una vez. El renderer Mobile no tiene SSR: los charcos usan esa sonda más rugosidad.
 - La cámara es la del taquero. Encuadra manos y torso; las caras casi no se ven detrás de los pedidos. En las tomas del inicio sí salen, con desenfoque y luz cálida.
-- **Gente.** Un taquero y cinco clientes con esqueleto, ropa y animación: esperan recargados en la barra, comen con el taco en la mano y el taquero pica en el tronco. Los clientes llegan caminando por la banqueta (el pie de apoyo no patina), saludan, miran a la calle, se desesperan si te tardas, sacan el billete y, según cómo les fue, se despiden o reniegan antes de voltearse e irse; rodean al perro y ceden el paso. `tools/blender/build_people.py` los arma y `view/person.gd` los anima.
+- **Gente.** Un taquero, cinco clientes y una pareja de policías con esqueleto, ropa y animación: esperan recargados en la barra, comen con el taco en la mano y el taquero pica en el tronco. Los clientes llegan caminando por la banqueta (el pie de apoyo no patina), saludan, miran a la calle, se desesperan si te tardas, sacan el billete y, según cómo les fue, se despiden o reniegan antes de voltearse e irse; rodean al perro y ceden el paso. `tools/blender/build_people.py` los arma y `view/person.gd` los anima.
 
 ### Presupuesto
 
 | Concepto | Límite | Medido |
 |---|---|---|
-| Draw calls por cuadro | 120 | **111** con gente llegando y yéndose, 107 en el turno, 27 con el perro, 99 en la toma más cargada |
-| Triángulos por cuadro, con pasadas de sombra | 300 000 | **288 045** en la toma más cargada, 244 691 en el turno |
-| Memoria de texturas | 120 MB | **115 MB** |
+| Draw calls por cuadro | 120 | **114** con gente llegando y yéndose, 109 en el turno, 28 con el perro, 100 en la toma más cargada |
+| Triángulos por cuadro, con pasadas de sombra | 300 000 | **276 943** en la toma más cargada, 266 096 en el turno |
+| Memoria de texturas | 120 MB | **118 MB** |
 | Memoria de video total | 200 MB | **124.3 MB** (medido en la 0.5) |
 | Cuadros por segundo | 60 | **Sin medir en teléfono** |
 
@@ -366,8 +377,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=9
-version/name="0.7.0"
+version/code=10
+version/name="0.8.0"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="La Última y Nos Vamos"
 package/signed=true
@@ -442,7 +453,7 @@ Main (Node, main.gd)
 │   ├── Cinema (Camera3D del inicio)
 │   ├── Luces: Foco, LumbreTrompo, LuzCliente, Arbotante, Contraluz
 │   ├── ReflejoCalle (ReflectionProbe)
-│   └── Enjambres MultiMesh: Bit, Suadero, Tripa, Longaniza, Tortilla, Cebolla…
+│   └── Enjambres MultiMesh: Trozo, Hebra, Suadero, Tripa, Longaniza, Tortilla, Cebolla…
 ├── Tacto (Node, touch_input.gd)
 └── Capa (CanvasLayer)
     ├── Hud, Mejoras, Resultado, Inicio
@@ -609,7 +620,9 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 | **Contabilidad.** Mandado, renta, merma, cambio y préstamos frenaban la diversión, y el primer cliente llegaba tras tres pantallas | Cobro al instante, combo, Fiesta y estrellas. Un toque y ya hay cliente |
 | **Sin reto.** El día 1 alcanzaba para cuatro mejoras y fallar no dolía | Se gana 60 % menos, las tortillas se queman, regarla cuesta y hay que correr al perro |
 | **Ayuda tramposa.** Los puntos mandaban a calentar tortillas y luego las dejaban quemarse | La tortilla que se pasa es ahora el punto 1 |
-| **Atorado.** Con ingredientes sin límite, la vaporera abierta se secaba y ya no salía nada bueno | La tapa cae sola antes de resecar la carne |
+| **Atorado.** Con ingredientes sin límite, la vaporera abierta se secaba y ya no salía nada bueno | Se tapa sola antes de resecar la carne |
+| **Realismo.** La cabeza estaba en una olla con tapa y la carne picada eran cubitos iguales | Charola con plástico y mezcla de trozos, hebras y gordito, comparadas con fotos |
+| **Desperdicio.** Un toque sacaba siempre una tortilla aunque nadie la pidiera, y luego se cobraba quemada | Sale justo lo que lleva el pedido |
 | **Genérico.** El inicio era una lista de botones sobre fondo oscuro y los clientes no tenían cara | Tomas del puesto vivo con gente de verdad, rótulo pintado y cartulinas colgadas |
 
 ## 6. Hoja de Ruta hacia el APK (Vertical Slice)

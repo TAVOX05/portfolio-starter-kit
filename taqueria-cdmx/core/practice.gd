@@ -91,10 +91,6 @@ func _correct(want: Order.Item) -> void:
 		if p.meat != want.meat:
 			kitchen.pieces.erase(p)
 			kitchen.said.emit("Esa no: te pidió %s." % want.meat)
-	for t: Kitchen.Tortilla in kitchen.comal.duplicate():
-		if t.copia != (want.tortilla == "con_copia"):
-			kitchen.comal.erase(t)
-			kitchen.said.emit("Con copia son dos: sostén el dedo en el montón." if want.tortilla == "con_copia" else "Este va con una sola: toca y suelta rápido.")
 	for pl in kitchen.plates:
 		for t in pl.tacos:
 			for x: String in t.toppings.duplicate():

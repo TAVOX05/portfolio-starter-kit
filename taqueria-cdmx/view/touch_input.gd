@@ -7,7 +7,6 @@ signal customer_tapped(c: Customer)
 signal delivered(c: Customer, result: Dictionary)
 signal hint(text: String)
 
-const HOLD_COPIA := 0.32      ## tortilla sostenida = con copia
 const GRAB_R := 0.15          ## qué tan lejos del pedazo puede caer el dedo
 const CHOP_REST := 0.45       ## tras el último machetazo, un toque ya no pica: sirve
 const TAP_SLOP := 26.0
@@ -144,18 +143,14 @@ func _touch_steamer(pos: Vector2, _p: Vector3) -> bool:
 	var k := shift.kitchen
 	if not ("cabeza" in shift.level["carnes"] or "lengua" in shift.level["carnes"]):
 		return false
-	var top := view.touch_to_counter(pos, Layout.TOP + 0.15)
-	if k.vaporera.open:
-		if _near_segment(pos, Layout.LID_OPEN + Vector3(-0.1, 0, 0), Layout.LID_OPEN + Vector3(0.1, 0, 0), 0.16):
-			k.toggle_lid()
-			return true
-		if _flat(top, Layout.STEAMER) < 0.22:
-			k.steam_take("cabeza" if top.x < Layout.STEAMER.x else "lengua")
-			return true
-	elif _flat(top, Layout.STEAMER) < 0.24:
+	var top := view.touch_to_counter(pos, Layout.TOP + Layout.STEAM_TOP) - Layout.STEAMER
+	if absf(top.x) > 0.22 or top.z > 0.18 or top.z < (-0.34 if k.vaporera.open else -0.20):
+		return false
+	if k.vaporera.open and top.z > -0.09:
+		k.steam_take("cabeza" if top.x < 0.0 else "lengua")
+	else:
 		k.toggle_lid()
-		return true
-	return false
+	return true
 
 ## La tortilla se va sola al plato que la está esperando.
 func _plate_tortilla(slot: int) -> void:
@@ -165,7 +160,6 @@ func _plate_tortilla(slot: int) -> void:
 		Sfx.play("whoosh", -8.0)
 		return
 	var to := TacoQueue.plate_for_tortilla(shift, k.comal[slot].copia)
-	var copia := k.comal[slot].copia
 	if to < 0:
 		k.plate_tortilla(slot)
 		return
@@ -176,7 +170,7 @@ func _plate_tortilla(slot: int) -> void:
 	# Con la primera se van también las demás que ya estén y que pida ese mismo plato.
 	for i in range(k.comal.size() - 1, -1, -1):
 		var t := k.comal[i]
-		if t.copia == copia and t.t >= Kitchen.TORTILLA_WARM and t.t < k.tortilla_burn and TacoQueue.plate_for_tortilla(shift, copia) == to:
+		if t.t >= Kitchen.TORTILLA_WARM and t.t < k.tortilla_burn and TacoQueue.plate_for_tortilla(shift, t.copia) == to:
 			k.plate_tortilla(i)
 
 ## Un toque echa la tanda que hace falta (hasta 3 raciones); si nadie la pide, una sola.
@@ -186,18 +180,11 @@ func _drop_batch(meat: String) -> void:
 		if not shift.kitchen.drop_meat(meat):
 			return
 
-## Igual con las tortillas: pone las que faltan de ese tipo.
-func _put_tortillas(copia: bool) -> void:
-	var k := shift.kitchen
-	TacoQueue.assign(shift)
-	var need := 0
-	for c in TacoQueue.waiting(shift):
-		need += TacoQueue.tortillas_left(shift, c, copia)
-	for t in k.comal:
-		need -= int(t.copia == copia and t.t < k.tortilla_burn)
-	for _i in clampi(need, 1, Kitchen.COMAL_SLOTS):
-		if not k.put_tortilla(copia):
-			return
+## Con las tortillas, ni una de más: las que lleva el pedido que sigue y ya.
+func _put_tortillas() -> void:
+	if shift.warm_tortillas() > 0:
+		return
+	hint.emit("Ya no caben en el comal." if shift.kitchen.comal.size() >= Kitchen.COMAL_SLOTS else "Ya están las tortillas que pidieron.")
 
 func _chop(i: int) -> void:
 	var on_beat := shift.kitchen.chop(i)
@@ -283,7 +270,7 @@ func _up(id: int, pos: Vector2) -> void:
 				_serve(g["pile"], -1 if moved < TAP_SLOP else _plate_at(p), moved < TAP_SLOP and not g["rested"])
 		"stack":
 			if moved < TAP_SLOP * 2.0:
-				_put_tortillas(held >= HOLD_COPIA)
+				_put_tortillas()
 		"extra":
 			var plate := _plate_at(p)
 			if plate < 0:

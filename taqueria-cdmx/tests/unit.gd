@@ -56,6 +56,8 @@ func _init() -> void:
 	_party()
 	_tortillas()
 	_dog()
+	_exact()
+	_cops()
 	_save()
 	# La lista «Siguen» descuenta lo que ya está en el plato y avisa cuando toca entregar.
 	var q := Shift.new(Career.new(), Db.level(6), 2)
@@ -249,7 +251,71 @@ func _tortillas() -> void:
 		k.tick(0.05)
 	ok(not k.comal.any(k.is_burnt), "el Chalán no deja que se quemen")
 
+## Al comal sale lo que lleva el pedido que sigue, y abajo del plato se ve cómo va.
+func _exact() -> void:
+	var s := _fresh()
+	s.arrivals_open = false
+	var a := s.spawn_customer()
+	a.order = order([item("suadero", "jugoso_sellado", ["cebolla"], "sencilla"), item("suadero", "jugoso_sellado", [], "sencilla"), item("suadero", "jugoso_sellado", [])], ["limon"])
+	var b := s.spawn_customer()
+	b.order = order([item("longaniza", "jugoso_sellado", [], "sencilla")], [])
+	var k := s.kitchen
+	ok(s.warm_tortillas() == 3 and k.comal.filter(func(t: Kitchen.Tortilla) -> bool: return t.copia).size() == 1, "un toque: justo las tres del primero, una con copia")
+	ok(s.warm_tortillas() == 1 and k.comal.size() == 4, "otro toque: la del que sigue")
+	ok(s.warm_tortillas() == 0 and k.comal.size() == 4, "ya con todas, ni una de más")
+	k.comal[0].t = 99.0
+	ok(s.warm_tortillas() == 1, "la quemada sí se repone")
+	k.comal.clear()
+	k.fx["chalan"] = 1
+	for i in 300:
+		s._chalan()
+	ok(k.comal.size() == 4, "el Chalán tampoco pone de más (%d)" % k.comal.size())
+	var pl := k.plates[TacoQueue.plate_of(s, a)]
+	ok(TacoQueue.progress(s, k.plates.find(pl))["tacos"] == [0, 0, 0], "el pedido empieza en ceros")
+	pl.tacos.append(taco("", "", [], "sencilla"))
+	pl.tacos.append(taco("suadero", "jugoso_sellado", [], "sencilla"))
+	pl.tacos.append(taco("suadero", "jugoso_sellado", []))
+	var p := TacoQueue.progress(s, k.plates.find(pl))
+	ok(p["done"] == 1 and p["tacos"] == [3, 2, 0] and p["extras"] == [["limon", false]] and not p["ready"], "avanza taco por taco (%s)" % p)
+	pl.tacos[0] = taco("suadero", "jugoso_sellado", ["cebolla"], "sencilla")
+	pl.extras.append("limon")
+	p = TacoQueue.progress(s, k.plates.find(pl))
+	ok(p["done"] == 3 and p["ready"] and p["extras"] == [["limon", true]], "completo, listo para entregar (%s)" % p)
+
+## Los polis llegan de dos en dos, y con una pareja basta.
+func _cops() -> void:
+	var pairs := 0
+	for seed_n in 60:
+		var s := Shift.new(Career.new(), Db.level(6), seed_n)
+		for _i in s.seats():
+			s.spawn_customer()
+		var n := s.customers.filter(func(c: Customer) -> bool: return c.archetype == "policia").size()
+		ok(n <= 2, "a lo más una pareja de polis (%d)" % n)
+		pairs += int(n == 2)
+	ok(pairs > 6 and pairs < 50, "llegan de vez en cuando (%d de 60)" % pairs)
+
 func _dog() -> void:
+	# Ni a media Fiesta, ni recién acabada, ni cuando ya casi empieza.
+	var f := _fresh()
+	f.arrivals_open = false
+	f._schedule = [{"id": "perro", "at": 0.0}]
+	f.kitchen.on_floor = 3
+	f.start_party()
+	while f.is_party():
+		f.tick(0.05)
+		ok(f.chase == null and f.event == "", "en la Fiesta no llega el perro") if f.event != "" else null
+	for i in int((Shift.DOG_CALM - 0.5) / 0.05):
+		f.tick(0.05)
+	ok(f.chase == null, "ni recién acabada la Fiesta")
+	for i in 40:
+		f.tick(0.05)
+	ok(f.event == "perro", "ya pasada la Fiesta, sí llega")
+	var full := _fresh()
+	full.arrivals_open = false
+	full.party = Shift.CALM_FULL
+	full._schedule = [{"id": "perro", "at": 0.0}]
+	full.tick(0.05)
+	ok(full.event == "", "con la Fiesta por empezar, el perro se espera")
 	for day in range(1, 9):
 		var plan := Shift.new(Career.new(), Db.level(day), day)._schedule.filter(func(e: Dictionary) -> bool: return e["id"] == "perro")
 		ok(plan.size() == (1 if day < 5 else 2), "el día %d llega el perro" % day)

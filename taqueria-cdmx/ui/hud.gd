@@ -166,13 +166,14 @@ func _place_side() -> void:
 	if _skip.visible:
 		_skip.position = Vector2(x, size.y - 76.0)
 		x += _skip.size.x + 14.0
-	score.position = Vector2(x, size.y - score.size.y - 8.0)
+	score.position = Vector2(x, size.y - score.size.y - 3.0)
 	_list.refresh(shift)
 	_list.position = Vector2(size.x - NextList.WIDTH - 22.0, 8.0)
 	var edge := view.screen(Layout.BLOCK + Vector3(Layout.BLOCK_R, 0, 0))
 	_trash.position = Vector2(minf(edge.x + 14.0, size.x - _trash.size.x - 26.0), maxf(edge.y + 20.0, _list.position.y + _list.size.y + 16.0))
 	touch.trash_rect = _trash.get_global_rect().grow(16)
 	_overlay.carry = touch.carry()
+	_overlay.floor_y = score.position.y
 
 ## El letrero va junto al marcador de abajo, sin encimarse; el dedo, donde toca.
 func _guide() -> void:

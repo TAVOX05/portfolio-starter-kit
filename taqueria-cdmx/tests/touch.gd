@@ -217,7 +217,7 @@ func _cook() -> void:
 			tap(v.screen(Layout.comal_slot(i)))
 			return
 	if bare + k.comal.size() < need.size():
-		tap(v.screen(Layout.STACK + Vector3(0, 0.05, 0)), 0.45 if (need[0] as Order.Item).tortilla == "con_copia" else 0.06)
+		tap(v.screen(Layout.STACK + Vector3(0, 0.05, 0)))
 
 func _event(s: Shift) -> void:
 	var r: Rect2 = main.hud._event.get_global_rect()

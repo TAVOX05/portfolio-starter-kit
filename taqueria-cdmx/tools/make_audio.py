@@ -76,3 +76,6 @@ def bark(o, f):
 save("bark", bark(0, 330) + .9 * bark(.27, 300), .6)
 m = int(SR * .75); t = np.arange(m) / SR
 save("splash", band(m, 500, 7500, -.25) * env(m, .008, .13) + .35 * crackle(m, 90, 600, 2200, .02) * env(m, .05, .28) + .5 * band(m, 90, 420) * env(m, .004, .05), .6)
+# Plástico de la carne al vapor: truenitos secos y muy juntos, con dos jalones.
+m = int(SR * .5); t = np.arange(m) / SR; pull = np.exp(-((t - .09) / .05) ** 2) + .8 * np.exp(-((t - .27) / .08) ** 2)
+save("plastico", (crackle(m, 900, 2600, 9500, .003) + .35 * band(m, 2500, 9000)) * pull, .45)

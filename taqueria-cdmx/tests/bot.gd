@@ -213,7 +213,7 @@ func _tortillas(pi: int, c: Customer) -> bool:
 				warming += 1
 		if swept > 0:
 			return true
-		if warming < need and k.put_tortilla(kind_t == "con_copia"):
+		if warming < need and shift.warm_tortillas() > 0:
 			return true
 	return false
 

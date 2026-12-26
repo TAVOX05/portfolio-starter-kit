@@ -60,8 +60,6 @@ func _process(dt: float) -> bool:
 	match o.guide["kind"]:
 		"tap":
 			tap(at)
-		"hold":
-			tap(at, 0.5)
 		"chop":
 			for _i in 4:
 				_q.append_array([[0.2, "down", at], [0.06, "up", at]])

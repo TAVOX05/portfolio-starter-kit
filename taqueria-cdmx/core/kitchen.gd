@@ -39,7 +39,6 @@ var vaporera := Vaporera.new()
 var pina_flight := -1.0         ## segundos en el aire; -1 = nadie la aventó
 var pina_target: Taco
 var on_floor := 0               ## comida tirada: esto es lo que llama al perro
-var _chalan_timer := 0.0
 
 func _init(p_fx: Dictionary) -> void:
 	fx = p_fx
@@ -80,11 +79,6 @@ func tick(dt: float) -> void:
 		pina_flight += dt
 		if pina_flight > PINA_CATCH.y + 0.1:
 			_drop_pina()
-	if fx.has("chalan"):
-		_chalan_timer += dt
-		if _chalan_timer > 2.5 and comal.size() < 3:
-			_chalan_timer = 0.0
-			put_tortilla(false)
 
 ## Tanque nuevo: la manteca no arranca de cero, en unos segundos ya está a punto.
 func relight() -> void:
@@ -165,7 +159,7 @@ func toggle_lid() -> void:
 		said.emit("Está agarrando vapor. Espérala tantito.")
 		return
 	vaporera.open = not vaporera.open
-	sound.emit("lid")
+	sound.emit("plastico")
 
 func steam_take(meat: String) -> bool:
 	if meat not in ["cabeza", "lengua"] or not vaporera.open:
