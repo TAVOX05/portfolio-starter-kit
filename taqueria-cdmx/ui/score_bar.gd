@@ -69,7 +69,7 @@ func _draw() -> void:
 	_text("Ganancia", Vector2(17, 19), 17, Color(Ui.PAPEL, 0.75))
 	_text(Ui.money(shown), Vector2(16 + 5.0 * _hurt * sin(_t * 60.0), 49), 38, Ui.FOSFO.lerp(Color.WHITE, _pop).lerp(Ui.ROJO.lightened(0.2), minf(1.0, _hurt * 1.5)), 1.0 + 0.16 * _pop)
 	if shift.tips > 0 and not lesson:
-		_text("Bote %s%s" % [Ui.money(shift.tips), " x%d" % Shift.ENCORE_MULT[shift.encore - 1] if shift.encore > 1 else ""], Vector2(118, 19), 17, Juice.GOLD)
+		_text("Propina %s" % Ui.money(shift.tips), Vector2(108, 19), 17, Juice.GOLD)
 	_text("Vendes %s, gastas %s" % [Ui.money(shift.earned), Ui.money(shift.spent())], Vector2(17, 68), 18, Ui.PAPEL)
 	if not lesson:
 		_draw_stars()
@@ -79,7 +79,7 @@ func _draw() -> void:
 		var left := ceili(shift.time_left())
 		var hurry := left <= 15 and shift.is_open() and fmod(_t, 0.6) < 0.3
 		_text("%d:%02d" % [left / 60, left % 60] if shift.is_open() else "Cierre", Vector2(518, 37), 34 if shift.is_open() else 28, Ui.ROJO if hurry else Ui.PAPEL)
-		_text("Día %d" % int(shift.level["dia"]) if shift.encore == 0 else "La última", Vector2(519, 62), 21, Color(Ui.PAPEL, 0.75))
+		_text("Día %d" % int(shift.level["dia"]), Vector2(519, 62), 21, Color(Ui.PAPEL, 0.75))
 		_draw_fame(Vector2(636, 31))
 
 ## La roseta dice el escalón y su aro cuánto falta para el que sigue.

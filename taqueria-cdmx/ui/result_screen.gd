@@ -1,9 +1,8 @@
 class_name ResultScreen
 extends Control
-## Fin de turno: primero la tentación («la última y nos vamos»), luego el corte de caja: lo que se
-## vendió, lo que se fue en insumos y la ganancia, con sus estrellas y lo que falta para lo que sigue.
+## Fin del día: las estrellas que ganaste, el dinero que dejó y cuánto llevas juntado de cada cosa.
+## La nota de lo vendido y lo gastado, y la fama, solo salen con «Ver cuentas».
 
-signal encore_chosen(go: bool)
 signal shop
 signal again
 
@@ -20,7 +19,8 @@ var _ticks := 0
 var _stars: Control
 var _total: Label
 var _late: Array[Control] = []   ## lo que sale cuando acaba la cuenta
-var _rows: Array[Control] = []   ## los renglones de la nota
+var _books: Control              ## la nota y la fama; escondidas hasta que las pidan
+var _books_button: Button
 var _bar: ProgressBar
 var _next_cost := 0.0
 
@@ -57,24 +57,6 @@ static func _center(l: Label) -> Label:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return l
 
-func ask_encore(s: Shift) -> void:
-	var v := _reset(6)
-	var now := s.tips * int(Shift.ENCORE_MULT[s.encore])
-	var then := s.tips * int(Shift.ENCORE_MULT[s.encore + 1])
-	v.add_child(_center(Ui.label("¿La última y nos vamos?", 66, Ui.FOSFO, true)))
-	v.add_child(_center(Ui.label("Aguanta %d segundos más y tu bote crece" % int(Shift.ENCORE_SEC), 30)))
-	var h := Ui.hbox(26)
-	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	h.add_child(Ui.label(Ui.money(now), 64, Ui.PAPEL, true))
-	h.add_child(Ui.label("»", 64, Ui.NARANJA, true))
-	h.add_child(Ui.label(Ui.money(then), 96, Juice.GOLD, true))
-	v.add_child(h)
-	v.add_child(_center(Ui.label("Si se te van %d clientes, se rompe el bote." % Shift.ENCORE_MAX_LOST, 27, Ui.NARANJA)))
-	var row := Ui.hbox(18)
-	row.add_child(Ui.button("¡Échale, la última!", func() -> void: visible = false; encore_chosen.emit(true), 38, Ui.NARANJA, Vector2(380, 84)))
-	row.add_child(Ui.button("Cerrar y contar", func() -> void: visible = false; encore_chosen.emit(false), 34, Ui.PAPEL, Vector2(290, 84)))
-	v.add_child(row)
-
 func show_report(r: Dictionary, career: Career) -> void:
 	var v := _reset(8)
 	_r = r
@@ -88,18 +70,21 @@ func show_report(r: Dictionary, career: Career) -> void:
 	var left := Ui.vbox(6)
 	left.alignment = BoxContainer.ALIGNMENT_CENTER
 	sides.add_child(left)
-	sides.add_child(_ticket(r))
+	_books = Ui.vbox(10)
+	_books.visible = false
+	_books.add_child(_ticket(r))
+	_books.add_child(_fame(r))
+	sides.add_child(_books)
 	left.add_child(_center(Ui.label(TITLES[won], 60, Ui.FOSFO if won > 0 else Ui.NARANJA, true)))
 	_stars = Control.new()
 	_stars.custom_minimum_size = Vector2(500, 118)
 	_stars.draw.connect(_draw_stars)
 	left.add_child(_stars)
-	left.add_child(_center(Ui.label("Ganancia", 28, Color(Ui.PAPEL, 0.8))))
+	left.add_child(_center(Ui.label("Ganancia de hoy", 28, Color(Ui.PAPEL, 0.8))))
 	_total = _center(Ui.label("$0", 92, Juice.GOLD if int(r["total"]) >= 0 else Ui.ROJO.lightened(0.25), true))
 	_total.add_theme_constant_override("line_spacing", -20)
 	left.add_child(_total)
-	left.add_child(_later(_center(Ui.label("%d tacos  ·  combo x%d  ·  %d %s" % [r["tacos"], r["mejor_combo"], r["fiestas"], "fiesta" if int(r["fiestas"]) == 1 else "fiestas"], 25, Color(Ui.PAPEL, 0.8)))))
-	left.add_child(_later(_fame(r)))
+	left.add_child(_later(_savings(r, career)))
 	if int(r["total"]) < 0:
 		left.add_child(_later(_center(Ui.label("Hoy ni para los insumos.\nLo que tenías guardado no se toca.", 25, Ui.NARANJA))))
 	elif won == 0:
@@ -111,7 +96,31 @@ func show_report(r: Dictionary, career: Career) -> void:
 	var redo := Ui.button("Otra vez", func() -> void: visible = false; again.emit(), 36 if won == 0 else 30, Ui.PAPEL if won > 0 else Ui.FOSFO, Vector2(330 if won == 0 else 190, 78))
 	for b: Button in [to_shop, redo] if won > 0 else [redo, to_shop]:
 		row.add_child(b)
+	_books_button = Ui.button("Ver cuentas", _toggle_books, 28, Color("4a4648"), Vector2(230, 78))
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		_books_button.add_theme_color_override(state, Ui.PAPEL)
+	row.add_child(_books_button)
 	v.add_child(_later(row))
+
+func _toggle_books() -> void:
+	_books.visible = not _books.visible
+	_books_button.text = "Ocultar cuentas" if _books.visible else "Ver cuentas"
+
+## Lo juntado hasta hoy: las estrellas de todos los días y el dinero guardado.
+func _savings(r: Dictionary, career: Career) -> Control:
+	var h := Ui.hbox(14)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_child(Ui.label("Llevas", 30, Color(Ui.PAPEL, 0.8)))
+	var n := career.total_stars()
+	for t: Array in [[func(c: Control) -> void: Juice.draw_star(c, Vector2(20, 24), 19, true), "%d %s%s" % [n, "estrella" if n == 1 else "estrellas", " (+%d)" % int(r["nuevas"]) if int(r["nuevas"]) > 0 else ""]],
+		[func(c: Control) -> void: Juice.draw_coin(c, Vector2(20, 24), 18), Ui.money(career.money)]]:
+		var icon := Control.new()
+		icon.custom_minimum_size = Vector2(40, 48)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.draw.connect((t[0] as Callable).bind(icon))
+		h.add_child(icon)
+		h.add_child(Ui.label(t[1], 42, Ui.PAPEL, true))
+	return h
 
 ## La fama: en qué escalón va el puesto, cuánto se movió hoy y qué tanto salió en su punto.
 func _fame(r: Dictionary) -> Control:
@@ -140,25 +149,19 @@ func _fame(r: Dictionary) -> Control:
 			c.draw_style_box(Ui.box(Ui.PAPEL, 5, 0, 0), Rect2(bar.position, Vector2(maxf(10.0, bar.size.x * old), 9))))
 	return c
 
-## La nota: entra, sale y lo que queda. Los renglones van cayendo antes de que corra la cuenta.
+## La nota: entra, sale y lo que queda.
 func _ticket(r: Dictionary) -> Control:
-	_rows.clear()
 	var p := PanelContainer.new()
 	p.custom_minimum_size = Vector2(500, 0)
 	p.add_theme_stylebox_override("panel", Ui.box(Ui.PAPEL, 4, 24, 12))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var v := Ui.vbox(0)
 	p.add_child(v)
-	var jar := "Propinas"
-	if r["bote_roto"]:
-		jar = "Propinas (se rompió el bote)"
-	elif int(r["bote_x"]) > 1:
-		jar = "Propinas %s x%d" % [Ui.money(r["bote"]), int(r["bote_x"])]
 	_row(v, "Vendiste", int(r["venta_tacos"]) + int(r["venta_refrescos"]) + int(r["propinas"]) + int(r["premios"]), true)
 	_row(v, "%d %s" % [r["tacos"], "taco" if int(r["tacos"]) == 1 else "tacos"], r["venta_tacos"])
 	if int(r["refrescos"]) > 0:
 		_row(v, "%d %s" % [r["refrescos"], "refresco" if int(r["refrescos"]) == 1 else "refrescos"], r["venta_refrescos"])
-	_row(v, jar, r["propinas"])
+	_row(v, "Propinas", r["propinas"])
 	if int(r["premios"]) > 0:
 		_row(v, "Premios", r["premios"])
 	_row(v, "Gastaste", -int(r["gastado"]), true)
@@ -181,9 +184,7 @@ func _row(v: VBoxContainer, what: String, amount: int, head := false, color := U
 	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(a)
 	h.add_child(Ui.label(Ui.money(amount), 27 if head else 23, color, head))
-	h.modulate.a = 0.0
 	v.add_child(h)
-	_rows.append(h)
 
 ## Qué tan cerca queda la siguiente mejora: con lo que hoy cayó, la barra avanza a la vista.
 func _add_goal(v: VBoxContainer, career: Career) -> void:
@@ -191,10 +192,15 @@ func _add_goal(v: VBoxContainer, career: Career) -> void:
 	var id := career.next_upgrade()
 	if id == "":
 		return
-	var u: Dictionary = Db.upgrades[id]
-	_next_cost = float(u["precio"])
-	var text := "¡Ya te alcanza!  %s" % u["nombre"] if career.money >= _next_cost else "Te faltan %s para: %s" % [Ui.money(_next_cost - career.money), u["nombre"]]
-	v.add_child(_later(_center(Ui.label(text, 28, Ui.VERDE if career.money >= _next_cost else Ui.PAPEL))))
+	var name_s: String = Db.upgrades[id]["nombre"]
+	_next_cost = career.price(id)
+	var short := career.stars_needed(id) - career.total_stars()
+	var text := "Te faltan %s para: %s" % [Ui.money(_next_cost - career.money), name_s]
+	if career.can_buy(id):
+		text = "¡Ya te alcanza!  %s" % name_s
+	elif short > 0:
+		text = "Te %s para: %s" % ["falta 1 estrella" if short == 1 else "faltan %d estrellas" % short, name_s]
+	v.add_child(_later(_center(Ui.label(text, 28, Ui.VERDE if career.can_buy(id) else Ui.PAPEL))))
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
 	_bar.custom_minimum_size = Vector2(0, 16)
@@ -230,8 +236,6 @@ func _process(dt: float) -> void:
 	var k := clampf((_t - COUNT[0]) / (COUNT[1] - COUNT[0]), 0.0, 1.0)
 	var eased := 1.0 - pow(1.0 - k, 2.4)
 	_total.text = ("+" if int(_r["total"]) > 0 else "") + Ui.money(float(_r["total"]) * eased)
-	for i in _rows.size():
-		_rows[i].modulate.a = clampf((_t - 0.3 - 0.1 * i) * 6.0, 0.0, 1.0)
 	if int(k * 14.0) > _ticks and k < 1.0:
 		_ticks = int(k * 14.0)
 		Sfx.play("tick", -8.0, 1.0 + 0.5 * k)

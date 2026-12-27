@@ -176,16 +176,16 @@ func _process(dt: float) -> bool:
 		12:                      # quien ya jugó llega a las mejoras y puede repetir un día
 			if not main.shop.visible:
 				return _bad("no salen las mejoras")
-			main.career.money = 200.0
+			main.career.money = 350.0
 			press("Rolas")
 			_step = 130
 		130:                     # una canción se oye sin comprarla, pero no se queda
 			tap((main.shop.find_child("oye_sabor_del_comal", true, false) as Control).get_global_rect().get_center())
 			_step = 131
 		131:
-			if sfx.song() != "sabor_del_comal" or main.career.money != 200.0 or "sabor_del_comal" in sfx.playlist:
+			if sfx.song() != "sabor_del_comal" or main.career.money != 350.0 or "sabor_del_comal" in sfx.playlist:
 				return _bad("no se puede oír antes de comprar")
-			if not press("$150"):
+			if not press("$300"):
 				return _bad("no se vende la canción")
 			_step = 132
 		132:
@@ -211,7 +211,7 @@ func _process(dt: float) -> bool:
 			if main.running and int(main.shift.level["dia"]) == 2:
 				if sfx.song() not in sfx.playlist:
 					return _bad("se quedó sonando una canción que no es tuya")
-				main.career.settle({"dia": 2, "total": 900, "estrellas": 2, "mejor_combo": 3, "ultimas": 0})
+				main.career.settle({"dia": 2, "total": 900, "estrellas": 2, "mejor_combo": 3})
 				if main.career.day != 3 or main.career.stars_of(2) != 2 or main.career.best_of(2) != 900:
 					return _bad("repetir un día movió algo más que sus estrellas")
 				print("menú: todo bien")

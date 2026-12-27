@@ -64,7 +64,6 @@ func _init() -> void:
 	_party()
 	_tortillas()
 	_points()
-	_dog()
 	_exact()
 	_cops()
 	_save()
@@ -214,17 +213,17 @@ func _money() -> void:
 	while e.event != "":
 		e.tick(0.1)
 	ok(e.earned == Shift.EVENT_BONUS and e.busy > 0.0, "si te agarran pierdes tiempo, no dinero")
-	# La última: el bote se multiplica o se rompe; lo vendido no se toca.
+	# Se cierra una sola vez: ya sin gente se acaba el día, y lo que deja es lo vendido más la propina.
 	var u := _fresh()
 	u.taco_sales = 500
 	u.tips = 100
+	u.spawn_customer()
 	u.time = 9999.0
-	u.arrivals_open = false
-	ok(u.can_encore() and u.close()["total"] == 600, "sin la última, el bote vale lo que trae")
-	u.start_encore()
-	ok(u.close()["total"] == 700 and u.total() == 600, "aguantar una vez lo hace doble")
-	u.encore_lost = Shift.ENCORE_MAX_LOST
-	ok(u.close()["total"] == 500, "bote roto: quedan las ventas")
+	ok(not u.is_finished(), "con gente en la barra todavía no se cierra")
+	u.customers.clear()
+	for i in 1200:
+		u.tick(0.1)
+	ok(u.is_finished() and u.customers.is_empty() and u.total() == 600 and u.close()["total"] == 600, "al cerrar ya no llega nadie y la propina vale lo que es")
 
 func _party() -> void:
 	var s := _fresh()
@@ -292,9 +291,9 @@ func _supplies() -> void:
 		var bill: int = r["insumos"].values().reduce(func(a: int, v: int) -> int: return a + v, r["regado"])
 		ok(bill == r["gastado"] and r["venta_tacos"] + r["venta_refrescos"] + r["propinas"] + r["premios"] - bill == r["total"], "el corte cuadra (%s)" % r)
 		ok(r["venta_tacos"] >= 13 * r["tacos"] and r["venta_refrescos"] == 45 * r["refrescos"], "cada cosa a su precio")
-	# El marchante baja todo un 15 %.
+	# El marchante, ya en su tercer nivel, baja todo un 15 %.
 	var cheap := _rich(6)
-	cheap.upgrades.append("mayoreo")
+	cheap.upgrades.append_array(["mayoreo", "mayoreo", "mayoreo"])
 	var a := _fresh(6)
 	var b := Shift.new(cheap, Db.level(6), 3)
 	b._schedule.clear()
@@ -310,12 +309,23 @@ func _grow() -> void:
 	ok(Shift.new(c, Db.level(1), 1).seats() == 3, "y con tres lugares")
 	c.money = 99999.0
 	ok(c.is_locked("lengua") and not c.buy_upgrade("lengua") and c.next_upgrade() == "hielera", "la lengua necesita su vaporera")
-	for id: String in ["hielera", "trompo", "tripa", "vaporera", "lengua"]:
+	ok(c.buy_upgrade("hielera") and not c.buy_upgrade("trompo"), "sin estrellas no se compra lo grande, por más dinero que haya")
+	for i in 30:
+		c.stars.append(3)
+	for id: String in ["trompo", "tripa", "vaporera", "lengua"]:
 		ok(c.buy_upgrade(id), "se compra %s" % id)
 	ok(c.menu(1).size() == 6 and c.outfit(Db.level(1))["refrescos"], "cada estación trae su carne al menú")
 	c.buy_upgrade("tercer_plato")
 	c.buy_upgrade("taqueria_nocturna")
 	ok(Shift.new(c, Db.level(1), 1).seats() == 6, "el local crece a seis lugares")
+	# Por niveles: cada uno cuesta más, hace más y se acaban.
+	var was := c.money
+	for n in Career.max_level("mayoreo"):
+		var cost := c.price("mayoreo")
+		ok(c.buy_upgrade("mayoreo") and c.money == was - cost and c.level_of("mayoreo") == n + 1, "marchante nivel %d" % (n + 1))
+		was = c.money
+	ok(not c.buy_upgrade("mayoreo") and c.is_maxed("mayoreo") and is_equal_approx(c.effects()["insumos"], 0.8), "y hasta ahí llega")
+	c.money = 99999.0
 	ok(c.buy_song("sabor_del_comal") and not c.buy_song("sabor_del_comal") and c.playlist().size() == 3, "la canción se compra una vez")
 	c.money = 10.0
 	ok(not c.buy_song("fuego_en_el_asfalto") and c.money == 10.0, "sin dinero no hay canción")
@@ -417,7 +427,7 @@ func _points() -> void:
 	var c2 := Career.new()
 	c2.from_dict({"eco": 2, "day": 5, "stars": [3, 2, 2, 1]})
 	ok(is_equal_approx(c2.fame, 26.4), "quien ya tenía estrellas llega con fama (%.1f)" % c2.fame)
-	var r := c2.settle({"dia": 1, "total": 100, "estrellas": 1, "mejor_combo": 1, "ultimas": 0, "fama": 31.5})
+	var r := c2.settle({"dia": 1, "total": 100, "estrellas": 1, "mejor_combo": 1, "fama": 31.5})
 	var copy := Career.new()
 	copy.from_dict(JSON.parse_string(JSON.stringify(c2.to_dict())))
 	ok(is_equal_approx(r["fama_antes"], 26.4) and copy.fame == 31.5, "la fama se guarda al cerrar")
@@ -453,7 +463,7 @@ func _exact() -> void:
 	k.comal.clear()
 	k.fx["chalan"] = 1
 	for i in 300:
-		s._chalan()
+		s._chalan(true)
 	ok(k.comal.size() == 4, "el Chalán tampoco pone de más (%d)" % k.comal.size())
 	var pl := k.plates[TacoQueue.plate_of(s, a)]
 	ok(TacoQueue.progress(s, k.plates.find(pl))["tacos"] == [0, 0, 0], "el pedido empieza en ceros")
@@ -479,84 +489,19 @@ func _cops() -> void:
 		pairs += int(n == 2)
 	ok(pairs > 6 and pairs < 50, "llegan de vez en cuando (%d de 60)" % pairs)
 
-func _dog() -> void:
-	# Ni a media Fiesta, ni recién acabada, ni cuando ya casi empieza.
-	var f := _fresh()
-	f.arrivals_open = false
-	f._schedule = [{"id": "perro", "at": 0.0}]
-	f.kitchen.on_floor = 3
-	f.start_party()
-	while f.is_party():
-		f.tick(0.05)
-		ok(f.chase == null and f.event == "", "en la Fiesta no llega el perro") if f.event != "" else null
-	for i in int((Shift.DOG_CALM - 0.5) / 0.05):
-		f.tick(0.05)
-	ok(f.chase == null, "ni recién acabada la Fiesta")
-	for i in 40:
-		f.tick(0.05)
-	ok(f.event == "perro", "ya pasada la Fiesta, sí llega")
-	var full := _fresh()
-	full.arrivals_open = false
-	full.party = Shift.CALM_FULL
-	full._schedule = [{"id": "perro", "at": 0.0}]
-	full.tick(0.05)
-	ok(full.event == "", "con la Fiesta por empezar, el perro se espera")
-	for day in range(1, 9):
-		var plan := Shift.new(Career.new(), Db.level(day), day)._schedule.filter(func(e: Dictionary) -> bool: return e["id"] == "perro")
-		ok(plan.size() == (1 if day < 5 else 2), "el día %d llega el perro" % day)
-	# Quien calcula lo corre; quien no hace nada pierde comida y combo, no dinero.
-	var s := _fresh()
-	s._set_streak(Shift.COMBO_STEP * 2)
-	s.taco_sales = 100
-	var c := s.spawn_customer()
-	var patience := c.patience
-	s.start_event("perro")
-	var sec := 0.0
-	while s.chase != null and sec < 40.0:
-		if s.chase.can_throw():
-			s.chase.throw_at(s.chase.lead())
-		s.tick(0.02)
-		sec += 0.02
-	ok(s.event == "" and s.earned > 100 and sec < 14.0, "con puntería se va y deja bono (%.0f s)" % sec)
-	ok(c.patience == patience, "mientras, nadie se desespera")
-	for i in 3:
-		s.kitchen.plates[0].tacos.append(taco("suadero", "jugoso_sellado", []))
-	var had := s.total()
-	s.start_event("perro")
-	sec = 0.0
-	while s.chase != null and sec < 40.0:
-		s.tick(0.02)
-		sec += 0.02
-	s.tick(0.02)
-	ok(s.kitchen.plates[0].tacos.size() == 1 and s.combo() == 2 and s.total() < had, "si llega se lleva dos tacos, su precio y un escalón (%.0f s)" % sec)
-	var miss := DogChase.new(6, false, RandomNumberGenerator.new())
-	while miss.state == DogChase.State.READY:
-		miss.tick(0.02)
-	ok(miss.throw_at(Vector2(3, -6)) and not miss.throw_at(Vector2(3, -6)), "hay que volver a llenar la jícara")
-	# Tirarle a donde está, sin calcular, casi nunca alcanza cuando ya corre.
-	var lazy := 0
-	for n in 40:
-		var r := RandomNumberGenerator.new()
-		r.seed = n
-		var d := DogChase.new(6, false, r)
-		while not d.is_over():
-			if d.can_throw():
-				d.throw_at(d.pos)
-			d.tick(0.02)
-		lazy += int(d.won)
-	ok(lazy < 34, "tirarle a donde está no basta (%d de 40)" % lazy)
-
 func _save() -> void:
 	var c := Career.new()
 	ok(not c.buy_upgrade("machete_carbono") and c.money == 0.0, "sin dinero no hay mejora")
-	ok(c.next_upgrade() == "hielera", "siempre se sabe qué sigue")
-	var r := c.settle({"dia": 1, "total": 250, "estrellas": 0, "mejor_combo": 2, "ultimas": 0})
-	ok(c.day == 1 and c.money == 250.0 and not r["abre"], "sin estrella no se pasa, pero lo ganado se queda")
-	r = c.settle({"dia": 1, "total": 950, "estrellas": 2, "mejor_combo": 3, "ultimas": 1})
+	ok(c.next_upgrade() == "hielera" and c.first_buy() == "", "siempre se sabe qué sigue")
+	var r := c.settle({"dia": 1, "total": 250, "estrellas": 0, "mejor_combo": 2})
+	ok(c.day == 1 and c.money == 250.0 and not r["abre"] and r["nuevas"] == 0, "sin estrella no se pasa, pero lo ganado se queda")
+	ok(c.first_buy() == "hielera", "en cuanto alcanza se le enseña a comprar")
+	r = c.settle({"dia": 1, "total": 950, "estrellas": 2, "mejor_combo": 3})
 	ok(c.day == 2 and r["record"] and c.stars_of(1) == 2 and c.best_of(1) == 950, "con estrella se abre el día 2")
-	c.settle({"dia": 1, "total": 400, "estrellas": 1, "mejor_combo": 1, "ultimas": 0})
+	c.settle({"dia": 1, "total": 400, "estrellas": 1, "mejor_combo": 1})
 	ok(c.day == 2 and c.stars_of(1) == 2 and c.best_of(1) == 950 and c.money == 1600.0, "repetir nunca quita estrellas")
-	ok(c.buy_upgrade("machete_carbono") and c.money == 1400.0 and not c.buy_upgrade("machete_carbono"), "la mejora cuesta lo que dice, una vez")
+	var due := c.price("machete_carbono")
+	ok(c.buy_upgrade("machete_carbono") and c.money == 1600.0 - due and c.first_buy() == "" and not c.buy_upgrade("machete_carbono"), "la mejora cuesta lo que dice; el segundo nivel pide más estrellas")
 	var copy := Career.new()
 	copy.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
 	ok(copy.to_dict() == c.to_dict(), "la partida guardada regresa igual")
@@ -564,18 +509,25 @@ func _save() -> void:
 	var old := Career.new()
 	old.from_dict({"money": -120.0, "reputation": 240.0, "day": 5.0, "upgrades": ["machete_carbono", "focos_led"], "carry": {"suadero": 4.0}, "debt": 800.0, "loans": 1.0, "best_streak": 14.0, "best_encore": 2.0, "over": true, "learned": ["tutorial"], "help": false})
 	ok(old.day == 5 and old.money == 0.0 and old.total_stars() == 4 and not old.help, "las partidas viejas siguen, sin deudas")
-	ok(old.upgrades == ["machete_carbono", "focos_led", "hielera", "trompo", "tripa", "vaporera"] and old.playlist().size() == 5, "y con las carnes y canciones que ya tenían (%s)" % str(old.upgrades))
+	ok(["machete_carbono", "focos_led", "hielera", "trompo", "tripa", "vaporera"].all(func(id: String) -> bool: return old.is_maxed(id)) and old.upgrades.size() == 7 and old.playlist().size() == 5, "y con las carnes y canciones que ya tenían (%s)" % str(old.upgrades))
 	var rich := Career.new()
 	rich.from_dict({"money": 12000.0, "day": 3, "stars": [3, 2], "best": [2700, 2100], "upgrades": []})
 	ok(rich.money == 1200.0 and rich.best_of(1) == 270, "su dinero baja a los precios nuevos")
 	var again := Career.new()
 	again.from_dict(JSON.parse_string(JSON.stringify(rich.to_dict())))
 	ok(again.money == 1200.0 and again.best_of(1) == 270, "y solo una vez")
+	var twelve := Career.new()
+	twelve.from_dict({"eco": 2, "money": 500.0, "day": 6, "stars": [3, 3, 3, 3, 3], "upgrades": ["hielera", "bote_grande", "chalan"], "dog_meals": 4, "best_encore": 4})
+	ok(is_equal_approx(twelve.effects()["propina"], 1.5) and twelve.effects()["chalan"] == 2 and twelve.money == 500.0, "lo comprado antes de los niveles sirve igual que servía")
 	# Metas que suben y mejoras que se pueden pagar.
 	for day in range(1, 13):
 		var g: Array = Db.level(day)["estrellas"]
 		ok(g[0] < g[1] and g[1] < g[2] and (day == 1 or g[0] >= Db.level(day - 1)["estrellas"][0]), "estrellas en orden el día %d" % day)
-	ok(float(Db.upgrades["hielera"]["precio"]) <= float(Db.level(1)["estrellas"][0]), "con la primera estrella alcanza la primera mejora")
+	ok(float(Db.upgrades["hielera"]["precio"][0]) <= float(Db.level(1)["estrellas"][0]), "con la primera estrella alcanza la primera mejora")
+	for id: String in Db.upgrades:
+		var u: Dictionary = Db.upgrades[id]
+		var n := Career.max_level(id)
+		ok(u["estrellas"].size() == n and u["desc"].size() == n and u["efecto"].values().all(func(v: Array) -> bool: return v.size() == n), "%s trae todo en cada nivel" % id)
 
 ## Qué gráficos se le ofrecen a cada teléfono según su chip y su memoria.
 func _phones() -> void:
@@ -586,7 +538,7 @@ func _phones() -> void:
 	ok(Calidad.recommended() in Calidad.available() and 60 in Calidad.rates() and 30 in Calidad.rates(), "lo recomendado siempre está entre lo que se ofrece")
 	var c := Career.new()
 	ok(c.is_new() and "tutorial" not in c.learned, "quien empieza no se sabe el tutorial")
-	c.settle({"dia": 1, "total": 950, "estrellas": 1, "mejor_combo": 1, "ultimas": 0})
+	c.settle({"dia": 1, "total": 950, "estrellas": 1, "mejor_combo": 1})
 	ok(not c.is_new(), "ya con una estrella no es nuevo")
 	var p := Practice.new(Career.new())
 	for _i in 40:

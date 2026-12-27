@@ -1,5 +1,5 @@
 extends Node
-## Flujo: cortina (precompila shaders) -> inicio -> directo a jugar la primera vez -> turno -> la última -> estrellas -> mejoras.
+## Flujo: cortina (precompila shaders) -> inicio -> directo a jugar la primera vez -> turno -> corte con sus estrellas -> mejoras.
 
 const SAVE := "user://partida.json"
 const WARMUP_MIN := 4.0   # el contador de pipelines sube al pedirlos, no al terminarlos
@@ -46,8 +46,7 @@ func _ready() -> void:
 	shop.songs_changed.connect(_share_songs)
 	hud.pause_pressed.connect(_set_paused.bind(true))
 	shop.opened.connect(func(day: int) -> void: _save_game(); _start_shift(day))
-	hud.skip_practice.connect(_end_practice)
-	result.encore_chosen.connect(_on_encore)
+	hud.skip_practice.connect(_end_practice.bind(true))
 	result.shop.connect(_open_shop)
 	result.again.connect(func() -> void: _start_shift(int(shift.level["dia"])))
 	_build_pause()
@@ -75,14 +74,11 @@ func _process(dt: float) -> void:
 func _warm_up(dt: float) -> void:
 	_warm += dt
 	# Cada toma del inicio y la vista del taquero pasan por la cortina: así nada se compila a la vista.
-	var lap := _frame % (Cinema.SHOTS.size() + 2)
+	var lap := _frame % (Cinema.SHOTS.size() + 1)
 	_frame += 1
 	view.show_crew(lap < Cinema.SHOTS.size())          # cada toma con las luces que de verdad va a tener
-	view.dog_scene.visible = false
 	if lap < Cinema.SHOTS.size():
 		cinema.start(lap, 0.5)
-	elif lap == Cinema.SHOTS.size():
-		view.dog_scene.preview()
 	else:
 		view.camera.make_current()
 	var pipes := 0
@@ -92,7 +88,6 @@ func _warm_up(dt: float) -> void:
 	_last_pipes = pipes
 	curtain.goal = 0.55 + 0.43 * (1.0 - exp(-_warm / 2.2))
 	if ((_warm > WARMUP_MIN and _calm > 0.7) or _warm > WARMUP_MAX) and Rotulo.clock > Rotulo.READY:
-		view.dog_scene.stop()
 		view.show_crew(true)
 		add_child(pace)   # hasta aquí: compilar shaders no cuenta como lentitud
 		_open_title()
@@ -130,24 +125,28 @@ func _close_title() -> void:
 	view.camera.make_current()
 	Sfx.stop_ambience()
 
-## Quien abre el puesto por primera vez, o empezó de cero, pasa por el tutorial. Después, a las mejoras.
+## Quien abre el puesto por primera vez, o empezó de cero, pasa por el tutorial, que acaba con su
+## primera compra. Después, a las mejoras.
 func _play() -> void:
 	_close_title()
 	if "tutorial" not in career.learned and career.is_new():
 		_start_practice()
-	elif career.day == 1 and career.stars_of(1) == 0:
+	elif career.is_new() and career.first_buy() == "":
 		_start_shift(1)
 	else:
 		_open_shop()
 
-func _open_shop() -> void:
+func _open_shop(gift := 0) -> void:
 	_close_title()
 	Sfx.music(-13.0)
-	shop.open(career)
+	shop.open(career, gift)
 
 func _start_shift(day: int) -> void:
 	_run(Shift.new(career, Db.level(day), randi()))
-	if "punto" in career.learned:
+	if career.is_new():
+		hud.juice.shout("¡Ahora sí, de verdad!", "Día 1  ·  gana %s y te llevas tu primera estrella" % Ui.money(shift.goal(1)), Ui.FOSFO, 110, 2.2)
+		career.learn("punto")
+	elif "punto" in career.learned:
 		hud.juice.shout("Día %d" % day, "%s  ·  gana %s" % [shift.level["titulo"], Ui.money(shift.goal(1))], Ui.FOSFO, 130, 1.7)
 	else:                                # quien ya jugaba no pasa por el tutorial: se le dice una vez
 		hud.juice.shout("Sácalo en verde", "Carne y tortilla en su punto: más propina y más fama", Ui.PUNTO[Punto.VERDE], 110, 3.2)
@@ -173,8 +172,9 @@ func _start_practice() -> void:
 func _on_lesson(n: int) -> void:
 	hud.juice.shout("Lección %d" % n if n > 1 else "¡Te enseño!", "%s. Toca donde te señala el dedo." % Practice.LESSONS[n - 1][1] if n > 1 else "Toca donde te señala el dedo. Aquí nada se quema.", Ui.FOSFO, 100, 1.6)
 
-## Terminó o lo saltó. La primera vez se queda con lo que ganó y pasa directo al día 1.
-func _end_practice() -> void:
+## La primera vez se queda con lo que ganó, y con eso hace su primera compra antes de abrir el día 1.
+## Quien lo salta va directo al día 1; la compra se le enseña al terminar, cuando ya le alcance.
+func _end_practice(skipped := false) -> void:
 	var first := "tutorial" not in career.learned
 	running = false
 	touch.enabled = false
@@ -186,10 +186,15 @@ func _end_practice() -> void:
 		career.money += maxf(0.0, shift.total())
 		career.learn("tutorial")
 	career.learn("punto")
+	var gift := 0
+	if first and not skipped and career.upgrades.is_empty():      # si no le alcanza, el compadre pone lo que falta
+		gift = ceili(maxf(0.0, career.price(career.next_upgrade()) - career.money))
+		career.money += gift
 	_save_game()
-	_play()
-	if first and running:
-		hud.juice.shout("¡Ahora sí, de verdad!", "Día 1  ·  gana %s" % Ui.money(shift.goal(1)), Ui.FOSFO, 110, 1.9)
+	if gift > 0:
+		_open_shop(gift)
+	else:
+		_play()
 
 func _shift_over() -> void:
 	if shift is Practice:
@@ -198,19 +203,7 @@ func _shift_over() -> void:
 	running = false
 	touch.enabled = false
 	touch.cancel_all()
-	shift.check_encore()
-	if shift.can_encore():
-		result.ask_encore(shift)
-	else:
-		_close_shift()
-
-func _on_encore(go: bool) -> void:
-	if go:
-		shift.start_encore()
-		touch.enabled = true
-		running = true
-	else:
-		_close_shift()
+	_close_shift()
 
 func _close_shift() -> void:
 	var report := career.settle(shift.close())

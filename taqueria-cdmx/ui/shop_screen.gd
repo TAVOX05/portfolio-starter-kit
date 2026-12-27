@@ -18,6 +18,9 @@ var _body: VBoxContainer
 var _cards: ScrollContainer
 var _days: ScrollContainer
 var _at := 0                  ## por dónde iba el carrusel antes de rehacer la pantalla
+var _open_button: Button
+var _teach: BuyLesson         ## la lección de compra, mientras dura
+var _gift := 0                ## lo que puso el compadre para la primera compra
 
 func _ready() -> void:
 	theme = Ui.theme()
@@ -30,11 +33,19 @@ func _stop_preview() -> void:
 	if not visible and career != null and Sfx.song() not in career.playlist():
 		Sfx.next_song()
 
-func open(p_career: Career) -> void:
+## Si ya le alcanza y nunca ha comprado, se le enseña cómo. `gift` es lo que le completó el compadre.
+func open(p_career: Career, gift := 0) -> void:
 	career = p_career
 	day = career.day
 	_at = 0
+	_gift = gift
 	visible = true
+	if _teach != null:
+		_teach.queue_free()
+		_teach = null
+	if career.first_buy() != "":
+		tab = Db.upgrades[career.first_buy()]["tipo"]
+		_teach = BuyLesson.new()
 	rebuild()
 
 func rebuild() -> void:
@@ -45,7 +56,22 @@ func rebuild() -> void:
 	_body.add_child(_top())
 	_body.add_child(_goods())
 	_body.add_child(_bottom())
+	if _teach != null:
+		if _teach.get_parent() != null:
+			remove_child(_teach)
+		add_child(_teach)            # siempre encima de lo recién hecho
+		_guide()
 	_show_places.call_deferred()
+
+## Primero la compra, luego abrir el día. Con eso ya sabe todo lo que hay que saber de esta pantalla.
+func _guide() -> void:
+	var head := "Tutorial · lección %d de %d" % [Practice.LESSONS.size(), Practice.LESSONS.size()] if career.is_new() else "Tu primera compra"
+	var id := career.first_buy()
+	if id != "":
+		var paid := "Tu compadre te completa con %s para la primera. " % Ui.money(_gift) if _gift > 0 else ""
+		_teach.say(find_child("compra_" + id, true, false), head, Practice.LESSONS[-1][0], "Con lo que ganas compras lo que hace crecer el puesto. %s\nToca el precio." % paid)
+	else:
+		_teach.say(_open_button, head, "¡Ya es tuya!", "Los refrescos ya salen en tu barra. Gana estrellas: abren el día que sigue y compras más grandes.")
 
 func _show_places() -> void:
 	_cards.scroll_horizontal = _at
@@ -72,7 +98,7 @@ func _top() -> Control:
 	known.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h.add_child(known)
 	h.add_child(_purse(func(c: Control) -> void: Juice.draw_star(c, Vector2(22, 33), 19, true)))
-	h.add_child(Ui.label("%d de %d" % [career.total_stars(), career.day * 3], 34, Ui.PAPEL, true))
+	h.add_child(Ui.label("%d" % career.total_stars(), 34, Ui.PAPEL, true))
 	h.add_child(_purse(func(c: Control) -> void: Juice.draw_coin(c, Vector2(24, 34), 21)))
 	h.add_child(Ui.label(Ui.money(career.money), 60, Juice.GOLD, true))
 	return h
@@ -117,7 +143,7 @@ func _goods() -> Control:
 	return _cards
 
 func _rank(id: String) -> float:
-	return float(Db.upgrades[id]["precio"]) + (1000000.0 if id in career.upgrades else 0.0)
+	return 1e6 if career.is_maxed(id) else career.price(id)
 
 func _paper(bright: bool, icon: UpgradeIcon, title: String, desc: String) -> Array:
 	var p := PanelContainer.new()
@@ -158,10 +184,13 @@ func _pay_button(id: String, text: String, can: bool, color: Color, act: Callabl
 
 func _card(id: String) -> Control:
 	var u: Dictionary = Db.upgrades[id]
-	var mine := id in career.upgrades
-	var can := career.money >= float(u["precio"]) and not career.is_locked(id)
-	var made := _paper(can or mine, UpgradeIcon.new(id), u["nombre"], u["desc"])
+	var mine := career.is_maxed(id)
+	var can := career.can_buy(id)
+	var made := _paper(can or mine, UpgradeIcon.new(id), u["nombre"], u["desc"][mini(career.level_of(id), Career.max_level(id) - 1)])
 	var v: VBoxContainer = made[1]
+	if Career.max_level(id) > 1:
+		v.add_child(_levels(id))
+		v.move_child(v.get_child(-1), 2)
 	var gain := ""
 	if u.has("carne"):
 		gain = "Te deja %s por taco" % Ui.cost(_margin(u["carne"]))
@@ -174,8 +203,36 @@ func _card(id: String) -> Control:
 	elif career.is_locked(id):
 		v.add_child(_ink("Primero: %s" % Db.upgrades[u["pide"]]["nombre"], 22, Color("9c2f1c")))
 	else:
-		v.add_child(_pay_button("compra_" + id, Ui.money(u["precio"]), can, Ui.VERDE, _buy.bind(id)))
+		if career.total_stars() < career.stars_needed(id):
+			v.add_child(_star_price(career.stars_needed(id)))
+		v.add_child(_pay_button("compra_" + id, Ui.money(career.price(id)), can, Ui.VERDE, _buy.bind(id)))
 	return made[0]
+
+## Un punto por nivel; los llenos ya son tuyos.
+func _levels(id: String) -> Control:
+	var c := Control.new()
+	var n := Career.max_level(id)
+	c.custom_minimum_size = Vector2(238, 24)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func() -> void:
+		for i in n:
+			var at := Vector2(c.size.x * 0.5 + (i - (n - 1) * 0.5) * 30.0, 12)
+			c.draw_circle(at, 9.0, Ui.TINTA, true, -1.0, true)
+			c.draw_circle(at, 6.5, Color("3da035") if i < career.level_of(id) else Ui.PAPEL, true, -1.0, true))
+	return c
+
+## Lo grande pide estrellas además de dinero.
+func _star_price(n: int) -> Control:
+	var h := Ui.hbox(4)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var icon := Control.new()
+	icon.custom_minimum_size = Vector2(30, 30)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.draw.connect(func() -> void: Juice.draw_star(icon, Vector2(15, 16), 13, true))
+	h.add_child(icon)
+	h.add_child(_ink("Pide %d (llevas %d)" % [n, career.total_stars()], 23, Color("9c2f1c"), true))
+	return h
 
 func _discount() -> float:
 	return float(career.effects().get("insumos", 1.0))
@@ -284,7 +341,7 @@ func _tacos_table() -> Control:
 	return made[0]
 
 func _supplies_table() -> Control:
-	var note := "Precios de referencia en CDMX, diciembre de 2026." + (" Tu marchante te rebaja 15 %." if _discount() < 1.0 else "")
+	var note := "Precios de referencia en CDMX, diciembre de 2026." + (" Tu marchante te rebaja %d %%." % roundi(100.0 - 100.0 * _discount()) if _discount() < 1.0 else "")
 	var made := _table("A cómo compras", note, 4, 832)
 	var ids := Db.supplies.keys()
 	var half := ceili(ids.size() / 2.0)
@@ -310,7 +367,8 @@ func _bottom() -> Control:
 		row.add_child(_day_button(d))
 	h.add_child(_days)
 	h.add_child(_about())
-	h.add_child(Ui.button("Abrir día %d" % day, func() -> void: opened.emit(day), 46, Ui.FOSFO, Vector2(310, 104)))
+	_open_button = Ui.button("Abrir día %d" % day, func() -> void: opened.emit(day), 46, Ui.FOSFO, Vector2(310, 104))
+	h.add_child(_open_button)
 	return h
 
 func _day_button(d: int) -> Button:

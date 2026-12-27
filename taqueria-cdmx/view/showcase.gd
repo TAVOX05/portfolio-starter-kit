@@ -5,7 +5,6 @@ extends RefCounted
 
 static func make_shift() -> Shift:
 	var career := Career.new()
-	career.dog_meals = 9
 	career.upgrades = Career.STATIONS + (["tercer_plato"] as Array[String])
 	var s := Shift.new(career, Db.level(6), 11)
 	return s

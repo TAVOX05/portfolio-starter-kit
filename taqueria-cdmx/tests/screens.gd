@@ -1,9 +1,9 @@
 extends SceneTree
 ## Captura las pantallas del juego con estado preparado.
-##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,opciones,nivel_minimo..nivel_ultra,toma0..toma5,pausa,tutorial,tutorial2,dia,turno,cobro,combo,fiesta,evento,gas,ultima,corte,corte2,corte0,mejoras]
+##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,opciones,nivel_minimo..nivel_ultra,toma0..toma5,pausa,tutorial,tutorial2,dia,turno,cobro,combo,fiesta,evento,gas,corte,corte2,corte0,mejoras]
 var main: Node
 var _dir := "."
-var _todo: Array = ["turno", "cobro", "fiesta", "evento", "ultima", "corte2", "mejoras"]
+var _todo: Array = ["turno", "cobro", "fiesta", "evento", "corte2", "mejoras"]
 var _settle := 0
 var _now := ""
 
@@ -55,10 +55,24 @@ func _stage(id: String) -> void:
 		main.career.stars.assign([3, 3, 2, 1])
 		main.career.fame = 58.0
 		main.career.best.assign([310, 605, 760, 420])
-		main.career.upgrades.assign(["hielera", "machete_carbono", "trompo"])
+		main.career.upgrades.assign(["hielera", "machete_carbono", "trompo", "cartulina"])
 		main.result.visible = false
 		main.shop.tab = id if not id.begins_with("mejoras") else "puesto"
 		main.shop.open(main.career)
+		return
+	if id.begins_with("compra"):         # la lección de compra: antes y después
+		_clear()
+		if id == "compra" or main.shop._teach == null:
+			main.hud.visible = false
+			main.career = Career.new()
+			main.career.money = 100.0
+			main.shop.open(main.career, 22)
+		if id == "compra2":
+			main.shop._buy("hielera")
+			for n in main.shop.get_parent().get_children():
+				if n is Juice:
+					n.clear()
+		main.shop._teach._t = 0.3
 		return
 	if id.begins_with("toma"):          # toma0, toma1… : la pantalla de inicio en cada escena
 		if not main.title.visible:
@@ -178,29 +192,6 @@ func _stage(id: String) -> void:
 			s.start_event("gas")
 			s.event_action()
 			main.hud._show_tank()
-		"perro0", "perro", "perro2", "perro3":
-			j.clear()
-			s.party_left = 0.0
-			j.party = false
-			s.event = ""
-			if s.chase == null:
-				s.start_event("perro")
-			if id == "perro0":
-				main.hud._dog._process(0.4)
-				return
-			for i in 300:
-				if s.chase.state == DogChase.State.RUN and (id != "perro3" or s.chase.danger() > 0.45):
-					break
-				s.chase.tick(0.05)
-			main.view.dog_scene._gait = 1.2
-			if id != "perro3":
-				for i in 7:
-					s.chase.tick(0.05)
-			s.chase.cooldown = 0.0
-			s.chase.throw_at(s.chase.lead())
-			for i in (9 if id == "perro2" else 5):
-				s.chase.tick(0.05)
-			main.hud._dog._process(0.12)
 		"regada":
 			j.clear()
 			s.charged.emit(0.67, "Tortilla quemada")
@@ -212,10 +203,7 @@ func _stage(id: String) -> void:
 		"destapada":
 			s.kitchen.vaporera.open = true
 			main.view._lid(s.kitchen, 1.0)
-		"ultima":
-			main.hud._event.visible = false
-			main.result.ask_encore(s)
-		"corte", "corte2", "corte0":
+		"corte", "corte2", "corte0", "cuentas":
 			s.served = 47
 			s.parties = 2
 			s.best_combo = 4
@@ -229,7 +217,9 @@ func _stage(id: String) -> void:
 				s.tips = 0
 				s.stars = 0
 			main._close_shift()
-			main.result._t = {"corte": 1.0, "corte2": 3.6, "corte0": 3.6}[id]
+			main.result._t = {"corte": 1.0, "corte2": 3.6, "corte0": 3.6, "cuentas": 3.6}[id]
+			if id == "cuentas":
+				main.result._toggle_books()
 			for i in 20:
 				main.result._process(0.02)
 

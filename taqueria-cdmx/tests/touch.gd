@@ -95,10 +95,12 @@ func _process(dt: float) -> bool:
 			elif main.result.visible:
 				_day1 = main.shift
 				_served = _day1.served
-				if press("Cerrar y contar"):
-					_stage = "corte"
+				_stage = "corte"
 		"corte":
-			if main.career.day == 2 and press("Mejorar el puesto"):
+			main.career.money = maxf(main.career.money, 100.0)      # aquí se prueba el toque, no la suerte: que alcance
+			if not main.result._books.visible:
+				press("Ver cuentas")
+			elif main.career.day == 2 and press("Mejorar el puesto"):
 				_stage = "mejoras"
 				_money = main.career.money
 		"mejoras":
@@ -232,9 +234,6 @@ func _cook() -> void:
 func _event(s: Shift) -> void:
 	var r: Rect2 = main.hud._event.get_global_rect()
 	match Db.events[s.event]["gesto"]:
-		"aim":
-			if s.chase.can_throw():
-				tap(main.view.dog_scene.screen(s.chase.lead(), DogScene.AIM_Y))
 		"swipe":
 			drag([r.position + Vector2(40, 40), r.position + Vector2(340, 60)])
 		"steps":

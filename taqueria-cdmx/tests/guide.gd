@@ -1,6 +1,6 @@
 extends "res://tests/touch.gd"
 ## Un jugador que no sabe nada: solo repite el gesto que le señala el dedo del tutorial.
-## Tiene que terminar la práctica, armar la Fiesta, llegar solo al día 1 y despachar sin error cada carne nueva.
+## Tiene que terminar la práctica, armar la Fiesta, comprar su hielera, llegar solo al día 1 y despachar sin error cada carne nueva.
 ##   godot --headless --fixed-fps 60 --path . -s tests/guide.gd
 ## LOCO=n hace que antes alguien toque a lo loco 40 s con la semilla n; no debe atorarse.
 const LESSONS := [[2, "campechano", ""], [3, "pastor", ""], [4, "tripa", "bien_dorada"], [4, "tripa", "suave"], [5, "cabeza", ""], [6, "lengua", ""]]
@@ -39,13 +39,16 @@ func _process(dt: float) -> bool:
 			main.shift.kitchen.vaporera.open = false   # con el dedo no se puede abrir el día 1
 		if main.running and not main.shift is Practice:
 			print("tutorial completo en %d s, %d pasos, %d pesos, %d fiestas" % [int(_since), _steps, main.career.money, _parties])
-			if main.career.money < 40.0 or _parties != 1:
-				return _done("el tutorial debe pagar y enseñar la Fiesta")
+			if "hielera" not in main.career.upgrades or _parties != 1:
+				return _done("el tutorial debe enseñar la Fiesta y a comprar")
 			_q.clear()
 			_next_lesson()
 		elif main.running:
 			_parties = main.shift.parties
 			_follow()
+		elif main.shop.visible and main.shop._teach != null:      # la última lección: comprar y abrir
+			tap((main.shop._teach.target as Control).get_global_rect().get_center())
+			_wait = -0.8
 		elif "tutorial" in main.career.learned:
 			return _done("al acabar el tutorial no abrió el día 1")
 		else:

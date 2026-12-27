@@ -11,11 +11,10 @@ const LOD := 0.35
 const CLIP_PACE := 2.0 * 0.29 / (0.6 * 28.0 / 30.0)   ## m/s a los que el pie no patina (build_people.py)
 const PACE := 1.32                                    ## paso normal en la calle
 const OFFSTAGE := 2.9                                 ## fuera del cuadro
-const LANE_IN := -2.35                                ## por dónde llegan; el perro duerme más acá
+const LANE_IN := -2.35                                ## por dónde llegan
 const LANE_OUT := -2.87                               ## por la orilla, casi en la guarnición
 const ROOM := 1.15                                    ## m que se guardan al cruzarse
 const CLOSE := 0.8                                    ## tan cerca ya no se para: mejor que acabe de pasar
-const DOG_SIDE := -1.05                               ## más a la izquierda está el perro: se le da la vuelta
 const MOODS := {"espera": ["espera", "mira"], "apura": ["apura", "espera"], "come": ["come"], "paga": ["paga"], "fiesta": ["mira", "espera"]}
 const ONCE := ["saluda", "adios", "reniega"]
 
@@ -77,10 +76,9 @@ func _play(clip: String, blend := 0.35, at_random := false) -> void:
 ## Entra a cuadro por un lado, camina por la banqueta y se acomoda en su lugar.
 func walk_in(spot: Vector3) -> void:
 	var side := _side(spot.x)
-	var turn_x := maxf(spot.x, DOG_SIDE)
 	_path.clear_points()
 	_path.add_point(Vector3(side * OFFSTAGE, 0, LANE_IN), Vector3.ZERO, Vector3(-side * 0.5, 0, 0))
-	_path.add_point(Vector3(turn_x + side * 0.42, 0, LANE_IN), Vector3(side * 0.3, 0, 0), Vector3(-side * 0.34, 0, 0))
+	_path.add_point(Vector3(spot.x + side * 0.42, 0, LANE_IN), Vector3(side * 0.3, 0, 0), Vector3(-side * 0.34, 0, 0))
 	_path.add_point(spot, Vector3(0, 0, -0.55), Vector3.ZERO)
 	_start_walk(_pace)
 
@@ -88,10 +86,9 @@ func walk_in(spot: Vector3) -> void:
 func walk_out(happy: bool) -> void:
 	_leaving = true
 	var side := _side(position.x)
-	var turn_x := maxf(position.x, DOG_SIDE)
 	_path.clear_points()
-	_path.add_point(position, Vector3.ZERO, Vector3(side * 0.10 + turn_x - position.x, 0, -0.45))
-	_path.add_point(Vector3(turn_x + side * 0.75, 0, LANE_OUT), Vector3(-side * 0.40, 0, 0.12), Vector3(side * 0.3, 0, 0))
+	_path.add_point(position, Vector3.ZERO, Vector3(side * 0.10, 0, -0.45))
+	_path.add_point(Vector3(position.x + side * 0.75, 0, LANE_OUT), Vector3(-side * 0.40, 0, 0.12), Vector3(side * 0.3, 0, 0))
 	_path.add_point(Vector3(side * OFFSTAGE, 0, LANE_OUT))
 	if mode == Mode.WALK:            # ni alcanzó a llegar
 		_start_walk(_v)

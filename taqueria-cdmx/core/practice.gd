@@ -1,7 +1,7 @@
 class_name Practice
 extends Shift
 ## Tutorial: tres clientes con toda la paciencia del mundo y sin reloj, pero ya pagan. Los dos
-## primeros llenan el medidor y el tercero llega a media Fiesta. La carne no se quema y lo que no va con el pedido se corrige solo.
+## primeros llenan el medidor y el tercero llega a media Fiesta. Al final, con lo ganado, la primera compra. La carne no se quema y lo que no va con el pedido se corrige solo.
 
 const ORDERS := [
 	{"meat": "suadero", "tortilla": "sencilla", "toppings": ["cebolla", "cilantro"], "extras": [], "qty": 1},
@@ -10,7 +10,7 @@ const ORDERS := [
 ]
 
 ## Cómo se llama cada lección y qué se aprende.
-const LESSONS := [["Tu primer taco", "Uno de suadero con todo"], ["Copia, limones y salsa", "Dos de longaniza"], ["¡La Fiesta!", "Te dejan más propina: córrele"]]
+const LESSONS := [["Tu primer taco", "Uno de suadero con todo"], ["Copia, limones y salsa", "Dos de longaniza"], ["¡La Fiesta!", "Te dejan más propina: córrele"], ["Haz crecer tu puesto", "Tu primera compra"]]      ## la última es en la tienda (ui/buy_lesson.gd)
 
 signal lesson(n: int)
 

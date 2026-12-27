@@ -29,9 +29,6 @@ func _init(p_kind: String, p_shift: Shift, seed_value: int) -> void:
 		period = 0.16
 
 func tick(dt: float) -> void:
-	if shift.chase != null:
-		_throw(dt)
-		return
 	if shift.busy > 0.0:
 		return
 	_t += dt
@@ -44,15 +41,6 @@ func tick(dt: float) -> void:
 		_play()
 		if trace:
 			print("%.1f  plan=%s fritura=%s montones=%s comal=%d plato=%s" % [shift.time, _last, shift.kitchen.pieces.map(func(p: MeatPiece) -> String: return "%s%d@%.1f" % [p.meat.left(3), p.portions, p.cook]), shift.kitchen.piles.map(func(p: ChopPile) -> String: return "%s%d h%d" % [p.kind().left(4), p.left, p.hits]), shift.kitchen.comal.size(), shift.kitchen.plates[0].tacos.map(func(t: Taco) -> String: return t.meat.left(3) + "+" + str(t.toppings.size()))])
-
-## Calcula a dónde va el perro, con el pulso de cada quien.
-func _throw(dt: float) -> void:
-	_t += dt
-	if _t < period or not shift.chase.can_throw():
-		return
-	_t = 0.0
-	var err: float = {"maestro": 0.18, "aprendiz": 0.42, "machacador": 1.2}[kind]
-	shift.chase.throw_at(shift.chase.lead() + Vector2(rng.randfn(0.0, err), rng.randfn(0.0, err)))
 
 # --- Machacador --------------------------------------------------------------
 

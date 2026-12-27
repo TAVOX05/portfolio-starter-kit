@@ -32,10 +32,6 @@ func _process(dt: float) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if shift == null or not enabled:
 		return
-	if shift.chase != null:                 # con el perro enfrente, tocar es aventar agua
-		if e is InputEventScreenTouch and (e as InputEventScreenTouch).pressed:
-			shift.chase.throw_at(view.dog_scene.aim((e as InputEventScreenTouch).position))
-		return
 	if e is InputEventScreenTouch:
 		var t := e as InputEventScreenTouch
 		if t.pressed:

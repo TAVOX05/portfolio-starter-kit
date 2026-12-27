@@ -39,7 +39,6 @@ var trompo: Trompo
 var vaporera := Vaporera.new()
 var pina_flight := -1.0         ## segundos en el aire; -1 = nadie la aventó
 var pina_target: Taco
-var on_floor := 0               ## comida tirada: esto es lo que llama al perro
 
 func _init(p_fx: Dictionary) -> void:
 	fx = p_fx
@@ -389,5 +388,4 @@ func hand_pina(plate_i: int, taco_i: int) -> bool:
 
 func _drop_pina() -> void:
 	pina_flight = -1.0
-	on_floor += 1
 	wasted.emit("pina", "La piña se fue a la banqueta", Costs.each("pina"))

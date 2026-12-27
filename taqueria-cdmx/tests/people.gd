@@ -1,6 +1,6 @@
 extends SceneTree
 ## La gente camina de verdad: llega a su lugar viendo a la barra, el pie de apoyo no patina,
-## no pisa al perro, hace sus gestos y al irse desaparece.
+## hace sus gestos y al irse desaparece.
 ##   godot --headless --fixed-fps 60 --path . -s tests/people.gd
 const DT := 1.0 / 60.0
 const MAX_SLIDE := 0.22          ## m/s promedio del pie apoyado (el cuerpo va a 1.3)
@@ -11,7 +11,6 @@ func _init() -> void:
 	_go.call_deferred()
 
 func _go() -> void:
-	var dog := AABB(Vector3(-2.02, 0, -2.21), Vector3(0.63, 1, 0.73))
 	for who: String in Person.WHO:
 		if who == "taquero":
 			continue
@@ -32,8 +31,6 @@ func _go() -> void:
 				if secs > 6.0:
 					return _bad("%s no llega al lugar %.2f" % [who, x])
 				await process_frame
-				if p.mode == Person.Mode.WALK and dog.has_point(p.position) and x > -1.4:
-					return _bad("%s pisa al perro" % who)
 				var now: Array = feet.map(func(b: int) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(b).origin)
 				var low := 0 if (now[0] as Vector3).y < (now[1] as Vector3).y else 1
 				if before[low] != null and secs > 0.3 and p._v > 1.0 and absf(angle_difference(yaw, p.rotation.y)) < 0.6 * DT:      # en la curva el pie sí gira

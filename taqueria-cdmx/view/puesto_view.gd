@@ -21,7 +21,6 @@ const REFRESH := 0.08       ## el shader anima cada cuadro; la geometría se reh
 static var detail := 1.0                 ## cuántos pedacitos se dibujan; lo baja la calidad mínima
 
 var shift: Shift
-var dog_scene := DogScene.new()          ## el mini juego del perro, con su propia cámara
 var held: MeatPiece                     ## tanda que trae la pinza
 var held_pos := Vector3.ZERO
 var drag_plate := -1
@@ -44,7 +43,7 @@ var _pina_mesh: Mesh
 var _shine := true                     ## vapor y resplandor, según la calidad
 
 func _ready() -> void:
-	for file: String in ["puesto", "comida", "calle", "perro"]:
+	for file: String in ["puesto", "comida", "calle"]:
 		var root: Node3D = (load("res://assets/models/%s.glb" % file) as PackedScene).instantiate()
 		for n in root.find_children("*", "MeshInstance3D", true, false):
 			var mi := n as MeshInstance3D
@@ -57,8 +56,6 @@ func _ready() -> void:
 		else:
 			add_child(root)
 	_place_props()
-	add_child(dog_scene)
-	dog_scene.setup(_mesh("Perro"))
 	_dress_street()
 	_hide_small_from_street()
 	get_viewport().size_changed.connect(_fit_camera)
@@ -105,7 +102,7 @@ func _place_props() -> void:
 	var at := {"Trompo": Layout.TROMPO, "TrompoBase": Layout.TROMPO, "Pina": Layout.TROMPO + Vector3(0, 0.545, 0), "QuemadorTrompo": Layout.TROMPO + Vector3(0, 0, -0.27),
 		"Vaporera": Layout.STEAMER, "Plastico": Layout.STEAMER, "Tronco": Layout.BLOCK, "Comal": Layout.COMAL,
 		"Servilletero": Vector3(-0.80, 1.074, -0.80), "Tanque": Vector3(1.75, 0, -0.2),
-		"Foco": Vector3(0.10, 1.98, -0.36), "Perro": Vector3(-1.75, 0, -1.9), "Taxi": Vector3(0.6, -0.14, -5.2)}
+		"Foco": Vector3(0.10, 1.98, -0.36), "Taxi": Vector3(0.6, -0.14, -5.2)}
 	for id: String in at:
 		(_nodes[id] as Node3D).position = at[id]
 	(_nodes["Comal"] as Node3D).scale.x = Layout.COMAL_SCALE
@@ -143,7 +140,6 @@ func _place_props() -> void:
 	add_child(_s["Tortilla"])
 	(_nodes["Machete"] as Node3D).position = Layout.BLOCK + Vector3(-0.02, 0.128, 0.19)
 	(_nodes["Lona"] as Node3D).visible = true
-	(_nodes["Perro"] as Node3D).rotation.y = -0.9
 	for id: String in ["Trompo", "Lona", "Plastico", "Fachada", "Asfalto", "Banqueta", "Cortinas", "PosteCables", "Ventanas"]:
 		if id not in ["Trompo"]:
 			(_nodes[id] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -301,27 +297,10 @@ func bind(p_shift: Shift) -> void:
 	_seats.clear()
 	shift.customer_arrived.connect(_on_arrived)
 	shift.customer_left.connect(_on_left)
-	shift.event_started.connect(func(id: String) -> void:
-		if id == "perro":
-			show_dog(true))
-	shift.event_ended.connect(func(id: String, _ok: bool) -> void:
-		if id == "perro":
-			show_dog(false))
 	for i in 3:
 		(_nodes["plate%d" % i] as Node3D).visible = i < shift.kitchen.plates.size()
 		(_nodes["bag%d" % i] as Node3D).visible = i < shift.kitchen.plates.size()
 	_stations()
-
-## Cambia a la toma de la calle; la gente se hace a un lado para que se vea el perro.
-func show_dog(on: bool) -> void:
-	for n in get_children():
-		if n is Person and n != _crew:
-			n.visible = not on
-	if on:
-		dog_scene.start(shift.chase)
-	else:
-		dog_scene.stop()
-		camera.make_current()
 
 func chop_fx(pile: int) -> void:
 	_chop_anim = 1.0
@@ -391,7 +370,6 @@ func _refresh(k: Kitchen) -> void:
 	var road := MaterialLib.get_mat("M_asfalto") as ShaderMaterial
 	road.set_shader_parameter("humedad", humidity)
 	road.set_shader_parameter("lluvia", 1.0 if wet else 0.0)
-	(_nodes["Perro"] as Node3D).visible = shift.career.has_dog()
 
 static func _h(n: int) -> float:
 	return fposmod(sin(float(n) * 127.1) * 43758.5453, 1.0)

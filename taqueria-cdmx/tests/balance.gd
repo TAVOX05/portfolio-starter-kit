@@ -1,12 +1,14 @@
 extends SceneTree
 ## Prueba de dificultad y de economía: carreras completas con tres tipos de jugador.
-##   godot --headless --path . -s tests/balance.gd -- [semillas] [dias] [tipo]
-## «neto» es lo que deja el turno; p20 y p80 sirven para fijar las estrellas de levels.json.
+##   godot --headless --path . -s tests/balance.gd -- [semillas] [dias] [tipo] [primera semilla]
+## Carreras largas (90 días) dicen cuánto dura el juego: al final sale en qué día se compró cada cosa.
+## Cada renglón es un turno jugado, aunque se repita el día. «neto» es lo que deja el turno; p20 y p80 sirven para fijar las estrellas de levels.json.
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var seeds := int(args[0]) if args.size() > 0 else 12
 	var days := int(args[1]) if args.size() > 1 else 8
+	var from := int(args[3]) if args.size() > 3 else 0
 	var kinds: Array = [args[2]] if args.size() > 2 else ["machacador", "aprendiz", "maestro"]
 	for kind: String in kinds:
 		var rows := []
@@ -15,25 +17,36 @@ func _init() -> void:
 		var stuck := 0
 		var owned := 0.0
 		var first_buy := 0
-		for s in seeds:
+		var bought := {}                 ## compra -> en qué día cayó en cada carrera
+		for s in range(from, from + seeds):
 			var career := Career.new()
+			career.upgrades.append("hielera")      # la del tutorial
 			for d in days:
-				var r := run_shift(career, kind, 1000 * s + d, d + 1)
+				var r := run_shift(career, kind, 1000 * s + d, career.day)      # sin estrella se repite el día
 				rows[d].append(r)
 				stuck += int(r["estrellas"] == 0)
 				var had := career.upgrades.size()
 				_shop(career)
+				for i in range(had, career.upgrades.size()):
+					var id := career.upgrades[i]
+					var what := "%s %d" % [id, career.upgrades.slice(0, i + 1).count(id)]
+					bought.get_or_add(what, []).append(d + 1)
+				r["juntadas"] = career.total_stars()
+				r["guardado"] = career.money
 				r["tiene"] = career.upgrades.size() + career.songs.size()
 				if d == 0 and career.upgrades.size() > had:
 					first_buy += 1
 			owned += career.upgrades.size()
-		print("\n== %s: turnos sin estrella %d/%d, compra algo tras el día 1 en %d/%d, mejoras al final %.1f de %d" % [kind, stuck, seeds * days, first_buy, seeds, owned / seeds, Db.upgrades.size()])
+		print("\n== %s: turnos sin estrella %d/%d, compra algo tras el día 1 en %d/%d, mejoras al final %.1f de %d" % [kind, stuck, seeds * days, first_buy, seeds, owned / seeds, Career.all_buys()])
 		for d in days:
+			if days > 20 and d % 5 != 4 and d > 9:
+				continue
 			var g: Array = rows[d]
 			var t: Array = g.map(func(r: Dictionary) -> int: return r["total"])
 			t.sort()
-			print("  día %2d: neto %5d (p20 %5d, p80 %5d)  estrellas %.1f  tacos %4.1f  sin fallar %4.1f  perdidos %.1f  combo %.1f  fiestas %.1f  |  ventas %4d  propina %4d  insumos %4d  regado %3d  tiene %.1f  |  en verde %2d%%  fama %2d" % [d + 1, _avg(g, "total"), t[t.size() / 5], t[t.size() * 4 / 5],
-				_avg(g, "estrellas"), _avg(g, "tacos"), _avg(g, "perfectos"), _avg(g, "perdidos"), _avg(g, "mejor_combo"), _avg(g, "fiestas"), _avg(g, "venta_tacos") + _avg(g, "venta_refrescos"), _avg(g, "propinas"), _avg(g, "gastado") - _avg(g, "regado"), _avg(g, "regado"), _avg(g, "tiene"), _avg(g, "en_punto"), _avg(g, "fama")])
+			print("  turno %2d: neto %5d (p20 %5d, p80 %5d)  estrellas %.1f  tacos %4.1f  sin fallar %4.1f  perdidos %.1f  combo %.1f  fiestas %.1f  |  ventas %4d  propina %4d  insumos %4d  regado %3d  tiene %.1f  |  en verde %2d%%  fama %2d  |  juntadas %3d  guardado %5d  va en el día %.1f" % [d + 1, _avg(g, "total"), t[t.size() / 5], t[t.size() * 4 / 5],
+				_avg(g, "estrellas"), _avg(g, "tacos"), _avg(g, "perfectos"), _avg(g, "perdidos"), _avg(g, "mejor_combo"), _avg(g, "fiestas"), _avg(g, "venta_tacos") + _avg(g, "venta_refrescos"), _avg(g, "propinas"), _avg(g, "gastado") - _avg(g, "regado"), _avg(g, "regado"), _avg(g, "tiene"), _avg(g, "en_punto"), _avg(g, "fama"), _avg(g, "juntadas"), _avg(g, "guardado"), _avg(g, "dia")])
+		print("  compras: ", ", ".join(bought.keys().map(func(k: String) -> String: return "%s día %s" % [k, "/".join(bought[k].map(func(n: int) -> String: return str(n)))])))
 	quit()
 
 func _avg(rows: Array, k: String) -> float:

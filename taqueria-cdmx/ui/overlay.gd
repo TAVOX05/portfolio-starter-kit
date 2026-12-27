@@ -157,10 +157,14 @@ func _finger(from: Vector2, kind: String, to: Vector2) -> void:
 			draw_dashed_line(from, to, Ui.FOSFO, 7.0, 22.0)
 			draw_colored_polygon(PackedVector2Array([to + dir * 22, to + dir.orthogonal() * 20 - dir * 12, to - dir.orthogonal() * 20 - dir * 12]), Ui.FOSFO)
 			tip = from.lerp(to, smoothstep(0.1, 0.85, fmod(_t, 1.6) / 1.6))
+	draw_fingertip(self, tip, press)
+
+## La yema del dedo: se hunde y se prende al tocar.
+static func draw_fingertip(on: CanvasItem, tip: Vector2, press: float) -> void:
 	var r := 25.0 - 5.0 * press
-	draw_circle(tip, r + 4.0, Color(0, 0, 0, 0.55))
-	draw_circle(tip, r, Color(Ui.PAPEL, 0.95))
-	draw_circle(tip, r * 0.55, Ui.NARANJA if press > 0.0 else Color(Ui.NARANJA, 0.45))
+	on.draw_circle(tip, r + 4.0, Color(0, 0, 0, 0.55))
+	on.draw_circle(tip, r, Color(Ui.PAPEL, 0.95))
+	on.draw_circle(tip, r * 0.55, Ui.NARANJA if press > 0.0 else Color(Ui.NARANJA, 0.45))
 
 func _chop_marks(a: float) -> void:
 	var k := shift.kitchen

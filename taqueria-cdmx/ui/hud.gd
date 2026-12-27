@@ -20,7 +20,6 @@ var _bubbles := {}
 var _overlay := CookOverlay.new()
 var juice := Juice.new()
 var score := ScoreBar.new()
-var _dog := ChaseView.new()
 var _list := NextList.new()
 var _skip: Button
 var _lesson := LessonCard.new()
@@ -49,7 +48,6 @@ func _ready() -> void:
 	add_child(_lesson)
 	_build_status()
 	_build_event()
-	add_child(_dog)
 	add_child(juice)
 	juice.landed.connect(_on_landed)
 
@@ -116,7 +114,6 @@ func bind(p_shift: Shift, p_view: PuestoView, p_touch: TouchInput) -> void:
 	view = p_view
 	touch = p_touch
 	_event.visible = false
-	_show_chase(false)
 	_hint_left = 0.0
 	_steps.clear()
 	_think = 0.0
@@ -160,8 +157,6 @@ func _process(dt: float) -> void:
 		return
 	_hint_left -= dt
 	_hint.modulate.a = clampf(_hint_left * 2.0, 0.0, 1.0)
-	if shift.chase != null:
-		return
 	_place_side()
 	_place_bubbles(dt)
 	_guide()
@@ -299,7 +294,7 @@ func _on_tipped(c: Customer, amount: int, tags: Array) -> void:
 	var at := _chest(c)
 	at += Vector2(255 if at.x < size.x * 0.55 else -255, 36)
 	juice.money(at, score.cash_point() + Vector2(0, 30), amount, ("propina " + tag).strip_edges(), Ui.ROSA if "fiesta" in tags else Ui.PAPEL)
-	score.flying += amount * (1 if shift.encore == 0 else int(Shift.ENCORE_MULT[shift.encore - 1]))
+	score.flying += amount
 	Sfx.play("coin", -6.0)
 
 func _on_bonus(amount: int, _why: String) -> void:
@@ -357,10 +352,6 @@ func _on_star(n: int) -> void:
 
 func _on_event_started(id: String) -> void:
 	var e: Dictionary = Db.events[id]
-	if id == "perro":
-		touch.cancel_all()
-		_show_chase(true)
-		return
 	if e["gesto"] == "none":
 		show_hint(e["titulo"])
 		return
@@ -372,8 +363,6 @@ func _on_event_started(id: String) -> void:
 	_event.visible = true
 
 func _on_event_ended(id: String, ok: bool) -> void:
-	if id == "perro":
-		_show_chase(false)
 	show_hint(Db.events[id]["exito" if ok else "falla"])
 	if not shift.kitchen.gas_on:
 		_event_title.text = "¡Sin gas!"
@@ -385,17 +374,6 @@ func _on_event_ended(id: String, ok: bool) -> void:
 	_event.visible = false
 	if not ok:
 		Sfx.play("fail")
-
-## Con el perro enfrente solo quedan el marcador, la pausa y a quién le tiras.
-func _show_chase(on: bool) -> void:
-	for n: Control in [_overlay, _list, _trash, _coach]:
-		n.visible = not on
-	for b: Bubble in _bubbles.values():
-		b.visible = not on
-	if on:
-		_dog.start(shift.chase, view.dog_scene, "perro" not in shift.career.learned)
-	else:
-		_dog.stop()
 
 func _show_event_text() -> void:
 	var e: Dictionary = Db.events[shift.event]

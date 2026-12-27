@@ -21,6 +21,10 @@ static func _load(file: String) -> Variant:
 	assert(parsed != null, "JSON inválido: %s" % file)
 	return parsed
 
+## Desde el día 7 las metas suben 2 % por día, hasta 60 %: más que eso y quien juega normal se atora.
+const GOAL_RISE := 0.02
+const GOAL_TOP := 0.6
+
 ## A partir del día 7 cada turno repite el último nivel con más presión.
 static func level(day: int) -> Dictionary:
 	if day <= levels.size():
@@ -31,5 +35,5 @@ static func level(day: int) -> Dictionary:
 	l["titulo"] = ["Quincena en puente", "Partido en el Azteca", "Viernes de lluvia", "Fiesta patronal"][extra % 4]
 	l["turno"] = ["noche", "tarde", "antro", "manana"][extra % 4]
 	l["llegada_seg"] = maxf(10.5, float(l["llegada_seg"]) - 0.25 * extra)
-	l["estrellas"] = (l["estrellas"] as Array).map(func(n: float) -> int: return int(n * (1.0 + 0.05 * extra) / 10.0) * 10)
+	l["estrellas"] = (l["estrellas"] as Array).map(func(n: float) -> int: return int(n * (1.0 + minf(GOAL_RISE * extra, GOAL_TOP)) / 10.0) * 10)
 	return l

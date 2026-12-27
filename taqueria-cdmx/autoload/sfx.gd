@@ -3,7 +3,7 @@ extends Node
 ## sale de la tanda que está más cerca de pasarse. En nivel 4+ es la única ayuda.
 
 const LOOPS := {"low": "sizzle_low_loop", "crisp": "sizzle_high_pitch_crisp", "burn": "sizzle_burn_loop", "calle": "calle_loop", "lluvia": "lluvia_loop"}
-const SHOTS := ["sizzle_drop", "sizzle_pull", "chop_0", "chop_1", "chop_2", "chop_3", "slice", "whoosh", "catch", "lid", "plastico", "bottle", "coin", "bill", "fail", "perfect", "cash", "tick", "combo", "star", "party", "bark", "splash"]
+const SHOTS := ["sizzle_drop", "sizzle_pull", "chop_0", "chop_1", "chop_2", "chop_3", "slice", "whoosh", "catch", "lid", "plastico", "bottle", "coin", "bill", "fail", "perfect", "cash", "tick", "combo", "star", "party"]
 
 ## Canciones del autor del juego (data/canciones.json). `playlist` son las que ya son tuyas.
 var playlist: Array[String] = ["el_sazon_de_la_esquina", "noche_en_san_felipe"]
