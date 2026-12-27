@@ -206,6 +206,7 @@ def equipo():
         words(d, (x0 + 150, h // 2), "PROPINAS", font("bowlby-one", 44), (30, 18, 14)); cx = x0 + 330; d.ellipse((cx - 40, 24, cx + 40, 104), fill=(226, 28, 62), outline=(255, 255, 255), width=5); words(d, (cx, 63), "$", font("bowlby-one", 50), (255, 255, 255))
     put("calcas", im)
     w, h = size("sonido"); im = Image.new("RGB", (w, h), (12, 10, 22)); d = ImageDraw.Draw(im); words(d, (w / 2, h / 2), "SONIDO EL PAISA", font("bowlby-one", 58), (255, 226, 60), 3, (220, 20, 100)); put("sonido", im)
+    w, h = size("gas"); im = Image.new("RGB", (w, h), (250, 250, 246)); d = ImageDraw.Draw(im); words(d, (w / 2, h / 2), "GAS", font("bowlby-one", 34), (214, 20, 34)); put("gas", im)
     N = 432; y, x = (np.mgrid[0:N, 0:N] - N / 2 + .5) / (N / 2); r = np.hypot(x, y); a = np.arctan2(y, x); v = np.where(r > .97, .05, np.where(r > .90, .55 + .25 * np.cos(2 * a), np.where(r > .74, .10 + .16 * np.sin((r - .74) / .16 * np.pi), np.where(r > .30, .10 + .10 * r + .03 * np.sin(r * 90), .16 + .30 * np.clip(1 - np.hypot(x + .10, y + .12) / .26, 0, 1)))))
     put("cono", Image.fromarray((np.stack([v, v, v * 1.05], -1) * 255).clip(0, 255).astype("uint8")))
     def tela(n, col, k=.12, cell=30, fn=None):

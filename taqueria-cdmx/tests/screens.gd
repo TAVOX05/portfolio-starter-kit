@@ -76,6 +76,7 @@ func _stage(id: String) -> void:
 		main.career.money = 1840.0
 		main.career.upgrades.assign(["hielera", "cartulina"])
 		main.career.stars.assign([3, 3, 2, 3, 2, 1, 2, 1])
+		main.career.best.assign([0, 0, 0, 0, 0, 0, 0, 0])
 		main.career.closet.assign(["mandil_limpio", "camisa_verde", "pantalon_mezclilla", "cabeza_gorra", "mandil_paisa", "camisa_cuadros"])
 		if id == "ropa2":
 			for g: String in ["mandil_paisa", "camisa_cuadros", "pantalon_mezclilla", "cabeza_gorra"]:
@@ -120,6 +121,9 @@ func _stage(id: String) -> void:
 					n.clear()
 		main.shop._teach._t = 0.3
 		return
+	if main.result.visible:              # de la cuenta se regresa a los ojos del taquero
+		main.result.visible = false
+		main._back_to_counter()
 	if id.begins_with("toma"):          # toma0, toma1… : la pantalla de inicio en cada escena
 		if not main.title.visible:
 			main._open_title()
@@ -276,6 +280,10 @@ func _stage(id: String) -> void:
 				s.served = 30
 				s.tips = 0
 				s.stars = 0
+			if id == "corte2":
+				main.career.closet.assign(Db.outfits.keys())
+				main.career.worn = {"mandil": "mandil_paisa", "camisa": "camisa_cuadros", "pantalon": "pantalon_vestir", "cabeza": "cabeza_palma"}
+				main.view.furnish(main.career)
 			main._close_shift()
 			main.result._t = {"corte": 1.0, "corte2": 3.6, "corte0": 3.6, "cuentas": 3.6}[id]
 			if id == "cuentas":

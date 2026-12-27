@@ -132,9 +132,7 @@ func _close_title() -> void:
 	if not title.visible:
 		return
 	title.visible = false
-	cinema.stop()
-	view.show_crew(false)
-	view.camera.make_current()
+	_back_to_counter()
 	Sfx.stop_ambience()
 
 ## Quien abre el puesto por primera vez, o empezó de cero, pasa por el tutorial, que acaba con su
@@ -150,8 +148,15 @@ func _play() -> void:
 
 func _open_shop(gift := 0) -> void:
 	_close_title()
+	_back_to_counter()
 	Sfx.music(-13.0)
 	shop.open(career, gift)
+
+## La cámara vuelve a los ojos del taquero.
+func _back_to_counter() -> void:
+	cinema.stop()
+	view.show_crew(false)
+	view.camera.make_current()
 
 ## Se cierra tantito la tienda para ver lo comprado ya puesto.
 func _unveil(id: String) -> void:
@@ -188,9 +193,7 @@ func _build_visit() -> void:
 
 func _end_visit() -> void:
 	_visit.visible = false
-	cinema.stop()
-	view.show_crew(false)
-	view.camera.make_current()
+	_back_to_counter()
 	shop.resume()
 
 func _start_shift(day: int) -> void:
@@ -208,6 +211,7 @@ func _start_shift(day: int) -> void:
 func _run(p_shift: Shift) -> void:
 	shop.visible = false
 	_close_title()
+	_back_to_counter()
 	Sfx.music(Sfx.MUSIC_DB, Sfx.shuffled())      # cada vez que se abre suena otra rola
 	shift = p_shift
 	view.bind(shift)
@@ -265,6 +269,8 @@ func _close_shift() -> void:
 	Sfx.stop_ambience()
 	_save_game()
 	Sfx.music(-15.0)
+	view.show_crew(true, true)            # tu taquero, con lo que trae puesto, junto a la cuenta
+	cinema.beside(PuestoView.CREW)
 	result.show_report(report, career)
 
 func _reset_career() -> void:

@@ -72,7 +72,7 @@ func _process(dt: float) -> bool:
 			_step = 5
 		5:
 			if main.running and main.shift.time > 3.0:
-				if not sfx._music.playing or sfx._song != "noche_en_san_felipe":
+				if not sfx._music.playing or sfx._song not in sfx.playlist:
 					return _bad("no suena la rola del turno")
 				if main.view.get_viewport().get_camera_3d() != main.view.camera or main.view._crew.visible:
 					return _bad("la cámara del inicio se quedó en el turno")

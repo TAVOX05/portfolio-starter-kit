@@ -39,7 +39,8 @@ Abre `project.godot` con Godot 4.7.2 y presiona F5. El ratón hace de dedo.
 GODOT=godot tests/run_all.sh            # reglas, un día con toques, zonas de tacto, tutorial, menús y un día siguiendo solo los puntos
 GODOT=godot tests/run_balance.sh 20 12  # dificultad: tres bots, 20 carreras de 12 días
 godot --path . --rendering-method mobile --resolution 1600x720 -s tests/capture.gd -- salida.png   # captura del puesto
-godot --path . --rendering-method mobile --resolution 1600x720 -s tests/budget.gd   # presupuesto gráfico de cada toma y del turno
+godot --path . --rendering-method mobile --resolution 1600x720 -s tests/budget.gd   # presupuesto gráfico de cada toma y del turno, con todo comprado
+godot --path . --rendering-method mobile --resolution 1600x720 -s tests/seen.gd     # que cada compra se vea en la pantalla de juego
 ```
 
 ## Regenerar los recursos
@@ -50,7 +51,8 @@ python3 tools/textures/import_scans.py carpeta_con_scans   # después del anteri
 blender -b --python tools/blender/build_models.py -- "$PWD/assets/models"
 python3 tools/make_audio.py
 python3 tools/make_signs.py carpeta_con_ttf               # rótulos y cartulinas; necesita pillow y numpy
-blender -b --python tools/blender/build_people.py -- /ruta/makehuman/data
+blender -b --python tools/blender/build_people.py -- /ruta/makehuman/data   # también la ropa del taquero
+godot --path . --rendering-method mobile --resolution 680x532 -s tools/ropa_iconos.gd   # las fotos de cada prenda
 ```
 
 El puesto, sus texturas, los letreros y los sonidos se generan con esos scripts. Lo demás viene de aquí:

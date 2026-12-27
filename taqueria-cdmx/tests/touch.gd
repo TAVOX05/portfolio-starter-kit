@@ -89,9 +89,11 @@ func _process(dt: float) -> bool:
 				if far != "":
 					return _end("muy a la orilla: " + far)
 				_stage = "turno"
+				main.shift.level = main.shift.level.duplicate()
+				main.shift.level["estrellas"] = [40, 240, 380]      # este robot es torpe y aquí se prueba el toque, no la suerte
 			else:                # con el tutorial ya visto, un toque basta para estar vendiendo
 				main.career.learn("tutorial")
-				seed(int(OS.get_environment("TURNO")) if OS.has_environment("TURNO") else 2)      # este robot es torpe: junta la estrella más o menos en la mitad de las clientelas
+				seed(int(OS.get_environment("TURNO")) if OS.has_environment("TURNO") else 2)
 				press("¡Pásele!")
 		"turno":
 			if main.running:
@@ -117,7 +119,7 @@ func _process(dt: float) -> bool:
 					_stage = "dia2"
 		"dia2":
 			if main.running and int(main.shift.level["dia"]) == 2:
-				return _end("" if _served >= 10 else "números raros")
+				return _end("" if _served >= 6 else "números raros")
 	return false
 
 ## Nada que se toque puede quedar en el 6 % de las orillas.

@@ -590,18 +590,19 @@ def build_equipo():
         out = [place(look(obj("c", bm, "M_equipo"), "cono", .5, 0, .05, uv=True), at)]
         if ring: out.append(place(rod([(r * 1.07 * math.cos(a), -.002, r * 1.07 * math.sin(a)) for a in [2 * math.pi * k / 24 for k in range(24)]], .0052, "led", glow=ring, blink=blink, closed=True, seg=5), at))
         return out
-    P = V((1.185, -.030, .952)); yw = face(P.x, P.y) * .55
+    P = V((1.165, -.065, .952)); yw = face(P.x, P.y) * .55
     for lv in range(1, 6):
-        w, h, d = ((.150, .125, .11), (.240, .130, .12), (.255, .145, .12), (.262, .150, .12), (.262, .150, .12))[lv - 1]; parts = [bx((w, d, h), (0, d / 2, h / 2), "negro", .55, bevel=.010), bx((w - .016, .004, h - .016), (0, -.0015, h / 2), "rejilla", .6)]
-        if lv == 1: parts += cone(.048, (0, -.006, h * .48)) + [bx((.05, .004, .007), (0, -.004, h - .015), "led", .4, 0, .8, .85)]
+        w, h, d = ((.196, .140, .11), (.240, .130, .12), (.255, .158, .12), (.262, .162, .12), (.262, .162, .12))[lv - 1]; parts = [bx((w, d, h), (0, d / 2, h / 2), "rojo" if lv == 1 else "negro", .45, bevel=.010), bx((w - (.016 if lv > 1 else .030), .004, h - .016), (0, -.0030, h / 2), "rejilla", .6)]
+        if lv > 1: parts.append(bx((w, .004, h), (0, -.0008, h / 2), "rojo", .45, glow=.12))
+        if lv == 1: parts += cone(.054, (-.022, -.006, h * .5), .55, 1.0) + [bx((.022, .006, .022), (.066, -.006, h * z), c, .4, 0, .8, bevel=.004) for z, c in ((.70, "led"), (.48, "oro"), (.26, "oro"))]
         else:
-            r = .048 if lv == 2 else .050; z = h * .46 if lv == 2 else h * .56
+            r = .048 if lv == 2 else .050; z = h * .5 if lv == 2 else h * .655
             for sx in (-1, 1): parts += cone(r, (sx * (w * .25), -.006, z), 1.0, .12 if lv < 4 else (.12 if sx < 0 else .20))
         if lv >= 3: parts += [place(o, (0, -.0045, .008)) for o in card(w * .92, .034, "sonido", .55, False)]
         if lv >= 4:
             for i in range(5 if lv == 5 else 9): i += 4 if lv == 5 else 0; hh = (.020, .034, .046, .036, .052, .038, .048, .030, .018)[i]; parts.append(bx((.020, .014, hh), ((i - 4) * .026, .028, h + hh / 2), ("led", "oro", "rojo")[i % 3], .4, 0, 1.0, (.10, .20, .15)[i % 3], .001))
         if lv == 5:
-            parts += [ball(.052, (-.070, .080, h + .075), "cromo", .12, 20, 12, glow=.10, metal=1.0), rod([(-.070, .080, h), (-.070, .080, h + .03)], .010, "cromo", .2, 1.0)] + [bx((.013, .013, .013), (-.070 + .055 * math.cos(a) * math.cos(b), .080 + .055 * math.sin(a) * math.cos(b), h + .075 + .055 * math.sin(b)), ("led", "rojo", "oro", "azul")[(i + j) % 4], .3, 0, 1.0, (.10, .15, .20)[(i + j) % 3], .001) for i, a in enumerate([k * .785 for k in range(8)]) for j, b in enumerate((-.1, .5, 1.0))]
+            parts += [ball(.052, (-.100, .070, h + .065), "cromo", .12, 20, 12, glow=.10, metal=1.0), rod([(-.100, .070, h), (-.100, .070, h + .03)], .010, "cromo", .2, 1.0)] + [bx((.013, .013, .013), (-.100 + .055 * math.cos(a) * math.cos(b), .070 + .055 * math.sin(a) * math.cos(b), h + .065 + .055 * math.sin(b)), ("led", "rojo", "oro", "azul")[(i + j) % 4], .3, 0, 1.0, (.10, .15, .20)[(i + j) % 3], .001) for i, a in enumerate([k * .785 for k in range(8)]) for j, b in enumerate((-.1, .5, 1.0))]
         group(f"bocina_{lv}_{lv}", [place(o, P, yw, .42) for o in parts])
     tw = []                                          # y desde el 3, la torre en la banqueta
     for k, (w, h, z) in enumerate(((.62, .74, .0), (.62, .62, .75))):
@@ -609,9 +610,11 @@ def build_equipo():
         tw += o
     group("bocina_3", [place(o, (2.35, 1.72, 0), math.pi * .80) for o in tw])
 
-    # --- tanques de respaldo
-    for lv, (at, c) in enumerate((((1.590, .42, .06), "azul"), ((1.845, .37, .06), "verde")), 1):
-        group(f"tanque_respaldo_{lv}", [place(turned([(.112, -.06), (.120, -.04), (.122, .09), (.122, .62), (.106, .68), (.062, .71), (.05, .72)], c, .35, .1, 32, .06), at), place(turned([(.05, .72), (.05, .74), (.084, .752), (.088, .83), (.082, .834), (.078, .76), (.0001, .745)], "cromo", .4, .6, 28), at), place(rod([(0, 0, .74), (0, 0, .80)], .016, "oro", .3, .9), at), place(bx((.06, .012, .018), (0, 0, .805), "rojo", .4, glow=.15), at)])
+    # --- tanques de respaldo: chaparritos, arriba del mostrador y detrás de la bocina (en la banqueta no se veían)
+    for lv, (at, c) in enumerate((((1.362, .165, .953), "azul"), ((1.205, .175, .953), "verde")), 1):
+        r = .070; yw = face(at[0], at[1])
+        group(f"tanque_respaldo_{lv}", [place(turned([(r * .86, 0), (r * .86, .010), (r, .020), (r, .125), (r * .86, .148), (r * .50, .160), (r * .42, .164)], c, .30, .1, 32, .16), at), place(turned([(r * .42, .162), (r * .42, .168), (r * .72, .172), (r * .76, .205), (r * .70, .207), (r * .66, .176), (.0001, .172)], "cromo", .35, .6, 24, .10), at), place(rod([(0, 0, .168), (0, 0, .192)], .010, "oro", .3, .9, glow=.10), at), place(bx((.040, .010, .012), (0, 0, .196), "rojo", .4, glow=.25), at)]
+            + [place(place(q, (0, -.0512, .058)), at, yw) for q in card(.108, .038, "gas", .30, False, bend=-.0210, rough=.5)])
 
     # --- permiso en su marco, parado en la barra
     at = V((-.645, .905, 1.078)); parts = [place(o, at, 0, .20) for o in card(.262, .196, "permiso", .30, False, .010, rough=.35)] + [place(bx((.274, .012, .208), (0, .008, .098), "tabla", .6), at, 0, .20)] + [bx((.10, .07, .010), (-.645, .915, 1.079), "tabla", .6)]; group("papeles_1", parts)

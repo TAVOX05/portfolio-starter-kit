@@ -7,3 +7,4 @@ android/
 *.jks
 export_credentials.cfg
 build/
+__pycache__/

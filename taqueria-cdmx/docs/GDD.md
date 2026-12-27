@@ -69,8 +69,9 @@ Vender se siente en el instante y **regarla también**: lo que se tira, se quema
 4. **Al entregar cae el dinero.** Las monedas vuelan al marcador en ese instante. A un lado sale cuánto costaron los insumos y cuánto dejó de propina.
 5. **Combo.** Cada tres pedidos sin fallar sube un escalón, de x1 a x5, y hace crecer la propina. El precio nunca cambia. Un error baja un escalón; perder un cliente lo regresa a x1.
 6. **Fiesta.** Cada entrega llena un medidor. Lleno, arranca sola: 12 s en los que dejan más propina, se cocina volando, se pica de un golpe, todo se queda en verde y nadie se desespera.
-7. **Tres estrellas.** Cada día tiene tres metas de ganancia, a la vista en la barra del marcador. Con una se abre el día siguiente; cualquier día se puede repetir.
-8. **Se acaba el día.** Al cerrar solo se ven las estrellas y la ganancia de hoy, y cuántas estrellas y cuánto dinero llevas. Abajo, qué tan cerca queda la siguiente compra. «Ver cuentas» abre la nota: lo que vendiste (tacos, refrescos, propinas y premios), lo que gastaste por renglón (carne, tortillas, verdura, refrescos, gas, bolsas y lo que regaste), lo que te queda, cuánto salió en su punto y cómo se movió la fama.
+7. **La banda.** Del día 2 en adelante, a medio turno se junta la gente y todo se acelera. Quien la despacha completa se lleva un bono.
+8. **Tres estrellas.** Cada día tiene tres metas de ganancia, a la vista en la barra del marcador. Con una se abre el día siguiente; cualquier día se puede repetir.
+9. **Se acaba el día.** Al cerrar solo se ven las estrellas y la ganancia de hoy, y cuántas estrellas y cuánto dinero llevas; a un lado, tu taquero con lo que trae puesto. Abajo, qué tan cerca queda la siguiente compra. «Ver cuentas» abre la nota: lo que vendiste (tacos, refrescos, propinas y premios), lo que gastaste por renglón (carne, tortillas, verdura, refrescos, gas, bolsas y lo que regaste), lo que te queda, cuánto salió en su punto y cómo se movió la fama.
 
 ### Dinero
 
@@ -210,6 +211,30 @@ Además, la gente llega hasta 25 % más seguido con la fama al tope. En el turno
 
 Una tortilla aguanta en el comal de 11 s el día 1 a 8.5 s del sexto en adelante. Las demás carnes no llegan por día: aparecen cuando compras su estación. Entre más vendes, más gente se para. Todo está en `data/levels.json`.
 
+### La banda
+
+Sale «¡Ya está llegando toda la banda! ¡Apúrale para ganar más feria!», suena la trompeta y el gentío, y las orillas de la pantalla laten en naranja. Se llenan todos los lugares y atrás se queda gente formada, que se sienta en cuanto alguien se va. Arriba de la lista «Siguen» dice cuántos faltan y una barra se va acabando.
+
+Mientras dura:
+
+- **Los aros van más rápido**, de 1.3 veces el día 2 a 1.5 del día 10 en adelante. Vale para la carne, la tortilla y el trompo: el amarillo, el verde y el rojo pasan más pronto.
+- **La propina vale 1.5 veces.** El precio no cambia.
+- **Piden poco:** uno o dos tacos cada quien.
+- **Bono de $6 por persona** si los despachas a todos antes de que se acabe el tiempo, que son 19 s más 4.8 por cada uno. También llena un poco la Fiesta. Si no alcanzas, se va la gente que seguía formada y todo vuelve a su paso, sin castigo.
+- No cae ningún evento, y hay cinco segundos de respiro al terminar.
+
+| Tipo de día | Cuántas veces cae | Cuándo |
+|---|---|---|
+| Día 1 y tutorial | 0 | Para agarrarle la onda |
+| Normal | 1 | A media jornada |
+| Fin de semana | 2 | Al 30 y 66 % del turno |
+| Quincena | 3 | Al 20, 46 y 72 % |
+| Día festivo | 3 | Igual que la quincena |
+
+La tienda avisa en rosa antes de abrir («Quincena: la banda cae 3 veces») y también el letrero con que empieza el día. Del día 7 en adelante, `data/calendario.json` va dando vuelta a catorce días: martes de albañiles, partido en el estadio, quincena en puente, fiesta patronal, Noche del Grito, Día de Muertos y otros. Más de la mitad son de banda grande.
+
+Los robots de prueba despachan completa la banda 3 de cada 10 veces (aprendiz) y 6 de cada 10 (maestro).
+
 ### Tutorial
 
 Sale solo la primera vez que se abre el puesto y también al empezar de cero. Una hoja arriba a la izquierda dice en qué lección vas y palomea cada paso: echar la carne, sacarla, picarla, calentar la tortilla, servir, la verdura y cobrar (`ui/lesson_card.gd`). Abajo quedan a la vista los tres colores. Aquí solo se puede sacar en verde: si tocas antes, el compadre te dice que esperes.
@@ -262,7 +287,7 @@ Todo sale junto en el corte como «Lo que regaste». Un turno puede cerrar en ro
 
 Se empieza en $0 con suadero, longaniza, dos platos, tres lugares y dos canciones. Todo lo demás se compra con la ganancia y **aparece en el puesto**: el mostrador empieza casi vacío y se va llenando. Un turno sin estrella no abre el día siguiente, pero lo ganado se queda.
 
-La idea es que haya juego para rato. Son **37 compras** más tres canciones: el equipo se compra por niveles y cada nivel cuesta más. Las compras grandes piden, además de dinero, **estrellas juntadas**. Repetir un día fácil da dinero pero no estrellas nuevas, así que para crecer hay que abrir días.
+La idea es que haya juego para rato. Son **37 compras** para el puesto, 21 prendas para el taquero y tres canciones: el equipo se compra por niveles y cada nivel cuesta más. Las compras grandes piden, además de dinero, **estrellas juntadas**. Repetir un día fácil da dinero pero no estrellas nuevas, así que para crecer hay que abrir días.
 
 | El puesto | Precio | Estrellas | Qué trae |
 |---|---|---|---|
@@ -277,7 +302,7 @@ La idea es que haya juego para rato. Son **37 compras** más tres canciones: el 
 | Equipo | Precio de cada nivel | Estrellas | Efecto en cada nivel |
 |---|---|---|---|
 | Machete de acero al carbón | $300, $1,600 | 1, 10 | Uno y dos golpes menos por montón |
-| Cartulina fosforescente | $600, $1,900, $4,200, $7,000, $10,000 | 4, 14, 30, 55, 75 | La gente llega 5, 10, 15, 18 y 21 % más seguido |
+| Letreros para el puesto | $600, $1,900, $4,200, $7,000, $10,000 | 4, 14, 30, 55, 75 | La gente llega 5, 10, 15, 18 y 21 % más seguido |
 | Marchante en la Central | $750, $2,400, $5,000, $7,500, $11,000 | 5, 16, 33, 58, 80 | Insumos 5, 10, 15, 18 y 20 % más baratos |
 | Bote con calcomanías | $1,100, $2,800, $5,500, $8,000, $12,000 | 7, 20, 37, 62, 88 | 15, 30, 50, 60 y 70 % más de propina |
 | Bocina de sonidero | $1,400, $3,000, $5,000, $7,500, $11,000 | 9, 22, 40, 66, 95 | La Fiesta dura 2, 4, 6, 7 y 8 segundos más |
@@ -286,6 +311,34 @@ La idea es que haya juego para rato. Son **37 compras** más tres canciones: el 
 | Focos LED con batería | $4,400 | 27 | El apagón ya no te deja a oscuras |
 | Doble bola | $4,500, $7,500 | 29, 42 | Caben 7 y 9 tandas, y la manteca se enfría menos |
 | Contratar al Chalán | $6,000, $9,000 | 32, 48 | Calienta las tortillas y las deja en su punto; después también sirve los refrescos |
+
+**Lo que se compra se ve.** Cada nivel pone algo que se reconoce desde la vista de juego, y la tarjeta lo dice:
+
+| Equipo | Qué aparece en cada nivel |
+|---|---|
+| Machete | Mango rojo; con oro |
+| Letreros | Cartulina de «Tacos $13»; «¡Pásele!» en la barra; banderines; foquitos; neón |
+| Marchante | Huacal con limón; con cebolla; con cilantro; con jitomate y chile; con piña |
+| Bote | Calcomanías; más grande; con billetes; hasta el tope; con trofeo |
+| Bocina | Chica y roja; doble con luces; torre en la banqueta; luces que bailan; bola disco |
+| Tanque | El azul; el verde, los dos al lado del tronco |
+| Permiso, focos LED, doble bola | Cuadro en la barra; tira de luz; las dos bolas, y luego de cobre |
+| Chalán | Se para en la esquina con su chiquihuite; después carga también los refrescos |
+
+Al comprar, la tienda se quita, la cámara se acerca a lo nuevo con su nombre y confeti, y regresa (`ui/estreno.gd`; un toque lo salta). «Ver mi puesto» da la vuelta completa con el taquero ya vestido. `tests/seen.gd` compra los 35 niveles que van al mostrador, uno por uno, y falla si alguno cambia menos de 1,500 pixeles de la pantalla de juego, con todo y letreros. El que menos cambia pone 2,419.
+
+**La ropa del taquero** (`data/atuendos.json`, pestaña «Taquero»). Empieza con mandil mugroso, playera percudida, pantalón gastado y sin sombrero. Son cuatro piezas que se combinan como quieras, y todo se puede probar antes de pagar: el taquero sale de cuerpo entero en el probador y se gira con el dedo. Cada prenda comprada, la traiga puesta o no, sube 1 % la propina: así nadie juega vestido de lo que no le gusta. Él sale con lo que trae puesto en el inicio, al fin de cada día junto a la cuenta y en la vuelta por el puesto.
+
+| Mandil | Camisa | Pantalón | Sombrero |
+|---|---|---|---|
+| Mugroso, o sin mandil: ya los trae | Playera percudida: ya la trae | Gastado: ya lo trae | Sin nada |
+| Limpio, $80 | Playera limpia, $90 | De mezclilla, $120 | Gorra roja, $150 |
+| De cuadritos, $350 | Playera mundialista, $400 | Caqui, $450 | Paliacate, $300 |
+| «El Paisa», $900 y 5 estrellas | De cuadros, $1,100 y 7 | De vestir, $1,200 y 8 | Gorro de cocinero, $800 y 4 |
+| De mezclilla, $2,200 y 12 | Filipina de chef, $2,600 y 15 | De chef, $2,400 y 13 | De palma, $1,500 y 10 |
+| De piel, $5,500 y 34 | Chaqueta charra, $7,000 y 42 | Charro, $7,500 y 44 | Tejana, $4,000 y 28; charro, $9,000 y 50 |
+
+De lo más caro, de pies a cabeza, son $29,000; todo el ropero, $47,640.
 
 | Canción | Precio |
 |---|---|
@@ -307,17 +360,19 @@ Tres jugadores artificiales usan las mismas acciones que los dedos. 12 carreras 
 | Jugador | Cómo juega | Estrellas por día | Día 1 | Día 4 | Día 8 | Día 12 | Compras al final, de 37 |
 |---|---|---|---|---|---|---|---|
 | Machacador | Toca 6 veces por segundo sin mirar | 0.0 | en rojo | en rojo | en rojo | en rojo | 1.0 |
-| Aprendiz | Le falla al verde por más de 1 s y olvida verduras | 1.1 a 2.1 | $306 | $527 | $755 | $954 | 8.1 |
-| Maestro | 3 acciones por segundo, lee la carne | 2.0 a 2.8 | $439 | $954 | $1,486 | $1,783 | 11.1 |
+| Aprendiz | Le falla al verde por más de 1 s y olvida verduras | 1.2 a 2.1 | $306 | $651 | $803 | $1,001 | 8.6 |
+| Maestro | 3 acciones por segundo, lee la carne | 1.7 a 2.8 | $439 | $1,194 | $1,447 | $1,623 | 11.1 |
 
-El aprendiz se quedó sin estrella en 3 de 144 turnos. Quien sigue los puntos con toda calma, un toque por segundo y sin hielera, saca $155 el día 1 y su primera estrella.
+El aprendiz se quedó sin estrella en 1 de 144 turnos. Quien sigue los puntos con toda calma, un toque por segundo y sin hielera, saca $155 el día 1 y su primera estrella.
 
 **Cuánto dura.** Carreras de 125 turnos, dos por jugador (`tests/balance.gd -- 1 125 maestro`, y dice en qué turno cae cada compra):
 
 | Jugador | Una compra cada | Trompo | Barra larga | Vaporera | Chalán | Todo comprado |
 |---|---|---|---|---|---|---|
-| Maestro | 1 a 2 días al principio, 3 o 4 después | Día 4 o 5 | Día 11 | Día 25 a 27 | Día 50 o 51 | Día 84 |
-| Aprendiz | 1 a 3 días al principio, 5 a 8 después | Turno 6 o 7 | Turno 18 a 20 | Turno 46 a 48 | Turno 97 | Pasa de 125 turnos, con 29 o 30 de 37 |
+| Maestro | 1 a 2 días al principio, 3 o 4 después | Día 4 o 5 | Día 12 o 13 | Día 24 o 25 | Día 46 o 47 | Día 81 |
+| Aprendiz | 1 a 3 días al principio, 5 a 8 después | Turno 6 | Turno 16 o 17 | Turno 38 a 40 | Turno 81 u 82 | Pasa de 125 turnos, con 32 de 37 |
+
+Los robots no compran ropa: el ropero completo son otros 13 a 15 días de un maestro.
 
 Falta contrastarlo con personas: un robot no se distrae, no se cansa y tampoco mejora con los días.
 
@@ -325,7 +380,7 @@ Falta contrastarlo con personas: un robot no se distrae, no se cansa y tampoco m
 
 ### Materiales
 
-Todo es PBR metálico-rugoso con albedo, normal y ORM (oclusión en R, rugosidad en G, metálico en B). El acero, el asfalto, la banqueta, la pared y la tela usan materiales CC0 de ambientCG; carne, trompo, tortilla, salsa, madera, lona y lámina son procedurales. Once shaders propios:
+Todo es PBR metálico-rugoso con albedo, normal y ORM (oclusión en R, rugosidad en G, metálico en B). El acero, el asfalto, la banqueta, la pared y la tela usan materiales CC0 de ambientCG; carne, trompo, tortilla, salsa, madera, lona y lámina son procedurales. Catorce shaders propios:
 
 | Shader | Qué resuelve |
 |---|---|
@@ -337,6 +392,8 @@ Todo es PBR metálico-rugoso con albedo, normal y ORM (oclusión en R, rugosidad
 | `asfalto_mojado` | Charcos que reflejan la luz del poste |
 | `lluvia` | Gotas por GPU, sin partículas de CPU |
 | `cortina`, `lumbre` y `brillo` | La pantalla de carga: fondo desenfocado con humo y chispas, el quemador que marca el avance y el reflejo que cruza las letras |
+| `equipo` | Lo comprado: una sola malla y una sola textura para todo; el color de vértice trae rugosidad, metal, luz propia y si parpadea |
+| `punto` y `refresco` | Los aros de tres colores, y el vidrio con su etiqueta |
 | `plastico` | El plástico de la vaporera: pliegues con brillo, gotas y cómo se pela al destapar |
 
 **Carne picada.** En las fotos no hay cubitos iguales: hay migajas y trozos de hasta centímetro y medio, revueltos con hebras desgarradas, gordito claro y orillas tostadas. Aquí son dos mallas, `Trozo` y `Hebra`, y cada carne tiene su mezcla en `CUT` (`view/puesto_view.gd`): el pastor es casi pura hebra; la longaniza, casi puro trozo. La carne al vapor va aparte: `Cabeza` y `Lengua` son los pedazos enteros de la charola y `Maciza`, los cubos gruesos en que quedan al picarlos. Llevan menos brillo que la frita, porque no traen manteca, y se dibujan menos pero más grandes.
@@ -435,13 +492,13 @@ Curva de rugosidad: 0.22 en la manteca, 0.35 al dorar, 0.85 en carbón.
 
 | Concepto | Límite | Medido |
 |---|---|---|
-| Draw calls por cuadro | 120 | **105** en la toma más cargada, 96 con gente llegando y yéndose, 91 en el turno |
-| Triángulos por cuadro, con pasadas de sombra | 300 000 | **261 635** en la toma más cargada, 187 401 en el turno |
-| Memoria de texturas | 120 MB | **117 MB** |
+| Draw calls por cuadro | 120 | **110** en la toma más cargada, 113 en el turno, 118 con la banda encima, 119 con gente llegando y yéndose, 114 al fin del día |
+| Triángulos por cuadro, con pasadas de sombra | 300 000 | **268 755** en la toma más cargada, 254 526 con la banda, 255 469 al fin del día |
+| Memoria de texturas | 120 MB | **120 MB** al fin del día, 117 MB en el turno |
 | Memoria de video total | 200 MB | **124.3 MB** (medido en la 0.5) |
 | Cuadros por segundo | 60 | **Sin medir en teléfono** |
 
-Medido en Godot 4.7.2 con el renderer Mobile a 1600x720, puesto lleno y cuatro clientes, sobre un Vulkan por software. `tests/budget.gd` mide el turno y cada toma del inicio y falla si alguna se pasa. Los draw calls son de la escena 3D con sombras; la interfaz 2D suma aparte unos 29 en el inicio y 139 en el turno; en la Fiesta, con papel picado y focos, llega a unos 280. Conteos y memoria son válidos ahí; los FPS no, y hay que medirlos en un Snapdragon.
+Medido en Godot 4.7.2 con el renderer Mobile a 1600x720, con todo comprado, la ropa más cara y cuatro clientes, sobre un Vulkan por software. `tests/budget.gd` mide el turno y cada toma del inicio y falla si alguna se pasa. Los draw calls son de la escena 3D con sombras; el probador de ropa es otro visor chico, aparte de esta cuenta; la interfaz 2D suma unos 29 en el inicio y hasta 126 en el turno; en la Fiesta, con papel picado y focos, llega a unos 280. Conteos y memoria son válidos ahí; los FPS no, y hay que medirlos en un Snapdragon.
 
 - **Instanciado:** carne, cebolla, cilantro, tortillas, piña y limón son `MultiMesh`: cada tipo cuesta un solo draw call aunque haya mil pedazos.
 - **LOD:** los genera el importador de Godot; la gente usa `lod_bias` 0.35 y solo la ropa echa sombra. Los trastes chicos de la mesa no se dibujan desde la calle.
@@ -497,8 +554,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=17
-version/name="0.13.1"
+version/code=18
+version/name="0.14.0"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="Tacos el Paisa"
 package/signed=true
@@ -541,9 +598,9 @@ La cocina es una simulación pura (`core/`, sin nodos). La vista, el tacto, los 
 taqueria-cdmx/
 ├── project.godot               Vulkan Mobile, 1600x720 expandible, horizontal
 ├── export_presets.cfg          Android 12+, arm64-v8a, Gradle
-├── data/                       meats, levels, archetypes, events, upgrades, insumos, canciones (JSON)
+├── data/                       meats, levels, archetypes, events, upgrades, insumos, canciones, atuendos, calendario (JSON)
 ├── core/                       Simulación sin nodos
-│   ├── shift.gd                Turno: llegadas, entregas, combo, Fiesta, estrellas
+│   ├── shift.gd                Turno: llegadas, entregas, combo, Fiesta, la banda, estrellas
 │   ├── practice.gd             Tutorial: tres clientes sin reloj, que ya pagan, y la primera compra
 │   ├── costs.gd                Lo que cuesta cada ración, según data/insumos.json
 │   ├── kitchen.gd              Choricera, tronco, comal, platos
@@ -555,15 +612,15 @@ taqueria-cdmx/
 │   ├── taco_queue.gd           Los tacos que siguen y a dónde va cada toque
 │   ├── order_evaluator.gd      Compara plato contra pedido
 │   ├── customer.gd             Paciencia y memoria
-│   └── career.gd               Dinero, fama, estrellas, récords, lo que ya tiene el puesto, canciones, guardado
-├── view/                       puesto_view, layout, swarm, material_lib, touch_input, person, cinema
-├── ui/                         hud, score_bar, juice (monedas y letreros), loading_screen, rotulo, title, next_list, bubble, coach, overlay, punto_rings, lesson_card, options_screen, shop, carousel, buy_lesson, upgrade_icon, result
+│   └── career.gd               Dinero, fama, estrellas, récords, lo que ya tiene el puesto, ropa, canciones, guardado
+├── view/                       puesto_view, layout, swarm, material_lib, touch_input, person, equipo, cinema
+├── ui/                         hud, score_bar, juice (monedas y letreros), loading_screen, rotulo, title, next_list, bubble, coach, overlay, punto_rings, lesson_card, options_screen, shop, carousel, buy_lesson, dressing_room, estreno, upgrade_icon, result
 ├── autoload/                   ajustes.gd (opciones guardadas), sfx.gd (mezcla diegética y música)
 ├── scenes/                     boot.tscn (arranque), main.tscn, puesto.tscn, ritmo.gd, calidad.gd
-├── shaders/                    13 .gdshader
+├── shaders/                    14 .gdshader
 ├── assets/                     models, textures, ui, audio, music, fonts, icon
 ├── tools/                      Generadores: Blender (puesto y gente), texturas, letreros, audio
-└── tests/                      unit, touch, zones, guide, menu, follow, balance, budget, capturas, check_apk.sh
+└── tests/                      unit, touch, zones, guide, menu, follow, people, boot, balance, budget, seen, capturas, check_apk.sh
 ```
 
 ```text
@@ -743,9 +800,9 @@ func tick(dt: float, happy := false) -> void:
 
 El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando está cruda, agudo y crujiente (`sizzle_high_pitch_crisp`) mientras está en verde, y áspero desde que entra a lo rojo. Los audios actuales son sintéticos y las frases chilangas salen en texto; faltan las grabaciones.
 
-**Dinero.** Cada cobro suena más agudo según el combo, así que se oye cómo vas subiendo. En la Fiesta la música sube y se acelera 7 %.
+**Dinero.** Cada cobro suena más agudo según el combo, así que se oye cómo vas subiendo. En la Fiesta la música sube y se acelera 7 %. Con la banda suena una trompeta y se oye el gentío.
 
-**Música.** Cinco canciones del autor del juego: *El sazón de la esquina*, *Noche en San Felipe*, *Fiesta en la esquina*, *Sabor del comal* y *Fuego en el asfalto*. Las dos primeras vienen con el puesto y las otras tres se compran. La primera abre el inicio; cada día arranca con una distinta de las que ya son tuyas y al terminar sigue la otra. Están emparejadas a −16 LUFS y suenan por debajo de la manteca, que es la que avisa cuándo sacar la carne. Se apagan en el inicio o en la pausa y el ajuste se guarda.
+**Música.** Cinco canciones del autor del juego: *El sazón de la esquina*, *Noche en San Felipe*, *Fiesta en la esquina*, *Sabor del comal* y *Fuego en el asfalto*. Las dos primeras vienen con el puesto y las otras tres se compran. Suenan revueltas (`Sfx.shuffled`): al abrir el juego, al empezar cada día y al terminar una canción se saca otra al azar de las que ya son tuyas, y no se repite ninguna hasta que sonaron todas. Están emparejadas a −16 LUFS y suenan por debajo de la manteca, que es la que avisa cuándo sacar la carne. Se apagan en el inicio o en la pausa y el ajuste se guarda.
 
 ## 5. Reporte del Árbitro Adversarial
 
@@ -781,6 +838,8 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 | **Punto sin premio.** Sacar la carne al primer segundo de lo verde o al último valía igual, y la tortilla solo avisaba al quemarse | Tres colores para las dos, que mueven la propina y una fama que se guarda |
 | **Dinero sin fin.** La vuelta extra multiplicaba el bote y repetir días daba para comprar todo en una semana | El día se acaba y ya. El equipo va por niveles y lo grande pide estrellas, que solo salen de abrir días |
 | **Mejoras escondidas.** Cabían cinco tarjetas exactas y nada decía que había más a la derecha | La siguiente se asoma, y una flecha dice cuántas faltan |
+| **Compras que no se veían.** La cartulina era un cartoncito oscuro en una orilla y el tanque quedaba atrás del mostrador | Cada nivel es una pieza que se reconoce, la cámara te la enseña al comprarla y una prueba cuenta cuánto cambia la pantalla |
+| **Música repetida.** Siempre abría la misma canción y las demás casi no salían | Baraja: suenan todas antes de repetir |
 | **Todo desde el principio.** El puesto salía completo el día 1 y crecer no se notaba | Empieza con dos charolas; cada compra aparece en el mostrador |
 | **Genérico.** El inicio era una lista de botones sobre fondo oscuro y los clientes no tenían cara | Tomas del puesto vivo con gente de verdad, rótulo pintado y cartulinas colgadas |
 

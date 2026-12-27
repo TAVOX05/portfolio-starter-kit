@@ -1,7 +1,7 @@
 extends SceneTree
 ## Lo que se compra se tiene que VER: compra cada nivel de cada mejora, uno por uno, y cuenta cuántos
 ## pixeles cambian en la pantalla de juego con todo y letreros. Necesita dibujar (GPU o lavapipe).
-##   godot --path . --rendering-method mobile --resolution 1600x720 -s tests/seen.gd [-- carpeta]
+##   godot --path . --rendering-method mobile --resolution 1600x720 -s tests/seen.gd [-- carpeta [bocina,tanque_respaldo]]
 const MIN_PIXELS := 1500          ## como un cuadro de 39 x 39 en 1600 x 720: 4 mm de lado en un teléfono
 ## Se ven en su propia estación o en otra toma, no hay pieza nueva que buscar en el mostrador.
 const ELSEWHERE := ["tercer_plato", "lengua"]
@@ -19,7 +19,7 @@ func _initialize() -> void:
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	for id: String in Db.upgrades:
-		if id not in ELSEWHERE:
+		if id not in ELSEWHERE and (OS.get_cmdline_user_args().size() < 2 or id in OS.get_cmdline_user_args()[1].split(",")):
 			for n in Career.max_level(id):
 				_todo.append([id, n + 1])
 

@@ -3,6 +3,7 @@ extends Node3D
 ## Pinta el estado de Shift/Kitchen. Solo lee: ninguna regla del juego vive aquí.
 
 const FOV_H := 90.0
+const CREW := Vector3(0.66, 0, 0.71)      ## dónde se para el taquero, junto a su tronco
 const TOP_EDGE := deg_to_rad(-13.0)
 const DRINK_TINT := {"refresco_cola": Color(0.10, 0.025, 0.012), "refresco_toronja": Color(0.90, 0.26, 0.18), "refresco_manzana": Color(0.80, 0.40, 0.03)}
 const BITS := 44            ## pedacitos por ración ya picada
@@ -283,17 +284,19 @@ func _own_place(on: bool) -> void:
 	(_nodes["Cuerpo"] as MeshInstance3D).material_override = MaterialLib.get_mat("M_azulejo") if on else null
 
 ## Entra o sale el taquero. Con él en escena, el machete de la mesa lo trae en la mano.
-func show_crew(on: bool) -> void:
+## `posing`: derecho, luciendo lo que trae puesto; si no, picando.
+func show_crew(on: bool, posing := false) -> void:
 	_cine = on
 	(_s["Tripa"] as Swarm).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for p in get_children():             # la sombra de la clientela solo se nota desde la calle
 		if p is Person and p != _helper:
-			p.shade(on)
+			p.shade(on and not posing)
 	if _helper != null:
 		_helper.half(not on)
+		_helper.visible = not posing     # queda detrás de la hoja de la cuenta
 	if on and _crew == null:
 		_crew = Person.create("taquero")
-		_crew.position = Vector3(0.66, 0, 0.71)
+		_crew.position = CREW
 		_crew.rotation.y = PI
 		add_child(_crew)
 		_crew.dress(_clothes if not _clothes.is_empty() else Career.new().look())
@@ -315,10 +318,14 @@ func show_crew(on: bool) -> void:
 		add_child(_string_light)
 	if _crew != null:
 		_crew.visible = on
+		_crew.pose(posing)
+		_crew.shade(not posing)
+		_crew.half(posing)
+		_crew.rotation.y = PI - (0.42 if posing else 0.0)      # posando voltea tantito a la cámara
 		_crew.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 		_crew_light.visible = on
 		_string_light.visible = on
-	(_nodes["Machete"] as Node3D).visible = not on
+	(_nodes["Machete"] as Node3D).visible = not on or posing
 
 ## La toma que sigue: ¿sale el taquero?
 func film(with_crew: bool) -> void:

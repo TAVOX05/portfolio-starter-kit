@@ -39,6 +39,8 @@ func _ready() -> void:
 ## `at`: en qué punto de la toma arranca, de 0 a 1.
 func start(k := 0, at := 0.0) -> void:
 	shot = k
+	keep_aspect = Camera3D.KEEP_HEIGHT
+	_blur(true)
 	shot_changed.emit(shot in WITH_CREW)
 	_t = at * float(SHOTS[k][0])
 	make_current()
@@ -47,6 +49,22 @@ func start(k := 0, at := 0.0) -> void:
 
 func stop() -> void:
 	set_process(false)
+
+## Quieta, con el taquero a la izquierda del cuadro: en medio va la hoja del fin del día.
+func beside(who: Vector3) -> void:
+	set_process(false)
+	shot_changed.emit(true)
+	position = Vector3(1.86, 1.52, -0.70)
+	look_at(position + (who + Vector3(0, 1.26, 0) - position).rotated(Vector3.UP, deg_to_rad(-28.0)))
+	keep_aspect = Camera3D.KEEP_WIDTH      # la hoja mide lo mismo en cualquier pantalla: él también
+	fov = 72.0
+	_blur(false)
+	make_current()
+
+## El desenfoque cuesta memoria y tiempo: solo en las tomas del inicio.
+func _blur(on: bool) -> void:
+	(attributes as CameraAttributesPractical).dof_blur_far_enabled = on
+	(attributes as CameraAttributesPractical).dof_blur_near_enabled = on
 
 func _process(dt: float) -> void:
 	_t += dt

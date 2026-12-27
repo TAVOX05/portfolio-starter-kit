@@ -85,10 +85,10 @@ func shave() -> void:
 		if id.to_lower().contains("bigote") or id == "Machete":
 			_wear[id].visible = false
 
-## En el probador: derecho y sin machete, para lucir la ropa.
-func pose() -> void:
-	_wear["Machete"].visible = false
-	_play("posa", 0.0)
+## Para lucir la ropa: derecho y sin machete. Si no, pica en su tronco.
+func pose(on := true) -> void:
+	_wear["Machete"].visible = not on
+	_play("posa" if on else "pica", 0.0)
 
 ## Si su ropa echa sombra o no.
 func shade(on: bool) -> void:

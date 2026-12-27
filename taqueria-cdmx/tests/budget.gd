@@ -54,7 +54,7 @@ func _process(_dt: float) -> bool:
 		var tex := rs.get_rendering_info(rs.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576
 		var over := draws > MAX_DRAWS or tris > MAX_TRIS or tex > MAX_TEX
 		_bad = _bad or over
-		print("PRESUPUESTO %s: %d dibujos (%d de sombra) + %d de interfaz, %d triángulos, %d MB%s" % ["toma %d" % _i if _i < Cinema.SHOTS.size() else ("turno" if _i == Cinema.SHOTS.size() else ("cambio de gente" if _i == Cinema.SHOTS.size() + 1 else "la banda")), draws, shadow, canvas, tris, tex, "  << SE PASA" if over else ""])
+		print("PRESUPUESTO %s: %d dibujos (%d de sombra) + %d de interfaz, %d triángulos, %d MB%s" % ["toma %d" % _i if _i < Cinema.SHOTS.size() else ["turno", "cambio de gente", "la banda", "fin del día"][_i - Cinema.SHOTS.size()], draws, shadow, canvas, tris, tex, "  << SE PASA" if over else ""])
 	_i += 1
 	_wait = 0
 	if _only == "tomas" and _i == Cinema.SHOTS.size():
@@ -86,6 +86,9 @@ func _process(_dt: float) -> bool:
 			for n in main.view.get_children():
 				if n is Person and n.is_processing():
 					n._process(0.1)
+		return false
+	if _i == Cinema.SHOTS.size() + 3:
+		main._close_shift()
 		return false
 	print("presupuesto: ", "SE PASA" if _bad else "todo bien")
 	OS.kill(OS.get_process_id())
