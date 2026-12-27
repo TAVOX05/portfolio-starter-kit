@@ -1,7 +1,9 @@
 extends SceneTree
 ## Captura las pantallas del juego con estado preparado.
-##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,opciones,nivel_minimo..nivel_ultra,toma0..toma5,pausa,tutorial,tutorial2,dia,turno,cobro,combo,fiesta,evento,gas,corte,corte2,corte0,mejoras]
+##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,opciones,nivel_minimo..nivel_ultra,toma0..toma5,pausa,tutorial,tutorial2,dia,turno,cobro,combo,fiesta,evento,gas,corte,corte2,corte0,mejoras,equipo,equipo2]
+## Con SOLO_UI=1 no dibuja el puesto: sale en segundos y alcanza para la tienda y los menús.
 var main: Node
+var _flat := OS.has_environment("SOLO_UI")
 var _dir := "."
 var _todo: Array = ["turno", "cobro", "fiesta", "evento", "corte2", "mejoras"]
 var _settle := 0
@@ -17,10 +19,11 @@ func _initialize() -> void:
 	(load("res://ui/loading_screen.gd") as GDScript).set("plain", true)
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
+	root.disable_3d = _flat
 
 func _process(_dt: float) -> bool:
 	if main.curtain.visible:
-		if Time.get_ticks_msec() < 55000 and not main.curtain.leaving():      # sin GPU los pipelines tardan: sin esperarlos, la comida sale negra
+		if not _flat and Time.get_ticks_msec() < 55000 and not main.curtain.leaving():      # sin GPU los pipelines tardan: sin esperarlos, la comida sale negra
 			main._calm = 0.0
 			main._warm = minf(main._warm, 5.0)
 		return false
@@ -47,7 +50,7 @@ func _clear() -> void:
 	main._close_title()
 
 func _stage(id: String) -> void:
-	if id.begins_with("mejoras") or id in ["equipo", "rolas", "insumos"]:
+	if id.begins_with("mejoras") or id in ["equipo", "equipo2", "rolas", "insumos"]:
 		_clear()
 		main.hud.visible = false
 		main.career.day = 5
@@ -57,8 +60,10 @@ func _stage(id: String) -> void:
 		main.career.best.assign([310, 605, 760, 420])
 		main.career.upgrades.assign(["hielera", "machete_carbono", "trompo", "cartulina"])
 		main.result.visible = false
-		main.shop.tab = id if not id.begins_with("mejoras") else "puesto"
+		main.shop.tab = id.trim_suffix("2") if not id.begins_with("mejoras") else "puesto"
 		main.shop.open(main.career)
+		if id == "equipo2":              # a medio camino: flechas de los dos lados
+			main.shop._at = 700
 		return
 	if id.begins_with("compra"):         # la lección de compra: antes y después
 		_clear()

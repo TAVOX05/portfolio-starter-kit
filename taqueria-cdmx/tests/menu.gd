@@ -4,6 +4,8 @@ extends "res://tests/touch.gd"
 var _step := 0
 var _had := 0.0
 var _clock_at := 0.0
+var _turns := 0
+var _was := 0
 
 func _process(dt: float) -> bool:
 	_t += dt
@@ -177,7 +179,46 @@ func _process(dt: float) -> bool:
 			if not main.shop.visible:
 				return _bad("no salen las mejoras")
 			main.career.money = 350.0
+			press("Equipo")
+			_step = 120
+		120:                     # se nota que hay más tarjetas y la flecha lleva hasta la última
+			var c: Carousel = main.shop._cards
+			if not (c._arrows[1] as Button).visible or (c._arrows[-1] as Button).visible or c.hidden(1) + 5 != c.row.get_child_count():
+				return _bad("no se nota que hay más mejoras a la derecha")
+			var from := (c.row.get_child(3) as Control).get_global_rect()
+			drag([Vector2(from.get_center().x, from.end.y - 40.0), Vector2(from.get_center().x - 700.0, from.end.y - 40.0)])
+			_step = 123
+		123:                     # también con el dedo, aunque caiga encima de un precio
+			var c: Carousel = main.shop._cards
+			if c.at < 400 or main.career.money != 350.0:
+				return _bad("las tarjetas no se arrastran: %d" % c.at)
+			c.at = 0
+			_turns = 0
+			_step = 121
+		121:
+			var c: Carousel = main.shop._cards
+			if c.hidden(1) > 0:
+				_turns += 1
+				if _turns > 4:
+					return _bad("la flecha no llega a la última mejora")
+				tap((c._arrows[1] as Button).get_global_rect().get_center())
+				return false
+			var last := (c.row.get_child(-1) as Control).get_global_rect()
+			if last.end.x > main.shop.size.x - 90.0 or not (c._arrows[-1] as Button).visible:
+				return _bad("la última mejora queda en la orilla")
+			_was = c.at
+			press("2\n")                 # escoger un día rehace la pantalla, igual que comprar
+			_step = 122
+		122:
+			var c: Carousel = main.shop._cards
+			if c.at != _was:
+				return _bad("la pantalla rehecha regresa el carrusel: %d y no %d" % [c.at, _was])
+			c.at = 0
 			press("Rolas")
+			_step = 129
+		129:
+			if (main.shop._cards._arrows[1] as Button).visible:
+				return _bad("sale la flecha cuando ya se ven todas")
 			_step = 130
 		130:                     # una canción se oye sin comprarla, pero no se queda
 			tap((main.shop.find_child("oye_sabor_del_comal", true, false) as Control).get_global_rect().get_center())

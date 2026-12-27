@@ -61,6 +61,7 @@ func _init() -> void:
 	_money()
 	_supplies()
 	_grow()
+	_carousel()
 	_party()
 	_tortillas()
 	_points()
@@ -528,6 +529,17 @@ func _save() -> void:
 		var u: Dictionary = Db.upgrades[id]
 		var n := Career.max_level(id)
 		ok(u["estrellas"].size() == n and u["desc"].size() == n and u["efecto"].values().all(func(v: Array) -> bool: return v.size() == n), "%s trae todo en cada nivel" % id)
+
+## En cualquier pantalla se tiene que ver cortada la tarjeta que sigue.
+func _carousel() -> void:
+	for wide in range(1600, 2400, 8):
+		var room := wide - 96.0
+		var gap := Carousel.gap_for(room, 12)
+		var part := fmod(room / (Carousel.CARD.x + gap), 1.0) * (Carousel.CARD.x + gap) / Carousel.CARD.x
+		if gap < Carousel.GAP - 0.01 or gap > 64.0 or part < 0.25 or part > 0.82:
+			ok(false, "a %d de ancho no se nota que hay más (se asoma %.2f, separación %.0f)" % [wide, part, gap])
+			return
+	ok(Carousel.gap_for(1504.0, 5) == Carousel.GAP, "la tarjeta que sigue siempre se asoma, y si caben todas no se separan")
 
 ## Qué gráficos se le ofrecen a cada teléfono según su chip y su memoria.
 func _phones() -> void:

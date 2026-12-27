@@ -8,6 +8,7 @@ signal opened(day: int)
 signal back
 signal songs_changed
 
+const EDGE := 96              ## margen a los lados: lo que se toca no va en la orilla
 const TABS := [["puesto", "El puesto"], ["equipo", "Equipo"], ["rolas", "Rolas"], ["insumos", "Insumos"]]
 const DISC := {"fiesta_en_la_esquina": Color("ff5fa2"), "sabor_del_comal": Color("f0a030"), "fuego_en_el_asfalto": Color("e23b2a"), "noche_en_san_felipe": Color("5a78e0"), "el_sazon_de_la_esquina": Color("6fbf45")}
 
@@ -15,7 +16,7 @@ var career: Career
 var day := 1
 var tab := "puesto"
 var _body: VBoxContainer
-var _cards: ScrollContainer
+var _cards: Carousel
 var _days: ScrollContainer
 var _at := 0                  ## por dónde iba el carrusel antes de rehacer la pantalla
 var _open_button: Button
@@ -24,7 +25,7 @@ var _gift := 0                ## lo que puso el compadre para la primera compra
 
 func _ready() -> void:
 	theme = Ui.theme()
-	add_theme_stylebox_override("panel", Ui.box(Color(0.045, 0.042, 0.047, 0.93), 0, 96, 18))
+	add_theme_stylebox_override("panel", Ui.box(Color(0.045, 0.042, 0.047, 0.93), 0, EDGE, 18))
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visibility_changed.connect(_stop_preview)
 
@@ -74,7 +75,7 @@ func _guide() -> void:
 		_teach.say(_open_button, head, "¡Ya es tuya!", "Los refrescos ya salen en tu barra. Gana estrellas: abren el día que sigue y compras más grandes.")
 
 func _show_places() -> void:
-	_cards.scroll_horizontal = _at
+	_cards.at = _at
 	_days.scroll_horizontal = 100000 if day == career.day else maxi(0, (day - 2) * 122)
 
 func _top() -> Control:
@@ -117,14 +118,8 @@ func _purse(paint: Callable) -> Control:
 
 ## Primero lo que falta, de barato a caro; lo que ya tienes queda al final.
 func _goods() -> Control:
-	_cards = ScrollContainer.new()
-	_cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_cards.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_cards.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	_cards.scroll_deadzone = 12
-	var row := Ui.hbox(16)
-	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_cards.add_child(row)
+	_cards = Carousel.new(EDGE)
+	var row := _cards.row
 	match tab:
 		"insumos":
 			row.add_child(_tacos_table())
@@ -147,7 +142,7 @@ func _rank(id: String) -> float:
 
 func _paper(bright: bool, icon: UpgradeIcon, title: String, desc: String) -> Array:
 	var p := PanelContainer.new()
-	p.custom_minimum_size = Vector2(266, 470)
+	p.custom_minimum_size = Carousel.CARD
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER      # en tableta no se estiran
 	p.mouse_filter = Control.MOUSE_FILTER_PASS
 	p.add_theme_stylebox_override("panel", Ui.box(Ui.PAPEL if bright else Color("a39d92"), 12, 14, 12))
@@ -265,7 +260,7 @@ func _hear(id: String) -> void:
 	if not Sfx.music_on:
 		Sfx.set_music(true)
 	Sfx.music(-9.0, id)
-	_at = _cards.scroll_horizontal
+	_at = _cards.at
 	rebuild()
 
 func _buy_song(id: String) -> void:
@@ -279,7 +274,7 @@ func _buy(id: String) -> void:
 		_celebrate("¡Tuyo!", Db.upgrades[id]["nombre"])
 
 func _celebrate(title: String, what: String) -> void:
-	_at = _cards.scroll_horizontal
+	_at = _cards.at
 	Sfx.play("cash", -2.0, 1.0)
 	Sfx.play("star", -5.0, 1.0)
 	Ajustes.buzz(50)
@@ -359,7 +354,7 @@ func _bottom() -> Control:
 	_days = ScrollContainer.new()
 	_days.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_days.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	_days.custom_minimum_size = Vector2(360, 104)
+	_days.custom_minimum_size = Vector2(404 if career.day > 3 else 360, 104)      # con más de tres se asoma otro
 	_days.scroll_deadzone = 12
 	var row := Ui.hbox(10)
 	_days.add_child(row)
@@ -372,7 +367,7 @@ func _bottom() -> Control:
 	return h
 
 func _day_button(d: int) -> Button:
-	var b := Ui.button("%d\n" % d, func() -> void: day = d; _at = _cards.scroll_horizontal; rebuild(), 38, Ui.NARANJA if d == day else Color(0.30, 0.28, 0.27), Vector2(112, 104))
+	var b := Ui.button("%d\n" % d, func() -> void: day = d; _at = _cards.at; rebuild(), 38, Ui.NARANJA if d == day else Color(0.30, 0.28, 0.27), Vector2(112, 104))
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	if d != day:
 		for k: String in ["font_color", "font_hover_color"]:

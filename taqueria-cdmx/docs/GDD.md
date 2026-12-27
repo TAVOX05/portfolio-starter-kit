@@ -296,6 +296,8 @@ La idea es que haya juego para rato. Son **37 compras** más tres canciones: el 
 
 Las canciones se pueden oír en la tienda antes de comprarlas.
 
+**Que se note que hay más** (`ui/carousel.gd`). Las tarjetas se recorren de lado. La fila sigue hasta la orilla de la pantalla y siempre se asoma cortada la siguiente: en cada ancho de teléfono la separación se ajusta para que nunca quepan exactas. Una flecha dice cuántas faltan («5 más») y al tocarla avanza casi una pantalla; al llegar al final se quita y queda la de regreso. Una barrita abajo marca por dónde vas. Los días ya jugados también se asoman cuando son más de tres.
+
 Las partidas de versiones anteriores se conservan: siguen en su día, con sus mejoras, las estaciones que ya usaban y las cinco canciones. De antes de la 0.11, su dinero y sus récords se dividen entre diez, porque todo valía unas diez veces más. De antes de la 0.13, el equipo ya comprado queda en el nivel 3 o en el último, que es lo que hacía antes; el dinero no se toca, así que para sentir el ritmo nuevo conviene empezar de cero.
 
 ### Dificultad medida
@@ -495,8 +497,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=16
-version/name="0.13.0"
+version/code=17
+version/name="0.13.1"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="Tacos el Paisa"
 package/signed=true
@@ -555,7 +557,7 @@ taqueria-cdmx/
 │   ├── customer.gd             Paciencia y memoria
 │   └── career.gd               Dinero, fama, estrellas, récords, lo que ya tiene el puesto, canciones, guardado
 ├── view/                       puesto_view, layout, swarm, material_lib, touch_input, person, cinema
-├── ui/                         hud, score_bar, juice (monedas y letreros), loading_screen, rotulo, title, next_list, bubble, coach, overlay, punto_rings, lesson_card, options_screen, shop, buy_lesson, upgrade_icon, result
+├── ui/                         hud, score_bar, juice (monedas y letreros), loading_screen, rotulo, title, next_list, bubble, coach, overlay, punto_rings, lesson_card, options_screen, shop, carousel, buy_lesson, upgrade_icon, result
 ├── autoload/                   ajustes.gd (opciones guardadas), sfx.gd (mezcla diegética y música)
 ├── scenes/                     boot.tscn (arranque), main.tscn, puesto.tscn, ritmo.gd, calidad.gd
 ├── shaders/                    13 .gdshader
@@ -778,6 +780,7 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 | **Dinero sin sentido.** Tacos a $22 que con combo valían $110, y mejoras de cien mil pesos | Precio fijo, insumos a precio de CDMX y corte de caja que cuadra peso por peso en las pruebas |
 | **Punto sin premio.** Sacar la carne al primer segundo de lo verde o al último valía igual, y la tortilla solo avisaba al quemarse | Tres colores para las dos, que mueven la propina y una fama que se guarda |
 | **Dinero sin fin.** La vuelta extra multiplicaba el bote y repetir días daba para comprar todo en una semana | El día se acaba y ya. El equipo va por niveles y lo grande pide estrellas, que solo salen de abrir días |
+| **Mejoras escondidas.** Cabían cinco tarjetas exactas y nada decía que había más a la derecha | La siguiente se asoma, y una flecha dice cuántas faltan |
 | **Todo desde el principio.** El puesto salía completo el día 1 y crecer no se notaba | Empieza con dos charolas; cada compra aparece en el mostrador |
 | **Genérico.** El inicio era una lista de botones sobre fondo oscuro y los clientes no tenían cara | Tomas del puesto vivo con gente de verdad, rótulo pintado y cartulinas colgadas |
 

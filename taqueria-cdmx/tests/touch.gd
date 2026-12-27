@@ -21,17 +21,21 @@ func _initialize() -> void:
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 
+var _finger := Vector2.ZERO
+
 func _send(kind: String, pos: Vector2) -> void:
 	pos = root.get_final_transform() * pos
 	if kind == "move":
 		var d := InputEventScreenDrag.new()
 		d.position = pos
+		d.relative = pos - _finger
 		Input.parse_input_event(d)
 	else:
 		var e := InputEventScreenTouch.new()
 		e.position = pos
 		e.pressed = kind == "down"
 		Input.parse_input_event(e)
+	_finger = pos
 
 ## TEMBLOR=mm: el dedo cae hasta a esa distancia de donde apuntó y resbala otro tanto, como en la vida real.
 var _shake := float(OS.get_environment("TEMBLOR")) * 1600.0 / 148.0 if OS.has_environment("TEMBLOR") else 0.0
