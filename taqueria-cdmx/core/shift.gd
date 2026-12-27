@@ -34,6 +34,7 @@ const FAME_STEP := 0.025         ## cada pedido jala la fama este tanto hacia lo
 const FAME_FAULT := 0.4          ## y si llevaba un error cuenta menos
 const PARTY_SEC := 12.0
 const EVENT_BONUS := 15
+const CAUGHT_SEC := 5.0          ## si te cae la camioneta, lo que tardas en volver a poner el puesto
 ## La banda: se junta gente que quiere que la atiendas ya. Mientras dura, la carne y la tortilla se cuecen
 ## más rápido y todos dejan más propina; si los despachas a todos antes de que se acabe el tiempo, hay bono.
 const RUSH_SEC := Vector2(19.0, 4.8)     ## de base y por cada uno que llega
@@ -85,6 +86,7 @@ var _closed := false
 var busy := 0.0              ## te agarró la camioneta: manos ocupadas
 var event := ""
 var event_left := 0.0
+var event_total := 0.0
 var event_progress := 0
 var gas_steps := 0           ## cierra, cambia, prende: lo avanzado no se pierde
 var blackout := 0.0
@@ -571,6 +573,7 @@ func start_event(id: String) -> void:
 	if id == "gas":
 		gas_steps = 0
 	event_left = float(Db.events[id]["seg"]) * (float(kitchen.fx.get("gas_tiempo", 1.0)) if id == "gas" else 1.0)
+	event_total = event_left
 	event_started.emit(id)
 
 func needs_tank() -> bool:
@@ -620,7 +623,7 @@ func _resolve_event(ok: bool) -> void:
 				kitchen.gas_on = false
 		"inspector":
 			if not ok:
-				busy = 5.0
+				busy = CAUGHT_SEC
 				_set_streak(0)
 	if ok:
 		_win_event(id)

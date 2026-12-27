@@ -28,6 +28,11 @@ func _process(dt: float) -> bool:
 		quit(1 if stuck else 0)
 		return true
 	_t += dt
+	var bad := sign_trouble()
+	if bad != "":
+		print("FALLA: ", bad)
+		quit(1)
+		return true
 	if not _q.is_empty():
 		_wait += dt
 		if _wait >= float(_q[0][0]):
@@ -45,7 +50,7 @@ func _process(dt: float) -> bool:
 		if s.event != "":
 			_event(s)
 		else:
-			tap(main.hud._event.get_global_rect().position + Vector2(60, 40))
+			tap(main.hud._event.button().get_center())
 		return false
 	var o: CookOverlay = main.hud._overlay
 	if o.guide.is_empty() or o.guide["kind"] == "wait":

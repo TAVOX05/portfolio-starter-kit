@@ -254,10 +254,12 @@ La cocción también se lee en la comida: el color, el humo y el chisporroteo.
 | Se soltó el agua | Lluvia sobre la calle | Deslizar la lona 3 veces en 6 s. Si sale, se refugian más clientes | 25 s con la manteca fría y el trompo casi parado |
 | Tanque en reserva | Aviso de 14 s | Tres toques en el letrero: cierra, cambia, prende. Lo avanzado no se pierde | Se apaga la lumbre hasta que lo cambies; al prender, la manteca vuelve de inmediato al 75 % y a punto en 5 s |
 | «No, espérame, mejor…» | El cliente habla | Memorizar el cambio | Taco equivocado |
-| ¡Ahí viene la camioneta! | Aviso de 8 s | Guardar todo: ocho toques en el letrero | 5 s sin manos y el combo vuelve a x1 |
+| ¡Ahí viene la camioneta! | La pantalla se oscurece y se ve a la camioneta acercarse durante 8 s | Recoger el puesto: ocho toques en cualquier parte de la pantalla | 5 s sin manos y el combo vuelve a x1 |
 | Apagón | 18 s a oscuras | Cocinar de oído | Tanda quemada |
 
 Librar un evento da un premio de $15 por el combo que traigas. Durante la Fiesta no cae ninguno.
+
+Los que piden las manos salen en una sola tarjeta (`ui/event_card.gd`): un botón grande que late, un dedo que hace el gesto y una casilla que se palomea con cada toque. Con la camioneta y la lluvia toda la pantalla sirve de botón, menos la pausa. La primera vez que sale cada uno, el reloj se detiene hasta el primer toque. Mientras la tarjeta está puesta, el compadre no pide otra cosa.
 
 ### Consecuencias
 
@@ -571,8 +573,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=19
-version/name="0.14.1"
+version/code=20
+version/name="0.14.2"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="Tacos el Paisa"
 package/signed=true

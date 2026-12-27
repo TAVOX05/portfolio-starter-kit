@@ -56,6 +56,29 @@ func drag(points: Array, grip := 0.05) -> void:
 			_q.append([grip if i == 1 and s == 0 else 0.02, "move", (points[i - 1] as Vector2).lerp(points[i], (s + 1) / 5.0)])
 	_q.append([0.04, "up", points[-1]])
 
+var _sign_text := ""
+var _sign_px := 0
+
+## El recuadro del compadre: una frase, un solo tamaño de letra, y sin taparse con nada. "" si todo bien.
+func sign_trouble() -> String:
+	var l: Label = main.hud._coach
+	if not main.hud.visible or not l.visible or l.text == "":
+		return ""
+	var px := l.get_theme_font_size("font_size")
+	if l.text == _sign_text and px != _sign_px:
+		return "la letra del recuadro brinca de %d a %d: «%s»" % [_sign_px, px, l.text]
+	_sign_text = l.text
+	_sign_px = px
+	if absf(l.size.x - 32.0 - Ui.text_font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) > 6.0:
+		return "el recuadro no mide lo que su frase: «%s»" % l.text
+	var r := l.get_global_rect()
+	if r.end.x > main.hud.size.x - 60.0:
+		return "el recuadro se sale: «%s»" % l.text
+	for n: Control in [main.hud.score, main.hud._trash, main.hud._list, main.hud.get_node("Pausa")]:
+		if n.visible and n.get_global_rect().intersects(r):
+			return "el recuadro se encima con %s: «%s»" % [n.name, l.text]
+	return ""
+
 func press(text: String) -> bool:
 	for b: Button in root.find_children("*", "Button", true, false):
 		if b.is_visible_in_tree() and not b.disabled and b.text.begins_with(text):
@@ -238,11 +261,11 @@ func _cook() -> void:
 		tap(v.screen(Layout.STACK + Vector3(0, 0.05, 0)))
 
 func _event(s: Shift) -> void:
-	var r: Rect2 = main.hud._event.get_global_rect()
+	var r: Rect2 = main.hud._event.button()
 	match Db.events[s.event]["gesto"]:
 		"swipe":
 			drag([r.position + Vector2(40, 40), r.position + Vector2(340, 60)])
 		"steps":
-			tap(r.position + Vector2(60, 40))
+			tap(r.get_center())
 		"tap":
 			tap(r.get_center(), 0.03)

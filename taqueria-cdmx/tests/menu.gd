@@ -114,10 +114,34 @@ func _process(dt: float) -> bool:
 			if main.shift.event == "gas":
 				if main.shift.time - _clock_at > 4.0:
 					return _bad("el tanque no se deja cambiar")
-				tap(main.hud._event.get_global_rect().get_center())
+				tap(main.hud._event.button().get_center())
 				return false
 			if not main.shift.kitchen.gas_on or main.hud._event.visible or main.shift.gas_steps != 3:
 				return _bad("el tanque quedó a medias")
+			main.shift.start_event("inspector")
+			_clock_at = main.shift.time
+			_turns = 0
+			_step = 21
+		21:                      # la primera camioneta: el turno espera, y cualquier parte de la pantalla sirve
+			if main.shift.event == "inspector":
+				if _turns == 0 and (main.shift.time != _clock_at or not main.hud.is_waiting()):
+					return _bad("la primera camioneta no espera a que entiendas")
+				_turns += 1
+				if _turns > 6:
+					return _bad("la camioneta no se quita tocando: van %d" % main.shift.event_progress)
+				for at: Vector2 in [Vector2(260, 420), Vector2(1380, 560)]:
+					tap(at)
+				return false
+			if main.shift.busy > 0.0 or main.hud.is_waiting() or main.shift.prizes <= 0 or not main.shift.kitchen.pieces.is_empty():
+				return _bad("la camioneta no se libró, o los toques también movieron la cocina")
+			main.shift.start_event("inspector")
+			_clock_at = main.shift.time
+			_step = 22
+		22:                      # la segunda ya no espera, y la pausa se alcanza debajo del letrero
+			if main.hud.is_waiting() or main.shift.time <= _clock_at:
+				return _bad("la segunda camioneta también detiene el turno")
+			if main.hud._coach.visible:
+				return _bad("con la camioneta encima el compadre pide otra cosa")
 			main.shift.kitchen.drop_meat("suadero")
 			tap((main.hud.get_node("Pausa") as Control).get_global_rect().get_center())
 			_step = 10
@@ -308,11 +332,23 @@ func _process(dt: float) -> bool:
 		149:                     # la vuelta por el puesto: con su taquero ya vestido
 			if main.shop.visible or not main.view._crew.visible or not (main.view._crew._wear["Cabeza_gorra"] as Node3D).visible:
 				return _bad("en la vuelta no sale el taquero con su ropa")
+			if main.view.shift.kitchen.piles[0].is_empty() or main.view.shift.kitchen.pieces.any(func(p: MeatPiece) -> bool: return p.meat not in main.view.shift.level["carnes"]):
+				return _bad("en la vuelta pica sin carne, o con una que no vendes")
 			press("Volver a la tienda")
 			_step = 150
 		150:
-			if not main.shop.visible or main.view._crew.visible or not press("2\n"):
+			if not main.shop.visible or main.view._crew.visible or not press("Inicio"):
 				return _bad("de la vuelta no se regresa a la tienda")
+			_step = 151
+		151:                     # de la tienda al inicio: el puesto sigue con gente y con carne
+			var there: Shift = main.view.shift
+			if not main.title.visible or there.customers.size() < 4 or main.view._seats.size() < 4 or there.kitchen.piles[0].is_empty() or there.kitchen.pieces.is_empty():
+				return _bad("al volver al inicio el puesto está vacío")
+			press("¡Pásele!")
+			_step = 152
+		152:
+			if not main.shop.visible or not press("2\n"):
+				return _bad("del inicio no se regresa a la tienda")
 			_step = 13
 		13:
 			if not press("Abrir día 2"):

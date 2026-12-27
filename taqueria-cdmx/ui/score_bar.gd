@@ -70,7 +70,8 @@ func _draw() -> void:
 	_text(Ui.money(shown), Vector2(16 + 5.0 * _hurt * sin(_t * 60.0), 49), 38, Ui.FOSFO.lerp(Color.WHITE, _pop).lerp(Ui.ROJO.lightened(0.2), minf(1.0, _hurt * 1.5)), 1.0 + 0.16 * _pop)
 	if shift.tips > 0 and not lesson:
 		_text("Propina %s" % Ui.money(shift.tips), Vector2(108, 19), 17, Juice.GOLD)
-	_text("Vendes %s, gastas %s" % [Ui.money(shift.earned), Ui.money(shift.spent())], Vector2(17, 68), 18, Ui.PAPEL)
+	var books := "Vendes %s, gastas %s" % [Ui.money(shift.earned), Ui.money(shift.spent())]
+	_text(books, Vector2(17, 68), Ui.fit(Ui.title_font, books, 18, TRACK.position.x - 25.0), Ui.PAPEL)
 	if not lesson:
 		_draw_stars()
 	_draw_party(lesson)

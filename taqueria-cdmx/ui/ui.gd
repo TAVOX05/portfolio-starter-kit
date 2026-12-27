@@ -81,6 +81,12 @@ static func panel(c := NOCHE) -> PanelContainer:
 	p.add_theme_stylebox_override("panel", box(c, 10, 22, 16))
 	return p
 
+## El tamaño de letra más grande, hasta `px`, con el que la frase cabe en `room`.
+static func fit(f: Font, text: String, px: int, room: float, least := 14) -> int:
+	while px > least and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
+		px -= 2
+	return px
+
 ## Lo que cuesta poquito se dice en centavos: una tortilla vale 33.
 static func cost(v: float) -> String:
 	return "$%.2f" % v if v < 10.0 else money(v)

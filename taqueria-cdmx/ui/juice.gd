@@ -19,10 +19,16 @@ var _bits: Array[Dictionary] = []
 var _shouts: Array[Dictionary] = []
 var _glow := 0.0
 var _t := 0.0
+var _frame := Control.new()
 
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame.z_index = -1              # los focos de la orilla van detrás de los letreros, no encima
+	_frame.draw.connect(_draw_frame)
+	add_child(_frame)
 
 func clear() -> void:
 	_coins.clear()
@@ -83,12 +89,15 @@ func _process(dt: float) -> void:
 		if _shouts[0]["t"] >= _shouts[0]["life"]:
 			_shouts.pop_front()
 	queue_redraw()
+	_frame.queue_redraw()
 
-func _draw() -> void:
+func _draw_frame() -> void:
 	if _heat > 0.0:
 		_draw_rush()
 	if _glow > 0.0:
 		_draw_party()
+
+func _draw() -> void:
 	for b in _bits:
 		draw_set_transform(b["p"], b["t"] * 3.0 + b["s"], Vector2(1.0, cos(b["t"] * 7.0 + b["s"])))
 		draw_rect(Rect2(-b["w"] * 0.5, -b["w"] * 0.32, b["w"], b["w"] * 0.64), b["c"])
@@ -142,7 +151,7 @@ func _draw_rush() -> void:
 	var d := 74.0
 	for q: Array in [[Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x - d, d), Vector2(d, d)], [Vector2(size.x, 0), size, size - Vector2(d, d), Vector2(size.x - d, d)],
 			[size, Vector2(0, size.y), Vector2(d, size.y - d), size - Vector2(d, d)], [Vector2(0, size.y), Vector2.ZERO, Vector2(d, d), Vector2(d, size.y - d)]]:
-		draw_polygon(PackedVector2Array(q), PackedColorArray([on, on, off, off]))
+		_frame.draw_polygon(PackedVector2Array(q), PackedColorArray([on, on, off, off]))
 
 ## Marco de luces de feria que corre por la orilla mientras dura la Fiesta.
 func _draw_party() -> void:
@@ -157,8 +166,8 @@ func _draw_party() -> void:
 
 func _lamp(at: Vector2, i: int) -> void:
 	var c: Color = CONFETTI[posmod(i + int(_t * 8.0), CONFETTI.size() - 1)]
-	draw_circle(at, 22.0, Color(c, 0.22 * _glow))
-	draw_circle(at, 8.5, Color(c.lightened(0.35), _glow))
+	_frame.draw_circle(at, 22.0, Color(c, 0.22 * _glow))
+	_frame.draw_circle(at, 8.5, Color(c.lightened(0.35), _glow))
 
 static func draw_coin(on: CanvasItem, at: Vector2, r: float, turn := 1.0) -> void:
 	on.draw_set_transform(at, 0.0, Vector2(maxf(turn, 0.14), 1.0))

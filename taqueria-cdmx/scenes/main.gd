@@ -80,7 +80,8 @@ func _process(dt: float) -> void:
 		Sfx.update_kitchen(_backdrop.kitchen, null)
 	if not running:
 		return
-	shift.tick(minf(dt, 0.1))
+	if not hud.is_waiting():
+		shift.tick(minf(dt, 0.1))
 	Sfx.update_kitchen(shift.kitchen, view.held)
 	if shift.is_finished():
 		_shift_over()
@@ -176,7 +177,7 @@ func _show_backdrop() -> void:
 	view.seat_all()
 
 func _open_title() -> void:
-	if _backdrop == null:
+	if view.shift != _backdrop or _backdrop == null:      # vienes de un turno o de la tienda: regresan la gente y la carne
 		_show_backdrop()
 	view.visible = true
 	shop.visible = false
@@ -234,8 +235,7 @@ func _tour() -> void:
 	shop.visible = false
 	var s := Shift.new(career, Db.level(career.day), randi())
 	view.bind(s)
-	for _i in mini(4, s.seats()):
-		s.spawn_customer()
+	Showcase.fill(s)
 	view.seat_all()
 	view.show_crew(true)
 	cinema.start(5)
@@ -387,7 +387,7 @@ func _build_options() -> void:
 	options.closed.connect(func() -> void: _pause.visible = get_tree().paused; _save_game())
 	options.help_changed.connect(func(on: bool) -> void: career.help = on)
 	options.tutorial.connect(_start_practice)
-	options.restart.connect(func() -> void: _reset_career(); title.open(career))
+	options.restart.connect(func() -> void: _reset_career(); _open_title())
 	Ajustes.changed.connect(_on_settings)
 
 func _on_settings() -> void:
@@ -402,7 +402,6 @@ func _quit_to_title() -> void:
 	touch.cancel_all()
 	touch.shift = null
 	Sfx.stop_ambience()
-	_show_backdrop()
 	_open_title()
 
 func _set_paused(on: bool) -> void:

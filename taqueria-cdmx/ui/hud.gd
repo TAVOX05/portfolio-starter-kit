@@ -4,7 +4,7 @@ extends Control
 
 const GREET := ["¿Qué va a llevar, joven?", "Pásele, ¿de qué le doy?", "¿De qué va a querer, güerita?", "¿Con todo, jefe?"]
 
-const TANK_STEPS := ["1 de 3 · Toca: cierra la llave", "2 de 3 · Toca: cambia el tanque", "3 de 3 · Toca: préndele"]
+const SAY_TOP := 76.0      ## de aquí para abajo, a la derecha, habla el compadre: nada más se pone ahí
 const EDGE := 100.0        ## nada que se toque queda en la mera orilla
 
 ## Lo que se lee al sacar algo de la lumbre, por color (Punto).
@@ -27,15 +27,11 @@ var _heat: ColorRect
 var _hint: Label
 var _hint_left := 0.0
 var _coach: Label
+var _coach_px := 0
 var _steps: Array[Dictionary] = []   ## lo que sigue según el compadre
 var _think := 0.0
 var _trash: PanelContainer
-var _event: PanelContainer
-var _event_title: Label
-var _event_text: Label
-var _event_bar: ProgressBar
-var _tank: Label                     ## el paso del tanque que sigue
-var _swipe_from := Vector2.ZERO
+var _event := EventCard.new()
 
 func _ready() -> void:
 	theme = Ui.theme()
@@ -74,46 +70,29 @@ func _build_status() -> void:
 	_hint.add_theme_constant_override("outline_size", 10)
 	_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_hint.position = Vector2(-300, -150)
-	_hint.custom_minimum_size = Vector2(600, 0)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH      # una frase larga crece parejo, no hacia el recuadro
+	_hint.offset_top = -150.0
+	_hint.offset_bottom = -110.0
 	add_child(_hint)
 	_coach = Ui.label("", 30, Ui.TINTA)
 	_coach.add_theme_stylebox_override("normal", Ui.box(Ui.FOSFO, 6, 16, 8))
 	_coach.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_coach.visible = false
 	add_child(_coach)
 
+## Lo que pide las manos va encima de todo, menos de la pausa.
 func _build_event() -> void:
-	_event = Ui.panel(Color(0.12, 0.03, 0.03, 0.95))
-	_event.custom_minimum_size = Vector2(620, 0)
-	_event.mouse_filter = Control.MOUSE_FILTER_STOP
-	_event.gui_input.connect(_on_event_input)
-	var v := Ui.vbox(6)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_event_title = Ui.label("", 36, Ui.FOSFO, true)
-	_event_text = Ui.label("", 24)
-	_event_bar = ProgressBar.new()
-	_event_bar.show_percentage = false
-	_event_bar.custom_minimum_size = Vector2(0, 10)
-	_event_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_event_bar.add_theme_stylebox_override("background", Ui.box(Color(1, 1, 1, 0.15), 4, 0, 0))
-	_event_bar.add_theme_stylebox_override("fill", Ui.box(Ui.NARANJA, 4, 0, 0))
-	_tank = Ui.label("", 32, Ui.TINTA, true)
-	_tank.add_theme_stylebox_override("normal", Ui.box(Ui.FOSFO, 6, 16, 14))
-	_tank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	for n: Control in [_event_title, _event_text, _tank, _event_bar]:
-		if n is Label:
-			n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(n)
-	_event.add_child(v)
-	_event.visible = false
 	add_child(_event)
+	_event.keep_free = get_node("Pausa")
+	move_child(_event.keep_free, -1)
+	_event.acted.connect(_act)
 
 func bind(p_shift: Shift, p_view: PuestoView, p_touch: TouchInput) -> void:
 	shift = p_shift
 	view = p_view
 	touch = p_touch
-	_event.visible = false
+	_event.bind(shift)
 	_hint_left = 0.0
 	_steps.clear()
 	_think = 0.0
@@ -162,9 +141,6 @@ func _process(dt: float) -> void:
 	_place_side()
 	_place_bubbles(dt)
 	_guide()
-	if _event.visible:
-		_event_bar.value = shift.event_left
-		_event.position = Vector2((size.x - _event.size.x) * 0.5, size.y * 0.27)
 
 ## La lista va arriba a la derecha, que ahí solo se lee; la basura, a un paso del tronco.
 func _place_side() -> void:
@@ -176,7 +152,7 @@ func _place_side() -> void:
 	_list.refresh(shift)
 	_list.position = Vector2(size.x - NextList.WIDTH - 22.0, 8.0)
 	var edge := view.screen(Layout.BLOCK + Vector3(Layout.BLOCK_R, 0, 0))
-	_trash.position = Vector2(minf(edge.x + 14.0, size.x - _trash.size.x - 26.0), maxf(edge.y + 20.0, _list.position.y + _list.size.y + 16.0))
+	_trash.position = Vector2(minf(edge.x + 14.0, size.x - _trash.size.x - 26.0), maxf(minf(edge.y + 20.0, size.y - SAY_TOP - _trash.size.y), _list.position.y + _list.size.y + 16.0))
 	touch.trash_rect = _trash.get_global_rect().grow(30)
 	_overlay.carry = touch.carry()
 	_overlay.floor_y = score.position.y
@@ -191,23 +167,32 @@ func _guide() -> void:
 		for st in _steps:
 			if st["at"] is Vector3:
 				touch.favor.append(view.screen(st["at"]))
-	var step: Dictionary = _steps[0].duplicate() if not _steps.is_empty() else {}
+	# Con la camioneta, la lluvia o el tanque encima solo hay una cosa que hacer: el compadre se calla.
+	var step: Dictionary = _steps[0].duplicate() if not _steps.is_empty() and not _event.visible else {}
 	if touch.is_dragging():
 		step["kind"] = "wait"      # ya lo está haciendo: no le tapes la vista
 		if step.get("to") != null:
 			step["at"] = step["to"]
 	_overlay.guide = step if step.has("at") else {}
-	_overlay.next = _steps.slice(1)
+	_overlay.next = _steps.slice(1) if not _event.visible else []
 	_overlay.finger = Coach.is_lesson(shift)
 	_overlay.trash = _trash.get_global_rect().get_center()
 	_coach.visible = step.has("at") and _hint_left <= 0.0
 	if _coach.visible:
-		_coach.text = step["text"]
-		_coach.reset_size()
 		var left := score.get_global_rect().end.x + 16.0
-		_coach.add_theme_font_size_override("font_size", 30 if _coach.size.x < size.x - 120.0 - left else 24)
-		_coach.reset_size()
+		_say(step["text"], size.x - 120.0 - left)
 		_coach.position = Vector2(clampf((size.x - _coach.size.x) * 0.5, left, maxf(left, size.x - 110.0 - _coach.size.x)), size.y - _coach.size.y - 14.0)
+
+## El tamaño de letra sale de medir la frase, no el recuadro: si se mide el recuadro ya achicado, a cada
+## cuadro cambia de opinión y se ven dos letreros encimados.
+func _say(text: String, room: float) -> void:
+	var px := Ui.fit(Ui.text_font, text, 30, room - 32.0, 22)
+	if text == _coach.text and px == _coach_px:
+		return
+	_coach_px = px
+	_coach.text = text
+	_coach.add_theme_font_size_override("font_size", px)
+	_coach.reset_size()
 
 ## Cada globo queda sobre su cliente, pero ninguno tapa a otro.
 func _place_bubbles(dt: float) -> void:
@@ -377,58 +362,29 @@ func _on_event_started(id: String) -> void:
 	if e["gesto"] == "none":
 		show_hint(e["titulo"])
 		return
-	_event_title.text = e["titulo"]
-	_show_event_text()
-	_event_bar.max_value = shift.event_left
-	_event_bar.visible = true
-	_show_tank()
-	_event.visible = true
+	touch.cancel_all()
+	_hint_left = 0.0
+	_event.start(id)
+	Sfx.play("banda" if id == "inspector" else "lid", -6.0, 1.15)
+	Ajustes.buzz(90)
+
+## La primera vez que sale algo nuevo el turno no corre hasta que el jugador empieza.
+func is_waiting() -> bool:
+	return _event.waiting
 
 func _on_event_ended(id: String, ok: bool) -> void:
-	show_hint(Db.events[id]["exito" if ok else "falla"])
-	if not shift.kitchen.gas_on:
-		_event_title.text = "¡Sin gas!"
-		_event_text.text = "Cámbialo y la manteca agarra calor luego luego."
-		_event_bar.visible = false
-		_event.visible = true
-		_show_tank()
-		return
-	_event.visible = false
+	if id == "inspector":
+		if ok:
+			juice.shout("¡Ni nos vieron!", "Sigue la venta", Ui.VERDE, 96, 1.4)
+	else:
+		show_hint(Db.events[id]["exito" if ok else "falla"])
 	if not ok:
 		Sfx.play("fail")
 
-func _show_event_text() -> void:
-	var e: Dictionary = Db.events[shift.event]
-	var n := int(e["veces"])
-	_event_text.text = e["texto"] + {"swipe": "  Desliza aquí: %d de %d." % [shift.event_progress, n], "steps": "", "tap": "  %d de %d." % [shift.event_progress, n]}[e["gesto"]]
-
 func _act() -> void:
-	Ajustes.buzz(20)
-	Sfx.play("whoosh", -12.0)
+	Ajustes.buzz(24)
+	if shift.needs_tank():
+		Sfx.play(["lid", "bottle", "sizzle_drop"][mini(shift.gas_steps, 2)])
+	else:
+		Sfx.play("whoosh", -9.0, 1.0 + 0.05 * shift.event_progress)
 	shift.event_action()
-	if shift.event != "":
-		_show_event_text()
-
-## Un toque en cualquier parte del letrero hace el paso que sigue.
-func _turn_tank() -> void:
-	Sfx.play(["lid", "bottle", "sizzle_drop"][mini(shift.gas_steps, 2)])
-	Ajustes.buzz(20)
-	shift.event_action()
-	_show_tank()
-
-func _show_tank() -> void:
-	_tank.visible = shift.needs_tank()
-	if _tank.visible:
-		_tank.text = TANK_STEPS[mini(shift.gas_steps, 2)]
-	_event.reset_size()
-
-func _on_event_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton:
-		if e.pressed and shift.needs_tank():
-			_turn_tank()
-		elif e.pressed:
-			_swipe_from = e.position
-			if shift.event != "" and Db.events[shift.event]["gesto"] == "tap":
-				_act()
-		elif shift.event != "" and Db.events[shift.event]["gesto"] == "swipe" and _swipe_from.distance_to(e.position) > 90.0:
-			_act()

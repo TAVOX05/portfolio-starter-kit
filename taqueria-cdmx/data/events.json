@@ -2,6 +2,6 @@
   "lluvia":        {"titulo": "¡Se soltó el agua!",         "texto": "Jala la lona antes de que se moje el trompo.",       "gesto": "swipe", "veces": 3, "seg": 6.0,  "dura": 25.0, "exito": "Lona amarrada. Ahí se cubren tres más.", "falla": "Se mojó el puesto y se enfrió la manteca."},
   "gas":           {"titulo": "El tanque ya está en reserva", "texto": "Tres toques y listo: no se te apaga la lumbre.",    "gesto": "steps", "veces": 3, "seg": 14.0, "dura": 0.0,  "exito": "Tanque nuevo, lumbre pareja.",          "falla": "Se apagó la lumbre a media tanda."},
   "cambio_pedido": {"titulo": "«No, espérame, mejor…»",     "texto": "Un cliente cambió su pedido a medio corte.",         "gesto": "none",  "veces": 0, "seg": 0.0,  "dura": 0.0,  "exito": "", "falla": ""},
-  "inspector":     {"titulo": "¡Ahí viene la camioneta!",      "texto": "¡Guarda todo, rápido! Toca aquí sin parar.",  "gesto": "tap",   "veces": 8, "seg": 8.0,  "dura": 0.0,  "exito": "Ni nos vieron. ¡Sigue la venta!",      "falla": "Te cayeron: a guardar y volver a empezar el combo."},
+  "inspector":     {"titulo": "¡Ahí viene la camioneta!",      "texto": "Recoge el puesto antes de que llegue o te lo levantan.",  "gesto": "tap",   "veces": 8, "seg": 8.0,  "dura": 0.0,  "exito": "Ni nos vieron. ¡Sigue la venta!",      "falla": "Te cayeron: a guardar y volver a empezar el combo."},
   "apagon":        {"titulo": "Se fue la luz en la cuadra", "texto": "Cocina de oído: escucha la manteca.",                "gesto": "none",  "veces": 0, "seg": 0.0,  "dura": 18.0, "exito": "", "falla": ""}
 }

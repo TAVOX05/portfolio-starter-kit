@@ -1,6 +1,6 @@
 extends SceneTree
 ## Captura las pantallas del juego con estado preparado.
-##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,opciones,nivel_minimo..nivel_ultra,toma0..toma5,pausa,tutorial,tutorial2,dia,turno,cobro,combo,fiesta,evento,gas,corte,corte2,corte0,mejoras,equipo,equipo2,ropa,ropa2,banda,estreno_cartulina_1,visita]
+##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,opciones,nivel_minimo..nivel_ultra,toma0..toma5,pausa,tutorial,tutorial2,dia,turno,cobro,combo,fiesta,evento,gas,corte,corte2,corte0,mejoras,equipo,equipo2,ropa,ropa2,banda,estreno_cartulina_1,visita,visita1,regreso,letrero]
 ## Con SOLO_UI=1 no dibuja el puesto: sale en segundos y alcanza para la tienda y los menús.
 var main: Node
 var _flat := OS.has_environment("SOLO_UI")
@@ -101,9 +101,10 @@ func _stage(id: String) -> void:
 		main.estreno._t = 1.4
 		main.estreno._place()
 		return
-	if id == "visita":
+	if id in ["visita", "visita1"]:      # con todo, y con el puesto recién abierto
 		_clear()
-		main.career.upgrades.assign(Showcase.everything(4))
+		main.hud.visible = false
+		main.career.upgrades.assign(Showcase.everything(4) if id == "visita" else ([] as Array[String]))
 		main._tour()
 		main.cinema.set_process(false)
 		return
@@ -129,6 +130,18 @@ func _stage(id: String) -> void:
 			main._open_title()
 		main.title._t = 3.0
 		main.cinema.start(int(id.trim_prefix("toma")), 0.5)
+		main.cinema.set_process(false)
+		return
+	if id == "regreso":                  # de comprar algo, a la tienda y de ahí al inicio: el puesto sigue lleno
+		_clear()
+		main.career.day = 7
+		main.career.money = 1272.0
+		main._open_shop()
+		main._unveil("hielera")
+		main.estreno.visible = false
+		main.shop.back.emit()
+		main.title._t = 3.0
+		main.cinema.start(0, 0.5)
 		main.cinema.set_process(false)
 		return
 	if id == "inicio":                   # con partida empezada salen todas las cartulinas
@@ -235,6 +248,14 @@ func _stage(id: String) -> void:
 			s.start_party()
 			main.view.bulb.light_color = Color(1.0, 0.45, 0.6)
 			_advance(j, 1.0)
+		"letrero":                       # la frase larga del compadre en plena Fiesta, con la cuenta en miles
+			j.clear()
+			s.start_party()
+			s.taco_sales = 12480
+			_advance(j, 1.0)
+			main.hud._think = 99.0
+			main.hud._hint_left = 0.0
+			main.hud._steps.assign([{"kind": "tap", "at": Layout.comal_slot(0), "to": null, "text": "Campechano: suadero y longaniza por igual. Echa suadero."}])
 		"banda", "banda2", "gentio":
 			j.clear()
 			s.kitchen.gas_on = true
@@ -245,17 +266,30 @@ func _stage(id: String) -> void:
 			_advance(j, 0.35 if id == "banda" else 3.0)
 			main.hud._process(0.02)
 			main.hud.visible = id != "gentio"
-		"evento":
+		"evento", "evento2", "lluvia", "tecayeron":      # la primera camioneta, a medio guardar, la lona y si te cayeron
 			j.clear()
 			s.party_left = 0.0
 			j.party = false
-			s.start_event("inspector")
+			s.event = ""
+			s.kitchen.gas_on = true
+			s.start_event("lluvia" if id == "lluvia" else "inspector")
+			if id in ["evento2", "lluvia"]:
+				main.hud._event.waiting = false
+				s.event_left *= 0.45
+				for i in 5 if id == "evento2" else 1:
+					s.event_action()
+			if id == "tecayeron":
+				s._resolve_event(false)
+				s.busy = 3.0
+			for i in 12:
+				main.hud._event._process(0.04)
 		"gas":
 			j.clear()
 			s.event = ""
 			s.start_event("gas")
 			s.event_action()
-			main.hud._show_tank()
+			for i in 12:
+				main.hud._event._process(0.04)
 		"regada":
 			j.clear()
 			s.charged.emit(0.67, "Tortilla quemada")

@@ -18,6 +18,8 @@ func _process(dt: float) -> bool:
 	_since += dt
 	if _since > 60.0:
 		return _done("atorado en lección %d con «%s»" % [_i, _last_text])
+	if main.running and sign_trouble() != "":
+		return _done(sign_trouble())
 	if not _q.is_empty():
 		_wait += dt
 		if _wait >= float(_q[0][0]):
