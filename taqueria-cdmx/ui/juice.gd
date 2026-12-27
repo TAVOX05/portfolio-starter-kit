@@ -43,6 +43,12 @@ func money(from: Vector2, to: Vector2, amount: int, tag := "", color := Ui.FOSFO
 func loss(at: Vector2, amount: float, why: String) -> void:
 	_texts.append({"at": at, "text": "-" + Ui.cost(amount), "tag": why, "color": Ui.ROJO.lightened(0.25), "size": 62, "t": 0.0, "fall": true})
 
+## Letrerito que sube, sin dinero: qué tal salió la carne o la tortilla.
+func note(at: Vector2, text: String, color: Color) -> void:
+	if not _texts.is_empty() and _texts[-1]["text"] == text and _texts[-1]["t"] < 0.12:
+		return                       # las tortillas salen juntas: con decirlo una vez basta
+	_texts.append({"at": at, "text": text, "tag": "", "color": color, "size": 42, "t": 0.0})
+
 func shout(text: String, sub := "", color := Ui.FOSFO, size_px := 110, seconds := 1.2) -> void:
 	if _shouts.size() > 2:
 		_shouts.resize(2)
@@ -144,6 +150,20 @@ static func draw_coin(on: CanvasItem, at: Vector2, r: float, turn := 1.0) -> voi
 	on.draw_circle(Vector2.ZERO, r * 0.56, GOLD.darkened(0.18))
 	on.draw_circle(Vector2(-r * 0.28, -r * 0.36), r * 0.16, Color(1, 1, 0.85))
 	on.draw_set_transform(Vector2.ZERO)
+
+## La roseta de la fama, del color de su escalón (0 a 4).
+static func draw_fame(on: CanvasItem, at: Vector2, r: float, level: int) -> void:
+	var c: Color = [Color("a39a90"), Ui.VERDE, Ui.FOSFO, Ui.NARANJA, Ui.ROSA][level]
+	for k: float in [1.13, 1.0]:
+		var pts := PackedVector2Array()
+		for i in 24:
+			pts.append(at + Vector2.from_angle(i * TAU / 24.0) * r * k * (1.0 if i % 2 == 0 else 0.84))
+		on.draw_colored_polygon(pts, Color(0.05, 0.03, 0.05, 0.9) if k > 1.0 else c)
+	on.draw_circle(at, r * 0.62, Color(0.05, 0.03, 0.05, 0.85))
+	var px := int(r * 0.95)
+	var n := str(level + 1)
+	var w := Ui.title_font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	on.draw_string(Ui.title_font, at + Vector2(-w * 0.5, px * 0.35), n, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
 
 static func star_points(at: Vector2, r: float) -> PackedVector2Array:
 	var out := PackedVector2Array()

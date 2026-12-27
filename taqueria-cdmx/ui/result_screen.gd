@@ -91,7 +91,7 @@ func show_report(r: Dictionary, career: Career) -> void:
 	sides.add_child(_ticket(r))
 	left.add_child(_center(Ui.label(TITLES[won], 60, Ui.FOSFO if won > 0 else Ui.NARANJA, true)))
 	_stars = Control.new()
-	_stars.custom_minimum_size = Vector2(500, 124)
+	_stars.custom_minimum_size = Vector2(500, 118)
 	_stars.draw.connect(_draw_stars)
 	left.add_child(_stars)
 	left.add_child(_center(Ui.label("Ganancia", 28, Color(Ui.PAPEL, 0.8))))
@@ -99,6 +99,7 @@ func show_report(r: Dictionary, career: Career) -> void:
 	_total.add_theme_constant_override("line_spacing", -20)
 	left.add_child(_total)
 	left.add_child(_later(_center(Ui.label("%d tacos  ·  combo x%d  ·  %d %s" % [r["tacos"], r["mejor_combo"], r["fiestas"], "fiesta" if int(r["fiestas"]) == 1 else "fiestas"], 25, Color(Ui.PAPEL, 0.8)))))
+	left.add_child(_later(_fame(r)))
 	if int(r["total"]) < 0:
 		left.add_child(_later(_center(Ui.label("Hoy ni para los insumos.\nLo que tenías guardado no se toca.", 25, Ui.NARANJA))))
 	elif won == 0:
@@ -111,6 +112,33 @@ func show_report(r: Dictionary, career: Career) -> void:
 	for b: Button in [to_shop, redo] if won > 0 else [redo, to_shop]:
 		row.add_child(b)
 	v.add_child(_later(row))
+
+## La fama: en qué escalón va el puesto, cuánto se movió hoy y qué tanto salió en su punto.
+func _fame(r: Dictionary) -> Control:
+	var was := float(r["fama_antes"])
+	var now := float(r["fama"])
+	var level := Career.fame_level(now)
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(500, 58)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var up := now >= was
+	var move := "sube" if up else "baja"
+	var name_l := Ui.label(Career.fame_name(now), 27, Ui.PAPEL, true)
+	name_l.position = Vector2(62, -4)
+	var note := Ui.label("%d %% en su punto  ·  la fama %s %d" % [int(r["en_punto"]), move, maxi(1, absi(roundi(now) - roundi(was)))], 21, Ui.PUNTO[Punto.VERDE] if up else Ui.ROJO.lightened(0.2))
+	note.position = Vector2(62, 34)
+	c.add_child(name_l)
+	c.add_child(note)
+	c.draw.connect(func() -> void:
+		Juice.draw_fame(c, Vector2(28, 28), 25, level)
+		var bar := Rect2(62, 27, 430, 9)
+		c.draw_style_box(Ui.box(Color(1, 1, 1, 0.16), 5, 0, 0), bar)
+		var k := Career.fame_progress(now)
+		c.draw_style_box(Ui.box(Ui.PUNTO[Punto.VERDE] if up else Ui.ROJO, 5, 0, 0), Rect2(bar.position, Vector2(maxf(10.0, bar.size.x * (k if up else maxf(k, Career.fame_progress(was) if Career.fame_level(was) == level else 1.0))), 9)))
+		var old := k if not up else (Career.fame_progress(was) if Career.fame_level(was) == level else 0.0)
+		if old > 0.02:
+			c.draw_style_box(Ui.box(Ui.PAPEL, 5, 0, 0), Rect2(bar.position, Vector2(maxf(10.0, bar.size.x * old), 9))))
+	return c
 
 ## La nota: entra, sale y lo que queda. Los renglones van cayendo antes de que corra la cuenta.
 func _ticket(r: Dictionary) -> Control:

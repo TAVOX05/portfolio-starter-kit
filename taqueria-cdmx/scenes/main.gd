@@ -147,7 +147,11 @@ func _open_shop() -> void:
 
 func _start_shift(day: int) -> void:
 	_run(Shift.new(career, Db.level(day), randi()))
-	hud.juice.shout("Día %d" % day, "%s  ·  gana %s" % [shift.level["titulo"], Ui.money(shift.goal(1))], Ui.FOSFO, 130, 1.7)
+	if "punto" in career.learned:
+		hud.juice.shout("Día %d" % day, "%s  ·  gana %s" % [shift.level["titulo"], Ui.money(shift.goal(1))], Ui.FOSFO, 130, 1.7)
+	else:                                # quien ya jugaba no pasa por el tutorial: se le dice una vez
+		hud.juice.shout("Sácalo en verde", "Carne y tortilla en su punto: más propina y más fama", Ui.PUNTO[Punto.VERDE], 110, 3.2)
+		career.learn("punto")
 
 func _run(p_shift: Shift) -> void:
 	shop.visible = false
@@ -181,6 +185,7 @@ func _end_practice() -> void:
 	if first:
 		career.money += maxf(0.0, shift.total())
 		career.learn("tutorial")
+	career.learn("punto")
 	_save_game()
 	_play()
 	if first and running:

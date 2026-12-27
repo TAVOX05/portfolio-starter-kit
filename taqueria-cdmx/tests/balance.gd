@@ -32,8 +32,8 @@ func _init() -> void:
 			var g: Array = rows[d]
 			var t: Array = g.map(func(r: Dictionary) -> int: return r["total"])
 			t.sort()
-			print("  día %2d: neto %5d (p20 %5d, p80 %5d)  estrellas %.1f  tacos %4.1f  sin fallar %4.1f  perdidos %.1f  combo %.1f  fiestas %.1f  |  ventas %4d  propina %4d  insumos %4d  regado %3d  tiene %.1f" % [d + 1, _avg(g, "total"), t[t.size() / 5], t[t.size() * 4 / 5],
-				_avg(g, "estrellas"), _avg(g, "tacos"), _avg(g, "perfectos"), _avg(g, "perdidos"), _avg(g, "mejor_combo"), _avg(g, "fiestas"), _avg(g, "venta_tacos") + _avg(g, "venta_refrescos"), _avg(g, "propinas"), _avg(g, "gastado") - _avg(g, "regado"), _avg(g, "regado"), _avg(g, "tiene")])
+			print("  día %2d: neto %5d (p20 %5d, p80 %5d)  estrellas %.1f  tacos %4.1f  sin fallar %4.1f  perdidos %.1f  combo %.1f  fiestas %.1f  |  ventas %4d  propina %4d  insumos %4d  regado %3d  tiene %.1f  |  en verde %2d%%  fama %2d" % [d + 1, _avg(g, "total"), t[t.size() / 5], t[t.size() * 4 / 5],
+				_avg(g, "estrellas"), _avg(g, "tacos"), _avg(g, "perfectos"), _avg(g, "perdidos"), _avg(g, "mejor_combo"), _avg(g, "fiestas"), _avg(g, "venta_tacos") + _avg(g, "venta_refrescos"), _avg(g, "propinas"), _avg(g, "gastado") - _avg(g, "regado"), _avg(g, "regado"), _avg(g, "tiene"), _avg(g, "en_punto"), _avg(g, "fama")])
 	quit()
 
 func _avg(rows: Array, k: String) -> float:

@@ -11,6 +11,8 @@ const GOOD_STATES := ["jugoso_sellado", "suave", "bien_dorada", "al_vapor"]
 var portions := {}         ## carne -> raciones que entraron al montón (define la proporción)
 var left := 0              ## raciones que quedan por servir
 var state := ""
+var green := 1.0           ## qué parte se sacó en verde; -1 = al vapor, que no lleva punto
+var lean := 0.0            ## de qué lado falló lo demás (Punto.lean)
 var hits := 0
 var good_hits := 0
 var last_hit := -10.0
@@ -34,7 +36,7 @@ func accepts(meat: String) -> bool:
 		return true
 	return meat in ["suadero", "longaniza"] and (portions.has("suadero") or portions.has("longaniza"))
 
-func add(meat: String, n: int, p_state: String) -> void:
+func add(meat: String, n: int, p_state: String, p_green := 1.0, p_lean := 0.0) -> void:
 	if is_empty():
 		clear()
 	# Un pedazo malo echa a perder el montón entero; suave con dorada queda «a medias».
@@ -46,6 +48,8 @@ func add(meat: String, n: int, p_state: String) -> void:
 	if portions.size() == 1:
 		portions[portions.keys()[0]] = left
 	portions[meat] = int(portions.get(meat, 0)) + n
+	green = p_green if left == 0 else (green * left + p_green * n) / (left + n)
+	lean = p_lean if left == 0 else (lean * left + p_lean * n) / (left + n)
 	left += n
 	_served = false
 	hits = 0
@@ -111,6 +115,8 @@ func clear() -> void:
 	portions.clear()
 	left = 0
 	state = ""
+	green = 1.0
+	lean = 0.0
 	hits = 0
 	good_hits = 0
 	age = 0.0

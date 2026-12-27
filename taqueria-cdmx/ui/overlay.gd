@@ -1,11 +1,19 @@
 class_name CookOverlay
 extends Control
-## Anillos de cocción sobre la comida, más tenues con los días, y el dedo del tutorial.
+## Lo que se dibuja sobre la comida: los aros de punto (PuntoRings), cuánto falta de picar, cómo va
+## cada plato y el dedo del tutorial.
 
 const EXTRA_COLOR := {"limon": Color("a6d93a"), "salsa_verde": Color("4caf3d"), "salsa_roja": Color("e5392c"), "salsa_arbol": Color("ff8a1f"), "refresco_cola": Color("a9643c"), "refresco_toronja": Color("ff7a6b"), "refresco_manzana": Color("e8b53a")}
 
-var view: PuestoView
-var shift: Shift
+var view: PuestoView:
+	set(v):
+		view = v
+		rings.view = v
+var shift: Shift:
+	set(s):
+		shift = s
+		rings.shift = s
+var rings := PuntoRings.new()
 var floor_y := 1.0e6              ## de aquí para abajo es del marcador
 var guide := {}                ## paso de Coach que se está señalando
 var next: Array = []           ## los puntos 2 y 3
@@ -14,6 +22,9 @@ var trash := Vector2.ZERO
 var carry := {}                ## lo que trae el dedo (TouchInput.carry)
 var _t := 0.0
 var _taps: Array = []          ## destellos de lo que agarró el dedo: [punto, tamaño, edad]
+
+func _init() -> void:
+	add_child(rings)
 
 func tapped(at: Vector2, size_px: float) -> void:
 	_taps.append([at, size_px, 0.0])
@@ -30,7 +41,7 @@ func _draw() -> void:
 		return
 	var a := float(shift.level["anillo"])
 	if a > 0.0:
-		_cook_marks(a)
+		_chop_marks(a)
 	_owners()
 	for t: Array in _taps:                 # se ve qué se tocó aunque el dedo lo tape
 		var k: float = t[2] / 0.28
@@ -151,39 +162,11 @@ func _finger(from: Vector2, kind: String, to: Vector2) -> void:
 	draw_circle(tip, r, Color(Ui.PAPEL, 0.95))
 	draw_circle(tip, r * 0.55, Ui.NARANJA if press > 0.0 else Color(Ui.NARANJA, 0.45))
 
-func _cook_marks(a: float) -> void:
+func _chop_marks(a: float) -> void:
 	var k := shift.kitchen
-	for p in k.pieces:
-		var c := view.screen(view.held_pos if p == view.held else Layout.pot_slot(p.slot) + Vector3(0, 0.03, 0))
-		_ring(c, p, a)
 	for i in k.piles.size():
 		var pile := k.piles[i]
 		if pile.is_empty() or pile.is_chopped(k.chop_bonus()):
 			continue
 		var c := view.screen(Layout.BLOCK + Layout.PILES[i])
 		draw_arc(c, 46, -PI / 2, -PI / 2 + TAU * pile.hits / pile.required_hits(k.chop_bonus()), 40, Color(Ui.FOSFO, a), 6.0, true)
-	for i in k.comal.size():
-		var t := k.comal[i].t
-		var c := view.screen(Layout.comal_slot(i))
-		if t < Kitchen.TORTILLA_WARM or k.is_burnt(k.comal[i]):
-			continue
-		var left := (k.tortilla_burn - t) / (k.tortilla_burn - Kitchen.TORTILLA_WARM)
-		if left > 0.45 or k.party or k.fx.has("chalan"):
-			draw_circle(c + Vector2(0, -34), 7, Color(Ui.VERDE, a))
-		else:                                  # se está pasando: el aro se acaba y parpadea
-			var hurry := Ui.ROSA if left < 0.2 else Ui.NARANJA
-			var blink := 0.55 + 0.45 * absf(sin(_t * (12.0 if left < 0.2 else 6.0)))
-			draw_arc(c, 40, -PI / 2, -PI / 2 + TAU * left / 0.45, 32, Color(hurry, blink), 8.0, true)
-
-func _ring(c: Vector2, p: MeatPiece, a: float) -> void:
-	var good := "bien_dorada" if p.meat == "tripa" else "jugoso_sellado"
-	var w := CookModel.window(p.meat, good)
-	var total := w.y * 1.25
-	var r := 58.0
-	draw_arc(c, r, 0, TAU, 48, Color(0, 0, 0, 0.45 * a), 9.0, true)
-	draw_arc(c, r, -PI / 2 + TAU * w.x / total, -PI / 2 + TAU * w.y / total, 24, Color(Ui.VERDE, a), 9.0, true)
-	if p.meat == "tripa":
-		var s := CookModel.window("tripa", "suave")
-		draw_arc(c, r, -PI / 2 + TAU * s.x / total, -PI / 2 + TAU * s.y / total, 24, Color(Ui.PAPEL, a), 9.0, true)
-	var t := -PI / 2 + TAU * minf(p.cook / total, 1.0)
-	draw_line(c + Vector2.from_angle(t) * (r - 11), c + Vector2.from_angle(t) * (r + 11), Color(1, 1, 1, a), 5.0, true)

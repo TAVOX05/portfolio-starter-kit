@@ -21,6 +21,9 @@ var paid := 0              ## lo que ya pagó: de aquí sale la propina
 var eaten := 0
 var drinks := 0
 var tip_mult := 1.0
+var judged := 0            ## tacos calificados por su punto
+var green := 0.0           ## y cuántos iban en verde
+var lean := 0.0            ## de qué lado fallaron los demás: medio crudos o pasados
 var flawless := true
 var rain := false
 
@@ -32,6 +35,10 @@ func _init(p_arch: String, p_order: Order, p_seat: int, patience_mult: float) ->
 	# Quien pide siete tacos sabe que se va a tardar más que quien pide uno.
 	patience_max = (float(data["paciencia"]) + 7.0 * order.taco_count()) * patience_mult
 	patience = patience_max
+
+## Qué tan en su punto le llegó todo, de 0 a 1.
+func point() -> float:
+	return green / judged if judged > 0 else 1.0
 
 ## Qué tan legible está el pedido: 1 completo, 0 ya se te fue de la cabeza.
 func memory_alpha() -> float:

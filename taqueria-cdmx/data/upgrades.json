@@ -15,6 +15,6 @@
   "tanque_respaldo": {"tipo": "equipo", "nombre": "Tanque de respaldo", "precio": 2200, "desc": "El doble de tiempo para cambiar el gas.", "efecto": {"gas_tiempo": 2.0}},
   "papeles": {"tipo": "equipo", "nombre": "Permiso en regla", "precio": 3000, "desc": "La camioneta pasa, saluda y te deja tu bono.", "efecto": {"papeles": 1}},
   "focos_led": {"tipo": "equipo", "nombre": "Focos LED con batería", "precio": 3800, "desc": "El apagón ya no te deja a oscuras.", "efecto": {"sin_apagon": 1}},
-  "chalan": {"tipo": "equipo", "nombre": "Contratar al Chalán", "precio": 5000, "desc": "Calienta tortillas, no deja que se quemen y sirve los refrescos.", "efecto": {"chalan": 1}},
+  "chalan": {"tipo": "equipo", "nombre": "Contratar al Chalán", "precio": 5000, "desc": "Calienta tortillas, las deja en su punto y sirve los refrescos.", "efecto": {"chalan": 1}},
   "doble_bola": {"tipo": "equipo", "nombre": "Doble bola", "precio": 6500, "desc": "Caben 9 tandas y la manteca no se enfría tan fácil.", "efecto": {"cupo_manteca": 4, "inercia": 0.5}}
 }

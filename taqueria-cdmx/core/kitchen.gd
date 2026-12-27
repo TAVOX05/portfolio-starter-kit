@@ -5,6 +5,7 @@ extends RefCounted
 
 signal wasted(what: String, why: String, cost: float)     ## se tiró comida: lo que vale
 signal tortilla_burnt
+signal judged(meat: bool, level: int, slot: int)         ## salió carne o tortilla: con qué color (Punto)
 signal said(text: String)
 signal sound(id: String)
 
@@ -25,6 +26,7 @@ var heat := 1.0                 ## 1 = manteca a punto
 var gas_on := true
 var tortilla_burn := 12.0       ## segundos en el comal hasta hacerse carbón (sale de levels.json)
 var gentle := false             ## día 1: no te deja sacar carne cruda
+var strict := false             ## tutorial: solo te deja sacar en verde
 var wet := false                ## se mojó el puesto
 var party := false              ## Fiesta: se cocina volando, nada se quema y pica de un golpe
 var tripa_goal := "bien_dorada" ## el término que piden; en la Fiesta ahí se detiene
@@ -61,8 +63,8 @@ func tick(dt: float) -> void:
 		pile.tick(dt)
 	for t in comal:
 		var before := t.t
-		if party or fx.has("chalan"):          # en la Fiesta nada se quema, y el Chalán las voltea
-			t.t = minf(t.t + dt * pace, maxf(t.t, tortilla_burn - 1.0))
+		if party or fx.has("chalan"):          # en la Fiesta nada se pasa, y el Chalán las cuida en su punto
+			t.t = minf(t.t + dt * pace, maxf(t.t, Punto.hold(tortilla_window())))
 		else:
 			t.t += dt * maxf(heat, 0.2)
 		if before < tortilla_burn and t.t >= tortilla_burn:
@@ -84,12 +86,16 @@ func relight() -> void:
 	gas_on = true
 	heat = maxf(heat, RELIGHT_HEAT)
 
-## Hasta dónde deja llegar la Fiesta a una tanda: al final de su buen término.
+## Hasta dónde deja llegar la Fiesta a una tanda: ahí se queda, en verde.
 func _party_hold(p: MeatPiece) -> float:
-	var wanted := "jugoso_sellado"
-	if p.meat == "tripa":
-		wanted = tripa_goal if p.cook < CookModel.window("tripa", tripa_goal).y else "bien_dorada"
-	return CookModel.window(p.meat, wanted).y - 0.4
+	return Punto.hold(p.window(tripa_goal))
+
+## Desde que se puede doblar hasta que se quema.
+func tortilla_window() -> Vector2:
+	return Vector2(TORTILLA_WARM, tortilla_burn)
+
+func tortilla_punto(t: Tortilla) -> int:
+	return Punto.of(t.t, tortilla_window())
 
 # --- Choricera -------------------------------------------------------------
 
@@ -123,7 +129,10 @@ func pull(piece: MeatPiece, pile_i := -1) -> bool:
 	if piece not in pieces:
 		return false
 	if gentle and piece.cook < CookModel.window(piece.meat, "suave" if piece.meat == "tripa" else "jugoso_sellado").x:
-		said.emit("Todavía está cruda. Espera a que la aguja entre en lo verde.")
+		said.emit("Todavía está cruda. Espera a que llegue a lo verde.")
+		return false
+	if strict and piece.punto() == Punto.AMARILLO:
+		said.emit("Va en amarillo: está medio cruda. Espérala al verde.")
 		return false
 	if pile_i < 0:
 		pile_i = best_pile(piece.meat)
@@ -134,7 +143,9 @@ func pull(piece: MeatPiece, pile_i := -1) -> bool:
 		said.emit("Ese montón es de otra carne.")
 		return false
 	pieces.erase(piece)
-	piles[pile_i].add(piece.meat, piece.portions, piece.phase())
+	var level := piece.punto()
+	piles[pile_i].add(piece.meat, piece.portions, piece.phase(), Punto.worth(level), Punto.lean(level))
+	judged.emit(true, level, piece.slot)
 	sound.emit("sizzle_pull")
 	return true
 
@@ -167,7 +178,7 @@ func steam_take(meat: String) -> bool:
 	if i < 0:
 		said.emit("No hay lugar en el tronco.")
 		return false
-	piles[i].add(meat, 1, "al_vapor")
+	piles[i].add(meat, 1, "al_vapor", -1.0)
 	return true
 
 func _in_piles(kind: String) -> bool:
@@ -198,6 +209,8 @@ func serve_pile(pile_i: int, taco: Taco = null) -> bool:
 	taco.state = pile.state
 	taco.chop_quality = 1.0 if party else pile.quality(chop_bonus())
 	taco.suadero_ratio = pile.suadero_ratio()
+	taco.meat_green = pile.green
+	taco.meat_lean = pile.lean
 	taco.age = 45.0 if pile.is_cold() else 0.0
 	pile.take_one()
 	return true
@@ -208,7 +221,7 @@ func merge_piles(from: int, to: int) -> bool:
 	var b := piles[to]
 	if from == to or a.is_empty() or b.is_empty() or a.is_mixed() or not b.accepts(a.kind()):
 		return false
-	b.add(a.kind(), a.left, a.state)
+	b.add(a.kind(), a.left, a.state, a.green, a.lean)
 	a.clear()
 	return true
 
@@ -273,13 +286,18 @@ func plate_tortilla(i: int) -> bool:
 	if pl.tacos.size() >= Plate.CAPACITY:
 		return false
 	var t := comal[i]
+	if strict and tortilla_punto(t) <= Punto.AMARILLO:
+		said.emit("Todavía le falta. Espera a que el aro se ponga verde.")
+		return false
 	comal.remove_at(i)
 	if t.t < TORTILLA_WARM:
 		wasted.emit("tortilla", "Tortilla rota por fría", Costs.tortilla(t.copia))
 		return false
 	var taco := Taco.new()
 	taco.tortilla = "con_copia" if t.copia else "sencilla"
+	taco.tortilla_punto = tortilla_punto(t)
 	pl.tacos.append(taco)
+	judged.emit(false, taco.tortilla_punto, i)
 	return true
 
 func add_topping(plate_i: int, taco_i: int, topping: String) -> bool:

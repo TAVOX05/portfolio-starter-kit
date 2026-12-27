@@ -11,6 +11,11 @@ void vertex() {
 	VERTEX.y += v_c.y * 0.017 * x * x;
 	VERTEX.x *= 1.0 - 0.10 * v_c.y;
 	NORMAL = normalize(NORMAL - vec3(v_c.y * 0.55 * x, 0.0, 0.0));
+	// En su punto se infla; ya pasada se vuelve a bajar.
+	vec2 r = VERTEX.xz / 0.06;
+	float inflada = smoothstep(0.28, 0.46, v_c.x) * (1.0 - smoothstep(0.52, 0.72, v_c.x)) * (1.0 - v_c.y);
+	VERTEX.y += 0.013 * inflada * max(0.0, 1.0 - dot(r, r)) * (0.82 + 0.18 * sin(r.x * 3.0 + v_c.w * 30.0) * cos(r.y * 3.4 + v_c.w * 17.0));
+	NORMAL = normalize(NORMAL + vec3(r.x, 0.0, r.y) * 0.42 * inflada);
 	VERTEX.y += 0.0035 * smoothstep(0.35, 0.6, v_c.x) * (1.0 - v_c.y) * sin(VERTEX.x * 70.0 + v_c.w * 40.0) * cos(VERTEX.z * 60.0);
 }
 void fragment() {

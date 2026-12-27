@@ -492,7 +492,9 @@ func _tortillas(k: Kitchen) -> void:
 		sw.put(Basis(Vector3.UP, i * 1.7), Layout.STACK + Vector3((_h(i) - 0.5) * 0.008, 0.004 + i * 0.0036, (_h(i + 40) - 0.5) * 0.008), Color(0.05, 0.0, 0, _h(i)))
 	for i in k.comal.size():
 		var t := k.comal[i]
-		var hot := clampf(t.t / Kitchen.TORTILLA_WARM * 0.45, 0.0, 0.5) + 0.22 * clampf((t.t - k.tortilla_burn + 3.0) / 3.0, 0.0, 1.0) + (0.4 if k.is_burnt(t) else 0.0)
+		# Pálida hasta que calienta, se infla y se pinta en lo verde, y en lo rojo ya se va tostando.
+		var g := Punto.green(k.tortilla_window())
+		var hot := 0.16 * clampf(t.t / Kitchen.TORTILLA_WARM, 0.0, 1.0) + 0.30 * smoothstep(Kitchen.TORTILLA_WARM, g.x, t.t) + 0.28 * smoothstep(g.y - 0.5, k.tortilla_burn, t.t) + (0.35 if k.is_burnt(t) else 0.0)
 		for j in 2 if t.copia else 1:
 			sw.put(Basis(Vector3.UP, i + j * 0.6), Layout.comal_slot(i) + Vector3(0.006 * j, 0.003 * j, 0), Color(hot, 0.0, 0, _h(i * 7 + j)))
 

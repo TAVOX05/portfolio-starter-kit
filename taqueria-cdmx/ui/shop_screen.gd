@@ -64,6 +64,13 @@ func _top() -> Control:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(gap)
+	h.add_child(_purse(func(c: Control) -> void: Juice.draw_fame(c, Vector2(21, 33), 20, Career.fame_level(career.fame))))
+	var known := Ui.label(Career.fame_name(career.fame), 23, Ui.PAPEL, true)      # en dos renglones: el dinero crece
+	known.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	known.custom_minimum_size = Vector2(126, 0)
+	known.add_theme_constant_override("line_spacing", -7)
+	known.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	h.add_child(known)
 	h.add_child(_purse(func(c: Control) -> void: Juice.draw_star(c, Vector2(22, 33), 19, true)))
 	h.add_child(Ui.label("%d de %d" % [career.total_stars(), career.day * 3], 34, Ui.PAPEL, true))
 	h.add_child(_purse(func(c: Control) -> void: Juice.draw_coin(c, Vector2(24, 34), 21)))

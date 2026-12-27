@@ -19,9 +19,19 @@ func phase() -> String:
 func is_ruined() -> bool:
 	return phase() in ["seca", "pasada", "quemada"]
 
-## ¿Ya se puede sacar? `goal` es el término de tripa que se busca.
+## La ventana en la que hay que sacarla. `goal` es el término de tripa que se busca; si ya se le
+## pasó lo suave, lo que sigue es dorarla.
+func window(goal := "bien_dorada") -> Vector2:
+	if meat != "tripa":
+		return CookModel.window(meat, "jugoso_sellado")
+	return CookModel.window("tripa", goal if cook < CookModel.window("tripa", goal).y else "bien_dorada")
+
+## Su color ahorita. La tripa a medio dorar ya no está suave ni está dorada: todavía le falta.
+func punto() -> int:
+	if is_ruined():
+		return Punto.PASADO
+	return Punto.of(cook, CookModel.window(meat, phase())) if phase() in ChopPile.GOOD_STATES else Punto.CRUDO
+
+## ¿Ya está en su punto?
 func is_ready(goal := "bien_dorada") -> bool:
-	var want := "jugoso_sellado"
-	if meat == "tripa":
-		want = goal if cook < CookModel.window("tripa", "suave").y else "bien_dorada"
-	return cook >= CookModel.window(meat, want).x + 0.2 and not is_ruined()
+	return cook >= Punto.green(window(goal)).x + 0.05 and not is_ruined()

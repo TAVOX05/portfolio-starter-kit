@@ -2,7 +2,7 @@ class_name Shift
 extends RefCounted
 ## Un turno completo: llegadas, paciencia, entregas, combo, Fiesta, eventos y estrellas.
 ## El taco y el refresco cuestan lo que dice la cartulina, siempre. Lo que crece con el combo y la
-## Fiesta es la propina. De ahí se descuentan los insumos de lo vendido y lo que se echó a perder:
+## Fiesta es la propina, y con la carne y la tortilla en su punto (Punto) crece más y sube la fama. De ahí se descuentan los insumos de lo vendido y lo que se echó a perder:
 ## lo que queda es la ganancia, y con ella se juntan las estrellas.
 ## Lo guardado de días anteriores y las estrellas ya ganadas nunca se tocan.
 
@@ -18,6 +18,7 @@ signal charged(amount: float, why: String)             ## la regaste: se descuen
 signal combo_changed(mult: int, up: bool)
 signal party_changed(on: bool)
 signal star_won(n: int)
+signal fame_changed(delta: float, step: int)           ## cuánto se movió la fama; ±1 si pisó un escalón nuevo en este turno
 
 const CLOCKS := {"manana": [8.0, 13.0], "tarde": [14.0, 18.5], "noche": [20.0, 25.0], "antro": [25.0, 28.5]}
 const COMBO_STEP := 3            ## pedidos sin fallar para subir un escalón
@@ -26,6 +27,9 @@ const FAST := 0.7                ## entregar con más paciencia que esto es «¡
 const FAST_TIP := 0.5            ## lo que le suman al combo para la propina: la rapidez, el que sí sabe y la Fiesta
 const VIP_TIP := 1.0
 const PARTY_TIP := 2.0
+const POINT_TIP := Vector2(0.6, 1.4)   ## por cuánto se multiplica la propina: nada en verde, todo en verde
+const FAME_STEP := 0.025         ## cada pedido jala la fama este tanto hacia lo bien que salió
+const FAME_FAULT := 0.4          ## y si llevaba un error cuenta menos
 const PARTY_SEC := 12.0
 const EVENT_BONUS := 15
 const WALK_OUT := 13             ## cliente que se va enojado
@@ -62,6 +66,9 @@ var served := 0              ## tacos entregados
 var drinks_sold := 0
 var lost := 0                ## clientes que se fueron enojados
 var perfects := 0
+var fame := 0.0              ## la del puesto, viva: se guarda al cerrar
+var judged := 0              ## tacos entregados que llevan punto, y cuánto iba en verde
+var green := 0.0
 var spoiled := 0.0           ## insumos que se echaron a perder y clientes que se fueron
 var _closed := false
 var busy := 0.0              ## te agarró la camioneta: manos ocupadas
@@ -77,6 +84,7 @@ var jar_broken := false
 var chase: DogChase           ## el perro que viene: mientras dura, la cocina se congela
 var _spill := 0.0            ## lo que se tiró en este instante: se cobra junto, en un solo letrero
 var _spill_why := ""
+var _steps_seen: Array[int] = []      ## escalones de fama ya anunciados: en la orilla no se repite
 var _calm := 0.0             ## respiro después de la Fiesta
 var _mate := ""              ## quien viene acompañado: el siguiente en llegar
 var _strays := 1             ## perros de más que atrae la comida tirada
@@ -86,6 +94,8 @@ var _wet_left := 0.0
 func _init(p_career: Career, p_level: Dictionary, seed_value: int) -> void:
 	career = p_career
 	level = p_career.outfit(p_level)
+	fame = career.fame
+	_steps_seen.append(Career.fame_level(fame))
 	for g: String in Costs.GROUPS:
 		costs[g] = 0.0
 	rng.seed = seed_value
@@ -196,11 +206,11 @@ func _tick_arrivals(dt: float) -> void:
 	if next_arrival > 0.0 or customers.size() >= seats():
 		return
 	var progress := clampf(time / float(level["seg"]), 0.0, 1.0)
-	# Hora pico al 60 % del turno; las estrellas del puesto traen más fila.
+	# Hora pico al 60 % del turno; la fama del puesto trae más fila.
 	var rush := 1.0 - 0.45 * exp(-pow((progress - 0.6) / 0.18, 2.0))
-	var fame := 1.0 - 0.25 * clampf(career.total_stars() / 24.0, 0.0, 1.0)
+	var known := 1.0 - 0.25 * fame / 100.0
 	var burst := int(level["dia"]) >= 4 and rng.randf() < 0.18
-	next_arrival = float(level["llegada_seg"]) * rush * fame * _draw_in() * rng.randf_range(0.7, 1.3)
+	next_arrival = float(level["llegada_seg"]) * rush * known * _draw_in() * rng.randf_range(0.7, 1.3)
 	if burst:
 		next_arrival = 1.5
 	if encore > 0:
@@ -215,8 +225,9 @@ func spawn_customer(burst := false) -> Customer:
 		var a: Dictionary = Db.archetypes[id]
 		if a.get("pareja", false) and customers.any(func(c: Customer) -> bool: return c.archetype == id):
 			continue                 # con una pareja basta
-		if level["turno"] in a["turnos"] and (not a["vip"] or career.total_stars() >= Career.VIP_STARS):
-			for _i in int(a["peso"]):
+		if level["turno"] in a["turnos"]:
+			# Al que sí sabe lo trae la fama: entre más, más seguido viene.
+			for _i in int(a["peso"]) * (Career.fame_level(fame) if a["vip"] else 1):
 				pool.append(id)
 	var arch: String = pool[rng.randi() % pool.size()]
 	if _mate != "":
@@ -274,6 +285,11 @@ func deliver(plate_i: int, c: Customer) -> Dictionary:
 		spill(Costs.taco(t), "Taco devuelto")
 	for t in plate.tacos:
 		if t not in res["rejected"] and t not in res["unasked"]:
+			c.judged += 1
+			c.green += t.punto()
+			c.lean += t.lean()
+			judged += 1
+			green += t.punto()
 			cost += _spend("carne", Costs.meat(t.meat)) + _spend("tortillas", Costs.tortilla(t.tortilla == "con_copia")) + _spend("verdura", Costs.toppings(t)) + _spend("gas", Costs.each("gas"))
 	# Lo que ya se le dio no se vuelve a pedir; el refresco se cobra al entregarlo.
 	kitchen.return_drinks(plate_i, c.order.extras)
@@ -304,6 +320,9 @@ func deliver(plate_i: int, c: Customer) -> Dictionary:
 		paid.emit(c, base + drinks, cost)
 	if done:
 		_tip(c, fast)
+		_rate(100.0 * c.point() * (1.0 if c.flawless else FAME_FAULT))
+		if (res["quotes"] as Array).is_empty():
+			_praise(c)
 	_check_stars()
 	if res["breaks_streak"]:
 		_drop_combo()
@@ -355,11 +374,33 @@ func _tip(c: Customer, fast: bool) -> void:
 	if is_party():
 		k += PARTY_TIP
 		tags.append("fiesta")
+	if c.point() > 0.99:
+		tags.append("punto")
+	elif c.point() < 0.5:
+		tags.append("crudo" if c.lean < 0.0 else "pasado")
+	k *= lerpf(POINT_TIP.x, POINT_TIP.y, c.point())
 	k *= float(c.data["propina"]) * c.tip_mult * float(kitchen.fx.get("propina", 1.0))
 	var amount := roundi(c.paid * minf(k, 1.0))
 	if amount > 0:
 		tips += amount
 		tipped.emit(c, amount, tags)
+
+## La gente platica: cada pedido acerca la fama a lo bien que salió, de 0 a 100. Por eso sube rápido
+## cuando nadie te conoce y despacio cuando ya eres famoso.
+func _rate(score: float) -> void:
+	var was := fame
+	fame = clampf(fame + (score - fame) * FAME_STEP, 0.0, 100.0)
+	var n := Career.fame_level(fame)
+	var fresh := n not in _steps_seen
+	if fresh:
+		_steps_seen.append(n)
+	fame_changed.emit(fame - was, int(signf(fame - was)) if fresh else 0)
+
+func _praise(c: Customer) -> void:
+	if c.point() > 0.99:
+		spoke.emit(c, ["¡En su mero punto!", "¡Así mero, jefe!", "¡Qué bien le sabe a esto!"][served % 3])
+	elif c.point() < 0.5:
+		spoke.emit(c, "Está medio crudo, ¿no?" if c.lean < 0.0 else "Ya se andaba pasando, joven.")
 
 func _check_stars() -> void:
 	while stars < 3 and total() >= goal(stars + 1):
@@ -415,6 +456,7 @@ func _walk_out(c: Customer) -> void:
 	encore_lost += 1
 	_spill += WALK_OUT               # la venta que se fue: aquí no hay rebaja que valga
 	_spill_why = "Se fue sin pagar"
+	_rate(0.0)
 	_set_streak(0)
 	spoke.emit(c, "Ya no, jefe, con estos quedo." if c.eaten > 0 else "Mejor voy con el de enfrente.")
 	_leave(c, false)
@@ -609,4 +651,5 @@ func close() -> Dictionary:
 		"dia": level["dia"], "titulo": level["titulo"], "venta_tacos": taco_sales, "venta_refrescos": drink_sales, "premios": prizes, "propinas": jar, "bote": tips, "bote_x": int(ENCORE_MULT[encore]),
 		"bote_roto": jar_broken, "insumos": bill, "regado": roundi(spoiled), "gastado": spent(), "total": sum, "estrellas": stars, "falta": maxi(0, goal(1) - sum),
 		"mejor_combo": best_combo, "fiestas": parties, "tacos": served, "refrescos": drinks_sold, "perfectos": perfects, "perdidos": lost, "ultimas": encore,
+		"fama": fame, "en_punto": roundi(100.0 * green / judged) if judged > 0 else 0,
 	}

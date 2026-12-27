@@ -55,8 +55,9 @@ static func _hot(s: Shift) -> Array:
 			break
 	for i in k.comal.size():               # antes que nada: se está pasando y alguien la pidió
 		var t := k.comal[i]
-		if not k.is_burnt(t) and t.t > lerpf(Kitchen.TORTILLA_WARM, k.tortilla_burn, 0.45) and TacoQueue.plate_for_tortilla(s, t.copia) >= 0:
-			out.push_front(_p("¡Se quema la tortilla! Tócala y pasa al plato.", "tap", Layout.comal_slot(i)))
+		var g := Punto.green(k.tortilla_window())
+		if not k.is_burnt(t) and t.t > lerpf(g.x, g.y, 0.4) and TacoQueue.plate_for_tortilla(s, t.copia) >= 0:
+			out.push_front(_p("¡Tortilla en su punto! Tócala y pasa al plato." if t.t < g.y else "¡La tortilla se está pasando! Tócala ya.", "tap", Layout.comal_slot(i)))
 			break
 	var goal := TacoQueue.tripa_goal(s)
 	for p in k.pieces:
@@ -64,7 +65,10 @@ static func _hot(s: Shift) -> Array:
 		if p.is_ruined():
 			out.append(_p("Esa ya se pasó. Tócala para tirarla.", "tap", at))
 		elif p.is_ready(goal) and TacoQueue.pile_for(s, p.meat, p.phase()) >= 0:
-			var what := "¡Ya está! " if p.meat != "tripa" else ("¡Ya está suave! " if p.phase() == "suave" else "¡Ya doró! ")
+			if p.punto() == Punto.ROJO:
+				out.push_front(_p("¡Se está pasando! Toca la carne ya.", "tap", at))
+				continue
+			var what := "¡En su punto! " if p.meat != "tripa" else ("¡Ya está suave! " if p.phase() == "suave" else "¡Ya doró! ")
 			out.append(_p(what + "Toca la carne y pasa al tronco.", "tap", at))
 	if TacoQueue.wanted_taco(s, "pastor", "dorado") != null and k.trompo.front_state() == "dorado":
 		out.append(_p("¡Dorado! Toca el trompo y cae en la tortilla.", "tap", Layout.TROMPO + Vector3(0, 0.30, 0)))
@@ -133,8 +137,8 @@ static func _start(s: Shift) -> Array:
 	var tortilla := []
 	for i in k.comal.size():
 		var t := k.comal[i]
-		if t.t >= Kitchen.TORTILLA_WARM + 0.1 and not k.is_burnt(t) and TacoQueue.plate_for_tortilla(s, t.copia) >= 0:
-			out.append(_p("Ya están calientes. Toca una y pasan al plato.", "tap", Layout.comal_slot(i)))
+		if k.tortilla_punto(t) in [Punto.VERDE, Punto.ROJO] and TacoQueue.plate_for_tortilla(s, t.copia) >= 0:
+			out.append(_p("¡En su punto! Toca una tortilla y pasan al plato.", "tap", Layout.comal_slot(i)))
 	var lacking := TacoQueue.tortillas_short(s)
 	if not lacking.is_empty() and k.comal.size() < Kitchen.COMAL_SLOTS:
 		tortilla.append(_p("Toca el montón: salen justo las de este pedido." if true not in lacking else "Toca el montón: «con copia» salen dobles.", "tap", Layout.STACK + UP))
@@ -181,12 +185,15 @@ static func _wait(s: Shift) -> Array[Dictionary]:
 	if TacoQueue.waiting(s).is_empty():
 		return []
 	for p in k.pieces:
-		var text := "Espera a que la aguja blanca entre en lo verde."
-		if p.meat == "tripa":
-			text = "Tripa suave: sácala en la franja clara." if TacoQueue.tripa_goal(s) == "suave" else "Bien dorada: espera a que truene agudo, en lo verde."
+		var text := "Espera el verde: ahí está en su punto."
+		var w := p.window(TacoQueue.tripa_goal(s))
+		if Punto.of(p.cook, w) == Punto.AMARILLO:
+			text = "Amarillo: medio cruda. Ya merito se pone verde."
+		elif p.meat == "tripa":
+			text = "Tripa suave: sácala en cuanto se ponga verde." if w.x < 10.0 else "Bien dorada: espera a que truene agudo, en verde."
 		return [_p(text, "wait", Layout.pot_slot(p.slot))]
 	if TacoQueue.wanted_taco(s, "pastor", "dorado") != null:
 		return [_p("Espera a que quede al frente una cara dorada.", "wait", Layout.TROMPO + Vector3(0, 0.35, 0))]
 	if not k.comal.is_empty():
-		return [_p("Espera a que se caliente la tortilla: sale un punto verde.", "wait", Layout.comal_slot(0))]
+		return [_p("Espera a que el aro de la tortilla se ponga verde.", "wait", Layout.comal_slot(0))]
 	return []

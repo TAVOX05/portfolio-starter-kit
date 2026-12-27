@@ -158,7 +158,7 @@ func _cook() -> void:
 		return
 	# Sacar lo que ya está.
 	for p in k.pieces:
-		if p.cook >= CookModel.window(p.meat, "jugoso_sellado").x + 1.0:
+		if p.is_ready():
 			var to := -1
 			for i in k.piles.size():
 				if to < 0 and k.piles[i].is_empty():
@@ -223,7 +223,7 @@ func _cook() -> void:
 	# Tortillas en el orden del pedido.
 	var bare := pl.tacos.filter(func(t: Taco) -> bool: return not t.is_filled()).size()
 	for i in k.comal.size():
-		if k.comal[i].t >= Kitchen.TORTILLA_WARM + 0.2 and bare < need.size():
+		if k.tortilla_punto(k.comal[i]) >= Punto.VERDE and bare < need.size():
 			tap(v.screen(Layout.comal_slot(i)))
 			return
 	if bare + k.comal.size() < need.size():

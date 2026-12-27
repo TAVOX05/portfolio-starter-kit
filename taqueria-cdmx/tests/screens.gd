@@ -53,6 +53,7 @@ func _stage(id: String) -> void:
 		main.career.day = 5
 		main.career.money = 480.0
 		main.career.stars.assign([3, 3, 2, 1])
+		main.career.fame = 58.0
 		main.career.best.assign([310, 605, 760, 420])
 		main.career.upgrades.assign(["hielera", "machete_carbono", "trompo"])
 		main.result.visible = false
@@ -113,6 +114,9 @@ func _stage(id: String) -> void:
 		Showcase.fill(main.shift)
 		main.hud.juice.clear()
 		main.shift.streak = 5
+		main.shift.fame = 41.0
+		main.shift.judged = 47
+		main.shift.green = 38.5
 		main.shift.taco_sales = 611
 		main.shift.drink_sales = 360
 		main.shift.costs.merge({"carne": 214.0, "tortillas": 24.0, "verdura": 41.0, "refrescos": 200.0, "gas": 30.0, "platos": 24.0}, true)
@@ -143,8 +147,17 @@ func _stage(id: String) -> void:
 			j.clear()
 			main.touch.cancel_all()
 			s.paid.emit(s.customers[1], 97, 48.0)
-			s.tipped.emit(s.customers[1], 58, ["volada"])
+			s.tipped.emit(s.customers[1], 58, ["volada", "punto"])
 			_advance(j, 0.42)
+		"punto":                               # recién sacadas: una en verde y otra en amarillo
+			j.clear()
+			for t: Array in [[true, Punto.VERDE, 1], [false, Punto.AMARILLO, 1], [true, Punto.ROJO, 0]]:
+				s.kitchen.judged.emit(t[0], t[1], t[2])
+			_advance(j, 0.35)
+		"fama":
+			j.clear()
+			s.fame_changed.emit(1.4, 1)
+			_advance(j, 0.4)
 		"combo":
 			j.clear()
 			s.combo_changed.emit(3, true)
@@ -209,6 +222,7 @@ func _stage(id: String) -> void:
 			s.spoiled = 38.0
 			s.drinks_sold = 8
 			main.career.money = 300.0
+			main.career.fame = 33.0
 			if id == "corte0":
 				s.taco_sales = 390
 				s.served = 30

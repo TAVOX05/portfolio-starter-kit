@@ -20,7 +20,7 @@ static func fill(s: Shift) -> void:
 		p.age = 3.0
 	for m: String in ["tripa", "tripa", "longaniza", "longaniza"]:
 		k.drop_meat(m)
-	var ages := [16.0, 7.0, 3.0, 9.5]
+	var ages := [17.6, 8.0, 3.0, 8.4]          # rojo, verde, cruda y amarillo
 	for i in k.pieces.size():
 		k.pieces[i].cook = ages[i % 4]
 	k.piles[0].add("suadero", 2, "jugoso_sellado")
@@ -32,7 +32,7 @@ static func fill(s: Shift) -> void:
 		k.piles[pair[0]].good_hits = pair[1]
 	for i in 5:
 		k.put_tortilla(i == 1)
-		k.comal[i].t = [0.3, 3.0, 4.0, 5.0, 2.5][i]
+		k.comal[i].t = [0.8, 3.0, 4.6, 7.6, 5.4][i]
 	var recipe := [["campechano", "jugoso_sellado", ["cebolla"]], ["tripa", "bien_dorada", ["cebolla", "cilantro"]],
 		["pastor", "dorado", ["cebolla", "cilantro", "pina"]], ["suadero", "jugoso_sellado", ["cilantro"]],
 		["longaniza", "jugoso_sellado", ["cebolla", "cilantro"]], ["", "", []]]

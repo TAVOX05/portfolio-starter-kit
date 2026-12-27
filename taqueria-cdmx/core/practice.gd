@@ -24,6 +24,7 @@ func _init(p_career: Career) -> void:
 	lv["carnes"] = ["suadero", "longaniza"]
 	lv["refrescos"] = false
 	super(p_career, lv, 7)
+	kitchen.strict = true
 	arrivals_open = false
 
 func is_finished() -> bool:
@@ -37,9 +38,9 @@ func tick(dt: float) -> void:
 		c.patience = c.patience_max
 		c.eat_left = minf(c.eat_left, 2.0)
 	for p in kitchen.pieces:
-		p.cook = minf(p.cook, CookModel.window(p.meat, "jugoso_sellado").y - 1.0)
+		p.cook = minf(p.cook, Punto.hold(p.window()))
 	for t in kitchen.comal:
-		t.t = minf(t.t, kitchen.tortilla_burn - 4.0)
+		t.t = minf(t.t, Punto.hold(kitchen.tortilla_window()))
 	for p in kitchen.piles:
 		p.age = minf(p.age, 20.0)
 	for pl in kitchen.plates:
@@ -71,7 +72,7 @@ func _check_tasks(c: Customer) -> void:
 		"carne": not k.pieces.is_empty() or not on_block.is_empty() or not filled.is_empty(),
 		"sacar": not on_block.is_empty() or not filled.is_empty(),
 		"picar": on_block.any(func(p: ChopPile) -> bool: return p.is_chopped(k.chop_bonus())) or not filled.is_empty(),
-		"tortilla": not k.comal.is_empty() or not tacos.is_empty(),
+		"tortilla": k.comal.any(func(t: Kitchen.Tortilla) -> bool: return k.tortilla_punto(t) >= Punto.VERDE) or not tacos.is_empty(),
 		"servir": filled.size() >= it.qty,
 		"verdura": filled.size() >= it.qty and filled.all(func(t: Taco) -> bool: return it.toppings.all(func(x: String) -> bool: return x in t.toppings)),
 		"extras": k.plates.any(func(pl: Plate) -> bool: return c.order.extras.all(func(x: String) -> bool: return x in pl.extras)),
@@ -83,6 +84,10 @@ func _check_tasks(c: Customer) -> void:
 
 ## Aquí no se juntan estrellas.
 func _check_stars() -> void:
+	pass
+
+## Ni se gana ni se pierde fama.
+func _rate(_score: float) -> void:
 	pass
 
 ## Cada pedido llena medio medidor: al segundo se arma la Fiesta. No depende del reloj del turno.
@@ -115,8 +120,8 @@ func _bring_next() -> void:
 	o.build_pending()
 	o.dialogue = orders.speak(o, Db.archetypes["vecina"])
 	var it_is := "lo" if it.meat == "suadero" else "la"
-	tasks = [["carne", "Echa %s al cazo" % ("el suadero" if it.meat == "suadero" else "la longaniza"), false], ["sacar", "Sáca%s cuando la aguja entre en lo verde" % it_is, false],
-		["picar", "Píca%s en el tronco" % it_is, false], ["tortilla", "Calienta %s" % ("la tortilla" if it.qty == 1 else "las tortillas"), false], ["servir", "Sirve la carne", false],
+	tasks = [["carne", "Echa %s al cazo" % ("el suadero" if it.meat == "suadero" else "la longaniza"), false], ["sacar", "Sáca%s cuando el aro esté en verde" % it_is, false],
+		["picar", "Píca%s en el tronco" % it_is, false], ["tortilla", "Calienta %s hasta el verde" % ("la tortilla" if it.qty == 1 else "las tortillas"), false], ["servir", "Sirve la carne", false],
 		["verdura", "Ponle " + " y ".join(it.toppings.map(func(x: String) -> String: return x)), false]]
 	if not o.extras.is_empty():
 		tasks.append(["extras", "Pon los limones y la salsa", false])

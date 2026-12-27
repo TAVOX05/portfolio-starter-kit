@@ -63,6 +63,7 @@ func _init() -> void:
 	_grow()
 	_party()
 	_tortillas()
+	_points()
 	_dog()
 	_exact()
 	_cops()
@@ -338,6 +339,102 @@ func _tortillas() -> void:
 	for i in 600:
 		k.tick(0.05)
 	ok(not k.comal.any(k.is_burnt), "el Chalán no deja que se quemen")
+
+## Los tres colores: qué valen, cómo viajan de la lumbre al plato y qué le hacen a la propina y a la fama.
+func _points() -> void:
+	for t: Array in [["suadero", 4.0, Punto.CRUDO], ["suadero", 5.3, Punto.AMARILLO], ["suadero", 8.0, Punto.VERDE], ["suadero", 11.0, Punto.ROJO], ["suadero", 12.0, Punto.PASADO],
+		["longaniza", 8.0, Punto.AMARILLO], ["longaniza", 10.0, Punto.VERDE], ["longaniza", 12.5, Punto.ROJO], ["tripa", 6.4, Punto.AMARILLO], ["tripa", 8.0, Punto.VERDE], ["tripa", 12.0, Punto.CRUDO], ["tripa", 16.0, Punto.VERDE], ["tripa", 18.0, Punto.ROJO]]:
+		var p := MeatPiece.new(t[0], 0)
+		p.cook = t[1]
+		ok(p.punto() == t[2], "%s a los %.1f es color %d (salió %d)" % [t[0], t[1], t[2], p.punto()])
+	var tripa := MeatPiece.new("tripa", 0)
+	tripa.cook = 8.0
+	ok(tripa.is_ready("suave") and not tripa.is_ready("bien_dorada"), "la tripa suave solo está lista para quien la pidió suave")
+	# De la lumbre al taco.
+	var k := Kitchen.new({})
+	for cook: float in [8.0, 5.5]:
+		k.drop_meat("suadero")
+		k.pieces[0].cook = cook
+		k.pull(k.pieces[0], 0)
+	ok(is_equal_approx(k.piles[0].green, 0.5) and k.piles[0].lean < 0.0, "mitad en verde y mitad en amarillo: medio punto")
+	k.piles[0].hits = 99
+	var w := k.tortilla_window()
+	for at: float in [Kitchen.TORTILLA_WARM + 0.1, Punto.green(w).x + 0.1, Punto.green(w).y + 0.1]:
+		k.put_tortilla(false)
+		k.comal[0].t = at
+		k.plate_tortilla(0)
+	var levels := k.plates[0].tacos.map(func(t: Taco) -> int: return t.tortilla_punto)
+	ok(levels == [Punto.AMARILLO, Punto.VERDE, Punto.ROJO], "la tortilla se acuerda de su color (%s)" % str(levels))
+	k.serve_pile(0, k.plates[0].tacos[1])
+	ok(is_equal_approx(k.plates[0].tacos[1].punto(), 0.75), "el taco vale mitad carne y mitad tortilla")
+	var steamed := taco("cabeza", "al_vapor", [])
+	ok(steamed.punto() == 1.0, "la carne al vapor no lleva punto: cuenta la tortilla")
+	k.fx["chalan"] = 1
+	k.put_tortilla(false)
+	k.party = true
+	k.drop_meat("longaniza")
+	for i in 600:
+		k.tick(0.05)
+	ok(k.tortilla_punto(k.comal[-1]) == Punto.VERDE and k.pieces[0].punto() == Punto.VERDE, "en la Fiesta y con el Chalán todo se queda en verde")
+	# Mismo pedido, distinto color: cambia la propina y cambia la fama.
+	var got := {}
+	for color: int in [Punto.AMARILLO, Punto.VERDE, Punto.ROJO]:
+		var s := _fresh()
+		s.fame = 40.0
+		var c := s.spawn_customer()
+		c.archetype = "vecina"
+		c.data = Db.archetypes["vecina"]
+		c.order = order([item("suadero", "jugoso_sellado", []), item("suadero", "jugoso_sellado", []), item("suadero", "jugoso_sellado", [])], [])
+		for i in 3:
+			var t := taco("suadero", "jugoso_sellado", [])
+			t.tortilla_punto = color
+			t.meat_green = Punto.worth(color)
+			t.meat_lean = Punto.lean(color)
+			s.kitchen.plates[0].tacos.append(t)
+		var tags := []
+		s.tipped.connect(func(_c: Customer, _n: int, x: Array) -> void: tags.append_array(x))
+		s.deliver(0, c)
+		got[color] = [s.tips, s.fame, tags]
+	ok(got[Punto.VERDE][0] > 1.8 * got[Punto.AMARILLO][0] and got[Punto.AMARILLO][0] > 0 and got[Punto.ROJO][0] == got[Punto.AMARILLO][0], "en verde dejan más del doble (%s)" % str(got))
+	ok(got[Punto.VERDE][1] > 40.0 and got[Punto.AMARILLO][1] < 40.0 and got[Punto.ROJO][1] < 40.0, "el verde sube la fama; lo crudo y lo pasado la bajan")
+	ok("punto" in got[Punto.VERDE][2] and "crudo" in got[Punto.AMARILLO][2] and "pasado" in got[Punto.ROJO][2], "y el letrero dice por qué")
+	# La fama: escalones, quién llega y que se guarde.
+	ok(Career.fame_level(0.0) == 0 and Career.fame_level(15.0) == 1 and Career.fame_level(79.9) == 3 and Career.fame_level(100.0) == 4 and is_equal_approx(Career.fame_progress(25.0), 0.5), "escalones de la fama")
+	for f: float in [0.0, 90.0]:
+		var s := _fresh()
+		s.fame = f
+		s.level["turno"] = "noche"
+		var vips := 0
+		for i in 200:
+			vips += int(s.spawn_customer().data["vip"])
+			s.customers.clear()
+		ok((vips == 0) if f == 0.0 else (vips > 20), "con fama %d llegan %d de los que sí saben" % [f, vips])
+	var left := _fresh()
+	left.fame = 50.0
+	left.spawn_customer().patience = 0.0
+	left.tick(0.05)
+	ok(left.fame < 50.0, "quien se va enojado lo platica")
+	var c2 := Career.new()
+	c2.from_dict({"eco": 2, "day": 5, "stars": [3, 2, 2, 1]})
+	ok(is_equal_approx(c2.fame, 26.4), "quien ya tenía estrellas llega con fama (%.1f)" % c2.fame)
+	var r := c2.settle({"dia": 1, "total": 100, "estrellas": 1, "mejor_combo": 1, "ultimas": 0, "fama": 31.5})
+	var copy := Career.new()
+	copy.from_dict(JSON.parse_string(JSON.stringify(c2.to_dict())))
+	ok(is_equal_approx(r["fama_antes"], 26.4) and copy.fame == 31.5, "la fama se guarda al cerrar")
+	var edge := _fresh()
+	edge.fame = 34.9
+	var said := []
+	edge.fame_changed.connect(func(_d: float, step: int) -> void: said.append(step))
+	for score: float in [100.0, 0.0, 100.0, 0.0]:
+		edge._rate(score)
+	ok(said == [1, -1, 0, 0] or said == [1, 0, 0, 0], "en la orilla de un escalón no se repite el aviso (%s)" % str(said))
+	# En el tutorial solo sale en verde.
+	var p := Practice.new(Career.new())
+	p.kitchen.drop_meat("suadero")
+	p.kitchen.pieces[0].cook = 5.5
+	p.kitchen.put_tortilla(false)
+	p.kitchen.comal[0].t = 2.6
+	ok(not p.kitchen.pull(p.kitchen.pieces[0]) and not p.kitchen.plate_tortilla(0) and p.kitchen.comal.size() == 1 and p.spoiled == 0.0, "aprendiendo, el amarillo no se deja sacar")
 
 ## Al comal sale lo que lleva el pedido que sigue, y abajo del plato se ve cómo va.
 func _exact() -> void:

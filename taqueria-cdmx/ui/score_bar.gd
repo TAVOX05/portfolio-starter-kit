@@ -1,9 +1,9 @@
 class_name ScoreBar
 extends Control
-## El marcador: la ganancia que llevas (lo vendido menos lo gastado), las tres estrellas del día, el medidor de la Fiesta, el combo
-## y el tiempo. La cifra corre cuando aterrizan las monedas.
+## El marcador: la ganancia que llevas (lo vendido menos lo gastado), las tres estrellas del día, el medidor de la Fiesta, el combo,
+## el tiempo y la fama del puesto. La cifra corre cuando aterrizan las monedas.
 
-const DIM := Vector2(600, 76)
+const DIM := Vector2(678, 76)
 const DIM_LESSON := Vector2(432, 76)
 const TRACK := Rect2(224, 20, 188, 12)
 const PARTY := Rect2(224, 54, 188, 14)
@@ -15,6 +15,7 @@ var _pop := 0.0
 var _hurt := 0.0
 var _combo_pop := 0.0
 var _star_pop := [0.0, 0.0, 0.0]
+var _fame_pop := 0.0          ## positivo si subió, negativo si bajó
 var _t := 0.0
 
 func _init() -> void:
@@ -43,6 +44,9 @@ func bump_combo() -> void:
 func bump_star(n: int) -> void:
 	_star_pop[n - 1] = 1.0
 
+func bump_fame(delta: float) -> void:
+	_fame_pop = signf(delta)
+
 func _process(dt: float) -> void:
 	if shift == null or not is_visible_in_tree():
 		return
@@ -52,6 +56,7 @@ func _process(dt: float) -> void:
 	_pop = move_toward(_pop, 0.0, dt * 4.0)
 	_hurt = move_toward(_hurt, 0.0, dt * 1.6)
 	_combo_pop = move_toward(_combo_pop, 0.0, dt * 2.5)
+	_fame_pop = move_toward(_fame_pop, 0.0, dt * 1.2)
 	for i in 3:
 		_star_pop[i] = move_toward(_star_pop[i], 0.0, dt * 1.6)
 	queue_redraw()
@@ -75,6 +80,17 @@ func _draw() -> void:
 		var hurry := left <= 15 and shift.is_open() and fmod(_t, 0.6) < 0.3
 		_text("%d:%02d" % [left / 60, left % 60] if shift.is_open() else "Cierre", Vector2(518, 37), 34 if shift.is_open() else 28, Ui.ROJO if hurry else Ui.PAPEL)
 		_text("Día %d" % int(shift.level["dia"]) if shift.encore == 0 else "La última", Vector2(519, 62), 21, Color(Ui.PAPEL, 0.75))
+		_draw_fame(Vector2(636, 31))
+
+## La roseta dice el escalón y su aro cuánto falta para el que sigue.
+func _draw_fame(at: Vector2) -> void:
+	var tone := Ui.PAPEL
+	if _fame_pop != 0.0:
+		tone = Ui.PAPEL.lerp(Ui.PUNTO[Punto.VERDE] if _fame_pop > 0.0 else Ui.ROJO, minf(1.0, absf(_fame_pop) * 1.6))
+	draw_arc(at, 27.0, 0.0, TAU, 32, Color(1, 1, 1, 0.16), 4.0, true)
+	draw_arc(at, 27.0, -PI * 0.5, -PI * 0.5 + TAU * maxf(0.02, Career.fame_progress(shift.fame)), 32, tone, 4.0, true)
+	Juice.draw_fame(self, at, 19.0 * (1.0 + 0.35 * maxf(0.0, _fame_pop)), Career.fame_level(shift.fame))
+	_text("Fama", Vector2(617, 71), 18, tone)
 
 func _text(s: String, at: Vector2, px: int, c: Color, k := 1.0) -> void:
 	var base := 48 if px > 26 else 24      # dos tamaños y se escalan: menos texturas

@@ -15,6 +15,7 @@ var trace := false
 var _last := ""
 var _chop_t := 0.0
 var _pull_at := {}
+var _flip_at := {}
 
 func _init(p_kind: String, p_shift: Shift, seed_value: int) -> void:
 	kind = p_kind
@@ -206,7 +207,11 @@ func _tortillas(pi: int, c: Customer) -> bool:
 		for i in range(k.comal.size() - 1, -1, -1):
 			if k.comal[i].copia != (kind_t == "con_copia"):
 				continue
-			if k.comal[i].t >= Kitchen.TORTILLA_WARM + 0.2 and k.comal[i].t < k.tortilla_burn and swept < need:
+			var tor := k.comal[i]
+			if not _flip_at.has(tor):          # cada quien le atina al verde como puede
+				var g := Punto.green(k.tortilla_window())
+				_flip_at[tor] = maxf(Kitchen.TORTILLA_WARM + 0.2, lerpf(g.x, g.y, 0.25) + rng.randfn(0.0, timing))
+			if tor.t >= _flip_at[tor] and tor.t < k.tortilla_burn and swept < need:
 				if k.plate_tortilla(i):
 					swept += 1
 			else:
@@ -239,7 +244,8 @@ func _rescue_meat() -> bool:
 		if not _pull_at.has(p):
 			var job: String = p.get_meta("job", p.meat)
 			var w := CookModel.window(p.meat, job.get_slice("|", 1) if "|" in job else "jugoso_sellado")
-			_pull_at[p] = lerpf(w.x, w.y, 0.35) + rng.randfn(0.0, timing)
+			var g := Punto.green(w)
+			_pull_at[p] = maxf(w.x + 0.1, lerpf(g.x, g.y, 0.35) + rng.randfn(0.0, timing))
 		if p.cook < _pull_at[p]:
 			continue
 		if p.phase() == "quemada":

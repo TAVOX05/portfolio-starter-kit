@@ -1,15 +1,17 @@
 class_name Career
 extends RefCounted
-## Lo que sobrevive entre turnos: dinero, estrellas por día, lo que ya tiene el puesto, las rolas y el perro.
+## Lo que sobrevive entre turnos: dinero, fama, estrellas por día, lo que ya tiene el puesto, las rolas y el perro.
 ## Se empieza con suadero, longaniza y dos canciones; lo demás se compra con la ganancia.
 ## Un mal día no toca lo guardado: nadie quiebra.
 
 const FIRULAIS_MEALS := 4
 const ECONOMY := 2           ## 2 = precios de cartulina e insumos (0.11). Antes todo valía unas diez veces más
 const STATIONS: Array[String] = ["hielera", "trompo", "tripa", "vaporera", "lengua"]
-const VIP_STARS := 4         ## con esta fama empieza a venir el que sí sabe
+## Los escalones de la fama del puesto, que va de 0 a 100. Desde el segundo empieza a venir el que sí sabe.
+const FAME := [[0, "Puesto nuevo"], [15, "Ya te ubican"], [35, "Famoso en la cuadra"], [55, "Famoso en la colonia"], [80, "Leyenda del barrio"]]
 
 var money := 0.0
+var fame := 0.0              ## 0 a 100: qué tan bien has servido últimamente
 var day := 1                 ## el último día abierto
 var stars: Array[int] = []   ## estrellas de cada día, desde el 1
 var best: Array[int] = []    ## récord de cada día
@@ -99,6 +101,21 @@ func best_of(d: int) -> int:
 func total_stars() -> int:
 	return stars.reduce(func(a: int, b: int) -> int: return a + b, 0)
 
+## Escalón de la fama, de 0 a 4.
+static func fame_level(f: float) -> int:
+	var n := 0
+	while n + 1 < FAME.size() and f >= FAME[n + 1][0]:
+		n += 1
+	return n
+
+static func fame_name(f: float) -> String:
+	return FAME[fame_level(f)][1]
+
+## Cuánto llevas del escalón en el que vas, de 0 a 1.
+static func fame_progress(f: float) -> float:
+	var n := fame_level(f)
+	return inverse_lerp(FAME[n][0], FAME[n + 1][0] if n + 1 < FAME.size() else 100, f)
+
 ## Guarda el resultado de un turno y le agrega al reporte lo que cambió.
 func settle(report: Dictionary) -> Dictionary:
 	var d := int(report["dia"])
@@ -107,6 +124,8 @@ func settle(report: Dictionary) -> Dictionary:
 		best.append(0)
 	report["record"] = best[d - 1] > 0 and int(report["total"]) > best[d - 1]
 	report["antes"] = money
+	report["fama_antes"] = fame
+	fame = float(report.get("fama", fame))
 	money += maxf(0.0, float(report["total"]))
 	stars[d - 1] = maxi(stars[d - 1], int(report["estrellas"]))
 	best[d - 1] = maxi(best[d - 1], int(report["total"]))
@@ -122,7 +141,7 @@ func is_new() -> bool:
 	return day == 1 and stars_of(1) == 0
 
 func to_dict() -> Dictionary:
-	return {"eco": ECONOMY, "songs": songs, "money": money, "day": day, "stars": stars, "best": best, "upgrades": upgrades, "dog_meals": dog_meals,
+	return {"eco": ECONOMY, "songs": songs, "money": money, "fame": fame, "day": day, "stars": stars, "best": best, "upgrades": upgrades, "dog_meals": dog_meals,
 		"best_combo": best_combo, "best_encore": best_encore, "learned": learned, "help": help}
 
 func from_dict(d: Dictionary) -> void:
@@ -140,6 +159,8 @@ func from_dict(d: Dictionary) -> void:
 		stars.append(1)
 	while best.size() < stars.size():
 		best.append(0)
+	# Antes de la 0.12 la fama eran las estrellas.
+	fame = clampf(float(d.get("fame", minf(total_stars() * 3.3, 80.0))), 0.0, 100.0)
 	if int(d.get("eco", 1)) < ECONOMY:
 		_convert()
 

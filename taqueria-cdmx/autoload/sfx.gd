@@ -123,11 +123,15 @@ func update_kitchen(k: Kitchen, focus: MeatPiece) -> void:
 	var crisp := 0.0
 	var burn := 0.0
 	for p in k.pieces:
-		var d := CookModel.shader_doneness(p.meat, p.cook)
+		var w := p.window()
+		var g := Punto.green(w)
+		# Truena agudo mientras está en verde y empieza a sonar a quemado en cuanto entra a lo rojo.
+		var done := smoothstep(g.x - 0.4, g.x + 0.6, p.cook)
+		var late := smoothstep(g.y - 0.2, w.y, p.cook)
 		var near := 1.0 if p == focus else (0.55 if focus == null else 0.25)
-		low += near * 0.20 * k.heat * (1.0 - smoothstep(0.45, 0.75, d))
-		crisp = maxf(crisp, near * k.heat * smoothstep(0.58, 0.66, d) * (1.0 - smoothstep(0.78, 0.90, d)))
-		burn = maxf(burn, near * smoothstep(0.76, 0.92, d))
+		low += near * 0.20 * k.heat * (1.0 - 0.8 * done)
+		crisp = maxf(crisp, near * k.heat * done * (1.0 - 0.8 * late))
+		burn = maxf(burn, near * late)
 	_fade("low", minf(low, 0.8))
 	_fade("crisp", crisp * 0.8)
 	_fade("burn", burn * 0.8)

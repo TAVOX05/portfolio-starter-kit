@@ -7,6 +7,9 @@ const GREET := ["¿Qué va a llevar, joven?", "Pásele, ¿de qué le doy?", "¿D
 const TANK_STEPS := ["1 de 3 · Toca: cierra la llave", "2 de 3 · Toca: cambia el tanque", "3 de 3 · Toca: préndele"]
 const EDGE := 100.0        ## nada que se toque queda en la mera orilla
 
+## Lo que se lee al sacar algo de la lumbre, por color (Punto).
+const POINT_NOTE := ["Cruda", "Medio cruda", "¡En su punto!", "Ya se pasaba", "Se pasó"]
+
 signal skip_practice
 signal pause_pressed
 
@@ -138,6 +141,8 @@ func bind(p_shift: Shift, p_view: PuestoView, p_touch: TouchInput) -> void:
 	shift.combo_changed.connect(_on_combo)
 	shift.party_changed.connect(_on_party)
 	shift.star_won.connect(_on_star)
+	shift.fame_changed.connect(_on_fame)
+	shift.kitchen.judged.connect(_on_judged)
 	shift.kitchen.said.connect(show_hint)
 	shift.kitchen.sound.connect(func(id: String) -> void: Sfx.play(id))
 	if not touch.customer_tapped.is_connected(_on_customer_tapped):
@@ -285,6 +290,10 @@ func _on_landed(amount: int) -> void:
 ## La propina cae un poquito a un lado: es donde se nota el combo.
 func _on_tipped(c: Customer, amount: int, tags: Array) -> void:
 	var tag := "¡de volada!" if "volada" in tags else ("¡le encantó!" if "vip" in tags else "")
+	if "punto" in tags:
+		tag = "¡de diez!" if "volada" in tags or "vip" in tags else "¡en su punto!"
+	elif "crudo" in tags or "pasado" in tags:
+		tag = "medio crudo" if "crudo" in tags else "ya pasado"
 	if shift.combo() > 1:
 		tag = "x%d %s" % [shift.combo(), tag]
 	var at := _chest(c)
@@ -303,6 +312,23 @@ func _on_charged(amount: float, why: String) -> void:
 	Sfx.play("fail", -6.0)
 	Ajustes.buzz(70)
 
+## Con qué color salió de la lumbre: se dice ahí mismo, y se oye.
+func _on_judged(meat: bool, level: int, slot: int) -> void:
+	juice.note(view.screen(Layout.pot_slot(slot) if meat else Layout.comal_slot(slot)) + Vector2(0, -46), POINT_NOTE[level], Ui.PUNTO[level])
+	if level == Punto.VERDE:
+		Sfx.play("combo", -13.0, 1.5)
+		Ajustes.buzz(16)
+	else:
+		Sfx.play("tick", -8.0, 0.7)
+
+func _on_fame(delta: float, step: int) -> void:
+	score.bump_fame(delta)
+	if step > 0:
+		juice.shout("¡%s!" % Career.fame_name(shift.fame), "Sube la fama del puesto: llega más gente", Ui.ROSA, 88, 1.5)
+		Sfx.play("star", -5.0, 1.2)
+	elif step < 0:
+		show_hint("Bajó la fama del puesto. Sirve en verde para recuperarla.")
+
 func _on_combo(mult: int, up: bool) -> void:
 	score.bump_combo()
 	if up:
@@ -316,7 +342,7 @@ func _on_party(on: bool) -> void:
 	juice.party = on
 	Sfx.party(on)
 	if on:
-		juice.shout("¡Fiesta!", "Más propina, se cocina volando y nada se quema", Ui.ROSA, 150, 1.9)
+		juice.shout("¡Fiesta!", "Más propina, se cocina volando y todo queda en su punto", Ui.ROSA, 150, 1.9)
 		juice.confetti(120)
 		Sfx.play("party", -1.0, 1.0)
 		Ajustes.buzz(120)

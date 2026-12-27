@@ -20,10 +20,20 @@ func _init() -> void:
 	_title.add_theme_stylebox_override("normal", Ui.box(Ui.FOSFO, 5, 10, 2))
 	_title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for c: Control in [_title, _name, _rows]:
+	for c: Control in [_title, _name, _rows, _legend()]:
 		v.add_child(c)
 	add_child(v)
 	visible = false
+
+## Los tres colores del punto, siempre a la vista mientras aprendes.
+func _legend() -> Control:
+	var h := Ui.hbox(8)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for t: Array in [[Punto.AMARILLO, "medio cruda"], [Punto.VERDE, "en su punto"], [Punto.ROJO, "se pasa"]]:
+		var l := Ui.label(t[1], 21, Ui.TINTA)
+		l.add_theme_stylebox_override("normal", Ui.box(Ui.PUNTO[t[0]], 5, 9, 2))
+		h.add_child(l)
+	return h
 
 func bind(p: Practice) -> void:
 	_p = p

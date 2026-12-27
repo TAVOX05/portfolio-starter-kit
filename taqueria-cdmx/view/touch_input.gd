@@ -223,14 +223,15 @@ func _down(id: int, pos: Vector2) -> void:
 	if g["kind"] != "pile":
 		Ajustes.buzz(8)
 
-## Si la que tocaste sigue fría se va una que ya esté; si ninguna está, se quedan todas calentando.
+## Si la que tocaste sigue fría se va la que esté mejor; si ninguna está, se quedan todas calentando.
 func _tap_tortilla(slot: int) -> void:
 	var k := shift.kitchen
 	if k.comal[slot].t < Kitchen.TORTILLA_WARM:
 		var warm := range(k.comal.size()).filter(func(i: int) -> bool: return k.comal[i].t >= Kitchen.TORTILLA_WARM and not k.is_burnt(k.comal[i]))
 		if warm.is_empty():
-			hint.emit("Todavía está fría. Espera el punto verde.")
+			hint.emit("Todavía está fría. Espera a que el aro se ponga verde.")
 			return
+		warm.sort_custom(func(a: int, b: int) -> bool: return absi(k.tortilla_punto(k.comal[a]) - Punto.VERDE) < absi(k.tortilla_punto(k.comal[b]) - Punto.VERDE))
 		slot = warm[0]
 	_plate_tortilla(slot)
 
@@ -248,11 +249,15 @@ func _plate_tortilla(slot: int) -> void:
 	k.active_plate = to
 	if k.plates[to].tacos.size() >= Plate.CAPACITY:
 		k.drop_unwanted(to, TacoQueue.useful(shift, to))
-	k.plate_tortilla(slot)
-	# Con la primera se van también las demás que ya estén y que pida ese mismo plato.
+	var level := k.tortilla_punto(k.comal[slot])
+	if not k.plate_tortilla(slot):
+		return
+	# Con la primera se van también las demás que ya estén y que pida ese mismo plato. Las que van
+	# en amarillo se quedan otro ratito, a menos que así las quieras.
 	for i in range(k.comal.size() - 1, -1, -1):
 		var t := k.comal[i]
-		if t.t >= Kitchen.TORTILLA_WARM and t.t < k.tortilla_burn and TacoQueue.plate_for_tortilla(shift, t.copia) == to:
+		var ready := k.tortilla_punto(t) in ([Punto.VERDE, Punto.ROJO] if level != Punto.AMARILLO else [Punto.AMARILLO, Punto.VERDE, Punto.ROJO])
+		if ready and TacoQueue.plate_for_tortilla(shift, t.copia) == to:
 			k.plate_tortilla(i)
 
 ## Un toque echa la tanda que hace falta (hasta 3 raciones); si nadie la pide, una sola.
@@ -430,7 +435,7 @@ func _tap_piece(piece: MeatPiece) -> void:
 	elif piece.phase() == "a_medias":
 		hint.emit("Déjala: le falta poco para dorar.")
 	elif piece.cook < CookModel.window(piece.meat, "suave" if piece.meat == "tripa" else "jugoso_sellado").x:
-		hint.emit("Todavía le falta.")
+		hint.emit("Sigue cruda. Espera a que el aro se ponga verde.")
 	else:
 		k.pull(piece, TacoQueue.pile_for(shift, piece.meat, piece.phase()))
 
