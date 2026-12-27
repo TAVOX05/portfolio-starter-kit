@@ -141,7 +141,7 @@ Todo se juega con toques. Cada toque sabe a qué plato va: usa los pedidos pendi
 
 **Refrescos.** Con la hielera, unos cuatro de cada diez clientes piden de cola, toronja o manzana, a $45. El Chalán los sirve solo.
 
-**Pantalla de carga.** Es lo primero que se ve y ya es parte del puesto. El rótulo baja colgado de sus cadenas y rebota; las letras de «Paisa» caen una por una sacando chispas (la «i» es un trompo que gira), se abre el listón «Tacos el», cae la piña y prenden los focos en fila. La barra de avance es un quemador: cada boquilla que prende es carga de verdad, no un adorno. Atrás está el puesto desenfocado, con humo y chispas. Al terminar, el fondo se enfoca hasta empatar con la primera toma del inicio y el rótulo vuela a su lugar, sin corte.
+**Pantalla de carga.** Es lo primero que se ve y ya es parte del puesto. El rótulo baja colgado de sus cadenas y rebota; las letras de «Paisa» caen una por una sacando chispas (la «i» es un trompo que gira), se abre el listón «Tacos el», cae la piña y prenden los focos en fila. La barra de avance es un quemador: cada boquilla que prende es carga de verdad, y mientras un paso tarda la lumbre sigue avanzando despacito: nunca se queda quieta. Atrás está el puesto desenfocado, con humo y chispas. Al terminar, el fondo se enfoca hasta empatar con la primera toma del inicio y el rótulo vuela a su lugar, sin corte.
 
 Son dos escenas que se ven como una: `scenes/boot.tscn` pesa casi nada, sale enseguida y lee el juego en otro hilo; `scenes/main.tscn` sigue con la misma pantalla mientras compila los shaders. Comparten reloj (`Rotulo.clock`) y avance (`LoadingScreen.shown`). `tests/boot.gd` revisa que la barra nunca retroceda y que el rótulo aterrice exacto.
 
@@ -514,7 +514,24 @@ Medido en Godot 4.7.2 con el renderer Mobile a 1600x720, con todo comprado, la r
 
   30 y 60 cuadros salen en todos; 90 y 120, solo en teléfonos fuertes con pantalla que los dé. Mínimo dibuja 66 mil triángulos en el mismo turno en que Máximo dibuja 236 mil. Ultra usa unos 50 MB más de memoria por las sombras.
 - **Ritmo estable:** en «Automático», `scenes/ritmo.gd` baja la resolución interna a 85, 72 y 60 % si el cuadro no llega. Quien escoge un nivel a mano lo recibe tal cual. La interfaz sigue nítida.
-- **Sin tirones de shaders:** el exportador los precompila (Shader Baker) y detrás de la pantalla de carga, durante al menos 4 s, se dibuja un puesto lleno antes de empezar. Mientras un pipeline compila, Godot pinta con un shader genérico que en Vulkan por software deja la comida negra; hay que revisar en teléfono que la cortina alcance a taparlo.
+- **Carga sin pausas.** El hilo que dibuja nunca espera al disco ni a la tarjeta gráfica, en este orden:
+  1. `surtido.gd` lee modelos, texturas, shaders y la ropa que trae puesta el taquero en otros hilos, de a 2 a 4 archivos, durante la entrada del rótulo.
+  2. Los materiales se crean de a tres por cuadro (`MaterialLib.mix()`), y la calidad de gráficos se fija antes de armar: si cambia después, todo se compila otra vez.
+  3. El puesto se arma por pasos, uno por cuadro. Entre paso y paso `fila.gd` espera a que se vacíe la fila de compilación del motor: dibujar algo que sigue formado congela la imagen.
+  4. `precalienta.gd` enseña un puesto lleno de a un material por cuadro. Luego pasan dos vueltas por todas las tomas y una más a la resolución de verdad. Al salir todo se repite el reflejo de la calle: si se queda el primero, el acero refleja una calle vacía.
+- **Shaders ya hechos en el APK.** El exportador (Shader Baker) solo ve lo que está en una escena, y aquí los materiales se crean con código: por eso existe `assets/materiales.tscn`, que hace `tools/hornear.gd`. Hay que correrlo al agregar un material. `check_apk.sh` avisa si faltan.
+
+| Recién instalado, en una computadora sin tarjeta gráfica | 0.14.0 | 0.14.1 |
+|---|---|---|
+| Lo más que se congela la imagen | 13.9 s | 1.3 a 1.9 s |
+| Lo más que se queda quieta la barra | 10.6 s | 2.5 s |
+| Tiempo total | 42 s | 59 s |
+| Sin dibujar: lo más que se congela | 327 ms | 36 ms |
+| Sin dibujar: lo más que se queda quieta la barra | 1.7 s | 0.5 s |
+| Sin dibujar: tiempo total | 7.8 s | 7.1 s |
+| Shaders del puesto que ya vienen en el APK | 0 de 22 | 22 de 22 |
+
+  Son medidas de `tests/tirones.gd`. El total sube cuando dibuja el procesador porque ahora salen 310 cuadros y no 106, y ahí cada uno tarda unos 190 ms; en un teléfono un cuadro tarda 16. Falta verlo en teléfono.
 
 ### `export_presets.cfg`
 
@@ -554,8 +571,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=18
-version/name="0.14.0"
+version/code=19
+version/name="0.14.1"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="Tacos el Paisa"
 package/signed=true
@@ -616,11 +633,11 @@ taqueria-cdmx/
 ├── view/                       puesto_view, layout, swarm, material_lib, touch_input, person, equipo, cinema
 ├── ui/                         hud, score_bar, juice (monedas y letreros), loading_screen, rotulo, title, next_list, bubble, coach, overlay, punto_rings, lesson_card, options_screen, shop, carousel, buy_lesson, dressing_room, estreno, upgrade_icon, result
 ├── autoload/                   ajustes.gd (opciones guardadas), sfx.gd (mezcla diegética y música)
-├── scenes/                     boot.tscn (arranque), main.tscn, puesto.tscn, ritmo.gd, calidad.gd
+├── scenes/                     boot.tscn (arranque), main.tscn, puesto.tscn, surtido.gd, fila.gd y precalienta.gd (carga sin pausas), ritmo.gd, calidad.gd
 ├── shaders/                    14 .gdshader
-├── assets/                     models, textures, ui, audio, music, fonts, icon
-├── tools/                      Generadores: Blender (puesto y gente), texturas, letreros, audio
-└── tests/                      unit, touch, zones, guide, menu, follow, people, boot, balance, budget, seen, capturas, check_apk.sh
+├── assets/                     models, textures, ui, audio, music, fonts, icon, materiales.tscn (solo para el exportador)
+├── tools/                      Generadores: Blender (puesto y gente), texturas, letreros, audio, materiales para el exportador
+└── tests/                      unit, touch, zones, guide, menu, follow, people, boot, balance, budget, seen, tirones, capturas, check_apk.sh
 ```
 
 ```text
@@ -831,6 +848,7 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 | **Realismo.** La cabeza estaba en una olla con tapa y la carne picada eran cubitos iguales | Charola con plástico y mezcla de trozos, hebras y gordito, comparadas con fotos |
 | **Desperdicio.** Un toque sacaba siempre una tortilla aunque nadie la pidiera, y luego se cobraba quemada | Sale justo lo que lleva el pedido |
 | **Primera impresión.** La carga era un título quieto sobre negro, y salía hasta que ya se había leído casi todo el juego | Escena de arranque ligera, rótulo animado y quemador que marca el avance real |
+| **Carga que parecía trabada.** A la mitad se leía y compilaba todo el puesto de un jalón: la imagen y la barra se quedaban congeladas | Otros hilos leen, el puesto sale de a poquito y la barra siempre se mueve |
 | **Tacto.** Cada cosa tenía su círculo fijo y ganaba el primero de una lista: entre dos vecinas se agarraba la equivocada o ninguna, y un pulgar que rodaba 3 mm ya no contaba como toque | Se agarra lo más cercano, con zonas de 7 mm o más, medidas por una prueba |
 | **Realismo.** La cabeza y la lengua eran migajas redondas y brillosas: parecían tripa | Pedazos grandes y macizos, con fibra y sin barniz |
 | **Primera vez.** «Empezar de cero» se saltaba el tutorial, y Android podía regresar una partida vieja al reinstalar | De cero es de cero, y la partida ya no se respalda en la nube |

@@ -10,6 +10,7 @@ grep -q "native-code: 'arm64-v8a'$" <<<"$D"; say "solo arm64-v8a" $?
 grep -q "uses-feature: name=.android.hardware.vulkan.version" <<<"$D"; say "exige Vulkan" $?
 "$B/apksigner" verify "$A" >/dev/null 2>&1; say "firma válida" $?
 "$B/zipalign" -c -P 16 4 "$A" >/dev/null 2>&1; say "bibliotecas alineadas a 16 KB en el zip" $?
+[ "$(unzip -l "$A" | grep -c 'shader_cache/SceneForwardMobile')" -ge 44 ]; say "shaders del puesto ya compilados (si falla: tools/hornear.gd)" $?
 T=$(mktemp -d); unzip -q "$A" 'lib/arm64-v8a/*' -d "$T"
 for so in "$T"/lib/arm64-v8a/*.so; do readelf -lW "$so" | awk '$1=="LOAD" && $NF!="0x4000" && $NF!="0x10000"{f=1} END{exit f}'; say "segmentos de 16 KB: $(basename "$so")" $?; done
 exit $rc

@@ -251,6 +251,11 @@ func _place_machete(level: int) -> void:
 		m.mesh = mesh
 		m.material_override = MaterialLib.get_mat("M_equipo") if level > 0 else null
 
+## El motor toma el reflejo de la calle una sola vez. Se repite cuando ya salió todo: si no, el acero y el
+## plástico de la vaporera reflejan una calle vacía. Moverlo un pelito es la forma de pedírselo.
+func retake_reflection() -> void:
+	($ReflejoCalle as ReflectionProbe).position.y += 0.001
+
 ## El chalán se para en la esquina con su chiquihuite; ya que le sabe, trae mandil limpio y los refrescos.
 func _hire(level: int) -> void:
 	if level > 0 and _helper == null:
@@ -264,7 +269,10 @@ func _hire(level: int) -> void:
 	if _helper != null:
 		_helper.visible = level > 0
 		_helper.process_mode = Node.PROCESS_MODE_INHERIT if level > 0 else Node.PROCESS_MODE_DISABLED
-		_helper.dress({"mandil": "mandil_cuadros" if level > 1 else "mandil_limpio", "camisa": "camisa_verde" if level > 1 else "camisa_blanca", "pantalon": "pantalon_mezclilla", "cabeza": "cabeza_paliacate" if level > 1 else "cabeza_gorra"})
+		_helper.dress(helper_look(level))
+
+static func helper_look(level: int) -> Dictionary:
+	return {"mandil": "mandil_cuadros" if level > 1 else "mandil_limpio", "camisa": "camisa_verde" if level > 1 else "camisa_blanca", "pantalon": "pantalon_mezclilla", "cabeza": "cabeza_paliacate" if level > 1 else "cabeza_gorra"}
 
 ## Local propio: piso de mosaico y el mostrador forrado de azulejo.
 func _own_place(on: bool) -> void:

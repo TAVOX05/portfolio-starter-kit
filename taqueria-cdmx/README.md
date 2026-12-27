@@ -41,6 +41,7 @@ GODOT=godot tests/run_balance.sh 20 12  # dificultad: tres bots, 20 carreras de 
 godot --path . --rendering-method mobile --resolution 1600x720 -s tests/capture.gd -- salida.png   # captura del puesto
 godot --path . --rendering-method mobile --resolution 1600x720 -s tests/budget.gd   # presupuesto gráfico de cada toma y del turno, con todo comprado
 godot --path . --rendering-method mobile --resolution 1600x720 -s tests/seen.gd     # que cada compra se vea en la pantalla de juego
+godot --headless --path . -s tests/tirones.gd                                       # cuánto se detiene la pantalla de carga; sin --headless incluye los shaders
 ```
 
 ## Regenerar los recursos
@@ -53,6 +54,7 @@ python3 tools/make_audio.py
 python3 tools/make_signs.py carpeta_con_ttf               # rótulos y cartulinas; necesita pillow y numpy
 blender -b --python tools/blender/build_people.py -- /ruta/makehuman/data   # también la ropa del taquero
 godot --path . --rendering-method mobile --resolution 680x532 -s tools/ropa_iconos.gd   # las fotos de cada prenda
+godot --headless --path . -s tools/hornear.gd                # al agregar materiales: para que sus shaders vayan ya hechos en el APK
 ```
 
 El puesto, sus texturas, los letreros y los sonidos se generan con esos scripts. Lo demás viene de aquí:

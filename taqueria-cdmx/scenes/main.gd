@@ -2,8 +2,10 @@ extends Node
 ## Flujo: cortina (precompila shaders) -> inicio -> directo a jugar la primera vez -> turno -> corte con sus estrellas -> mejoras.
 
 const SAVE := "user://partida.json"
-const WARMUP_MIN := 4.0   # el contador de pipelines sube al pedirlos, no al terminarlos
+const WARMUP_MIN := 1.6   # ya con todo a la vista: el contador de pipelines sube al pedirlos, no al terminarlos
 const WARMUP_MAX := 25.0
+const WARMUP_SCALE := 0.35     # detrás de la cortina nadie ve la nitidez, y así la animación va fluida
+enum Warm { CREW, PEOPLE, GEAR, HIDE, REVEAL, LAPS, SHARP, TITLE, DONE }
 const FIRST_LOOK := 0.06  # punto de la toma 0 del que salió assets/ui/carga.png
 
 @onready var view: PuestoView = $Puesto
@@ -24,8 +26,13 @@ var cinema: Cinema
 var estreno := Estreno.new()
 var _visit: Control              ## «Ver mi puesto»: un toque regresa a la tienda
 var _backdrop: Shift             ## el puesto lleno que se ve detrás del inicio
+var _stage := Warm.CREW          ## en qué va lo que pasa detrás de la cortina
+var _heat: Precalienta
+var _line := Fila.new()
 var _warm := 0.0
 var _frame := 0
+var _full := 0.0                 ## desde que ya salió todo
+var _left := 0
 var _calm := 0.0
 var _last_pipes := -1
 
@@ -63,12 +70,7 @@ func _ready() -> void:
 	_load_game()
 	_share_songs()
 	Calidad.apply(Ajustes.calidad, Ajustes.fps, view)      # antes de la cortina: se compila lo que de verdad se va a ver
-	view.show_crew(true)
-	# Un puesto lleno detrás de la cortina obliga a compilar cada pipeline una vez.
-	_show_backdrop()
-	var full := Career.new()             # y con todo lo que se puede comprar, para que nada se compile después
-	full.upgrades = Showcase.everything()
-	view.furnish(full)
+	view.visible = false                 # nada sale de golpe: lo va enseñando _warm_up()
 
 func _process(dt: float) -> void:
 	if curtain.visible and not curtain.leaving():
@@ -83,9 +85,73 @@ func _process(dt: float) -> void:
 	if shift.is_finished():
 		_shift_over()
 
+## Un puesto lleno detrás de la cortina obliga a compilar cada pipeline una vez. Va por pasos, uno por
+## cuadro, para que la pantalla de carga siempre se mueva.
 func _warm_up(dt: float) -> void:
-	_warm += dt
-	# Cada toma del inicio y la vista del taquero pasan por la cortina: así nada se compila a la vista.
+	if _stage < Warm.REVEAL and not _line.is_clear(dt):
+		return                           # sigue compilando lo anterior: dibujar ahora congelaría la imagen
+	match _stage:
+		Warm.CREW:
+			view.show_crew(true)
+			Person.meet_all()
+			curtain.goal = 0.63
+			_stage = Warm.PEOPLE
+		Warm.PEOPLE:
+			_show_backdrop()
+			curtain.goal = 0.66
+			_stage = Warm.GEAR
+		Warm.GEAR:                       # con todo lo que se puede comprar, para que nada se compile después
+			var full := Career.new()
+			full.upgrades = Showcase.everything()
+			view.furnish(full)
+			curtain.goal = 0.70
+			_stage = Warm.HIDE
+		Warm.HIDE:
+			_heat = Precalienta.new(view)
+			view.visible = true
+			get_viewport().scaling_3d_scale = minf(Calidad.base, WARMUP_SCALE)
+			_stage = Warm.REVEAL
+		Warm.REVEAL:
+			if _heat.is_ready():
+				_lap()
+			if _heat.step(dt):
+				view.retake_reflection()
+				_frame = 0
+				_stage = Warm.LAPS
+			curtain.goal = 0.70 + 0.18 * _heat.share()
+		Warm.LAPS:
+			_warm += dt
+			_full += dt
+			_lap()
+			var laps := float(_frame) / (2.0 * (Cinema.SHOTS.size() + 1))
+			curtain.goal = 0.88 + 0.06 * minf(laps, _full / WARMUP_MIN)
+			if (laps >= 1.0 and _full > WARMUP_MIN and _calm > 0.7) or _warm > WARMUP_MAX:
+				get_viewport().scaling_3d_scale = Calidad.base
+				_left = Cinema.SHOTS.size() + 1
+				_stage = Warm.SHARP
+		Warm.SHARP:                      # una vuelta más, ya con la nitidez de verdad
+			_lap()
+			_left -= 1
+			curtain.goal = 0.985 - 0.045 * _left / (Cinema.SHOTS.size() + 1)
+			if _left <= 0:
+				_open_title()
+				cinema.start(0, FIRST_LOOK)      # la misma imagen que el fondo de la carga: al abrirse cobra vida
+				title.lend_logo(true)
+				curtain.goal = 0.99
+				_left = 4
+				_stage = Warm.TITLE
+		Warm.TITLE:                      # el inicio ya está listo atrás: el rótulo vuela sin tropezarse
+			_left -= 1
+			if _left <= 0:
+				_heat = null
+				Surtido.let_go()
+				add_child(pace)          # hasta aquí: compilar shaders no cuenta como lentitud
+				curtain.gone.connect(title.lend_logo.bind(false))
+				curtain.leave(title.logo_rect())
+				_stage = Warm.DONE
+
+## Cada toma del inicio y la vista del taquero pasan por la cortina: así nada se compila a la vista.
+func _lap() -> void:
 	var lap := _frame % (Cinema.SHOTS.size() + 1)
 	_frame += 1
 	view.show_crew(lap < Cinema.SHOTS.size())          # cada toma con las luces que de verdad va a tener
@@ -96,16 +162,8 @@ func _warm_up(dt: float) -> void:
 	var pipes := 0
 	for info: int in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW]:
 		pipes += RenderingServer.get_rendering_info(info)
-	_calm = _calm + dt if pipes == _last_pipes else 0.0
+	_calm = _calm + get_process_delta_time() if pipes == _last_pipes else 0.0
 	_last_pipes = pipes
-	curtain.goal = 0.55 + 0.43 * (1.0 - exp(-_warm / 2.2))
-	if ((_warm > WARMUP_MIN and _calm > 0.7) or _warm > WARMUP_MAX) and Rotulo.clock > Rotulo.READY:
-		add_child(pace)   # hasta aquí: compilar shaders no cuenta como lentitud
-		_open_title()
-		cinema.start(0, FIRST_LOOK)      # la misma imagen que el fondo de la carga: al abrirse cobra vida
-		title.lend_logo(true)
-		curtain.gone.connect(title.lend_logo.bind(false))
-		curtain.leave(title.logo_rect())
 
 func _show_backdrop() -> void:
 	_backdrop = Showcase.make_shift()
@@ -118,6 +176,9 @@ func _show_backdrop() -> void:
 	view.seat_all()
 
 func _open_title() -> void:
+	if _backdrop == null:
+		_show_backdrop()
+	view.visible = true
 	shop.visible = false
 	hud.visible = false
 	_save_game()
@@ -358,8 +419,24 @@ func _save_game() -> void:
 		f.store_string(JSON.stringify(career.to_dict()))
 
 func _load_game() -> void:
+	_read_save(career)
+
+## Antes de armar el puesto: la calidad de la pantalla decide qué se compila.
+static func prepare(screen: Window) -> void:
+	Calidad.tune(Ajustes.calidad, Ajustes.fps, screen)
+
+static func _read_save(into: Career) -> void:
 	if not FileAccess.file_exists(SAVE):
 		return
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	if d is Dictionary:
-		career.from_dict(d)
+		into.from_dict(d)
+
+## Las telas que se van a ver al abrir: las del taquero de esta partida, las de siempre y las del chalán.
+static func wardrobe() -> Array[String]:
+	var mine := Career.new()
+	_read_save(mine)
+	var out: Array[String] = []
+	for look: Dictionary in [mine.look(), Career.new().look(), PuestoView.helper_look(1), PuestoView.helper_look(2)]:
+		out.append_array(Person.files(look))
+	return out

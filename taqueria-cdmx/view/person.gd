@@ -38,10 +38,28 @@ var _dir := 0.0                  ## por qué lado entra o sale
 var _cloth: Array[MeshInstance3D] = []
 var _wear := {}                  ## malla de ropa del taquero -> MeshInstance3D
 
+static var _bodies := {}         ## quién -> su modelo; se quedan a la mano: si no, cada cliente que llega se lee otra vez
+
+static func _body(p_who: String) -> PackedScene:
+	if not _bodies.has(p_who):
+		_bodies[p_who] = load("res://assets/models/gente_%s.glb" % p_who)
+	return _bodies[p_who]
+
+static func meet_all() -> void:
+	for id: String in WHO:
+		_body(id)
+
+## Las texturas que ocupa un atuendo (Career.look()).
+static func files(look: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for id: String in look.values():
+		out.append_array(MaterialLib.cloth_files(id, Db.outfits[id]))
+	return out
+
 static func create(p_who: String) -> Person:
 	var p := Person.new()
 	p.who = p_who
-	var body: Node3D = (load("res://assets/models/gente_%s.glb" % p_who) as PackedScene).instantiate()
+	var body: Node3D = _body(p_who).instantiate()
 	p.add_child(body)
 	p._anim = body.find_children("*", "AnimationPlayer", true, false)[0]
 	for n in body.find_children("*", "MeshInstance3D", true, false):
@@ -98,7 +116,7 @@ func shade(on: bool) -> void:
 ## Detrás del mostrador no se le ven las piernas: ni se dibujan.
 func half(on: bool) -> void:
 	for id: String in _wear:
-		if id == "Pantalon" or id.begins_with("Zapatos_"):
+		if (id == "Pantalon" or id.begins_with("Zapatos_")) and _wear[id].layers != (0 if on else 1):
 			_wear[id].layers = 0 if on else 1
 
 func _ready() -> void:

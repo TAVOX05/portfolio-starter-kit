@@ -6,6 +6,16 @@ extends RefCounted
 const TEX := "res://assets/textures/%s_%s.png"
 const MEAT_INDEX := {"tripa": 0, "suadero": 1, "longaniza": 2, "cabeza": 3, "lengua": 4, "pastor": 5}
 
+## Los que salen al abrir. Crearlos cuesta: la pantalla de carga hace unos cuantos por cuadro (mix()).
+const OPENING := ["M_acero", "M_acero_grasa", "M_acero_filo", "M_comal", "M_fierro", "M_lamina_roja", "M_manteca", "M_trompo", "M_radiante",
+	"M_pina", "M_hoja_pina", "M_plastico_vapor", "M_corteza", "M_madera", "M_madera_mango", "M_plastico", "M_bolsa", "M_salsa", "M_tortilla",
+	"M_papel", "M_refresco", "M_tanque", "M_foco", "M_baquelita", "M_carne", "M_cebolla", "M_cilantro", "M_limon", "M_asfalto", "M_banqueta",
+	"M_guarnicion", "M_pared", "M_cortina", "M_ventana_fria", "M_ventana", "M_concreto", "M_cable", "M_taxi", "M_llanta", "M_vidrio",
+	"M_faro_rojo", "M_faro", "M_lona", "M_equipo", "M_vitrina", "M_atuendo", "M_mandil", "M_bigote", "M_machete", "M_billete", "M_taco",
+	"M_taco_carne", "M_piso", "M_azulejo", "M_gente_taquero_piel", "M_gente_taquero_pelo"]
+const MIX_USEC := 5000          ## lo que se puede tardar en cada cuadro
+
+static var _mixed := 0
 static var _cache := {}
 static var _noise: NoiseTexture2D
 
@@ -20,6 +30,16 @@ static func noise() -> NoiseTexture2D:
 		n.fractal_octaves = 4
 		_noise.noise = n
 	return _noise
+
+## Prepara los que quepan en este cuadro. Devuelve qué parte lleva.
+static func mix() -> float:
+	var t := Time.get_ticks_usec()
+	while _mixed < OPENING.size():
+		get_mat(OPENING[_mixed])
+		_mixed += 1
+		if Time.get_ticks_usec() - t > MIX_USEC or _mixed % 3 == 0:      # el motor compila lo suyo al cerrar el cuadro
+			break
+	return float(_mixed) / OPENING.size()
 
 static func get_mat(id: String) -> Material:
 	if not _cache.has(id):
@@ -181,16 +201,24 @@ static func _glow(c: Color, energy: float) -> StandardMaterial3D:
 ## La tela de una prenda del taquero. No se guarda: al cambiarse de ropa se suelta la memoria de la anterior.
 static func cloth(id: String, data: Dictionary) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	var path := "res://assets/textures/gente/ropa_%s.png"
-	m.albedo_texture = load(path % id)
+	var files := cloth_files(id, data)
+	m.albedo_texture = load(files[0])
 	m.roughness = float(data.get("mate", 0.9))
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var folds := String(data.get("corte", "")) if data["pieza"] == "camisa" else String(data["pieza"])
-	if ResourceLoader.exists(path % (folds + "_n")):
+	if files.size() > 1:
 		m.normal_enabled = true
-		m.normal_texture = load(path % (folds + "_n"))
+		m.normal_texture = load(files[1])
 		m.normal_scale = 1.2
 	return m
+
+## La tela y, si tiene, sus pliegues.
+static func cloth_files(id: String, data: Dictionary) -> Array[String]:
+	var path := "res://assets/textures/gente/ropa_%s.png"
+	var folds := String(data.get("corte", "")) if data["pieza"] == "camisa" else String(data["pieza"])
+	var out: Array[String] = [path % id]
+	if ResourceLoader.exists(path % (folds + "_n")):
+		out.append(path % (folds + "_n"))
+	return out
 
 static func _person(id: String) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

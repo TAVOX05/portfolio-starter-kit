@@ -61,17 +61,22 @@ static func level(choice: String) -> String:
 static func gpu_name() -> String:
 	return RenderingServer.get_video_adapter_name()
 
-## Deja el puesto en ese nivel. Se puede llamar en cualquier momento.
-static func apply(choice: String, fps: int, view: PuestoView) -> void:
+## Lo que es de la pantalla y no del puesto. Al arrancar va antes que él: si cambia después, todos los
+## shaders se vuelven a compilar.
+static func tune(choice: String, fps: int, vp: Window) -> void:
 	var q: Dictionary = LEVELS[level(choice)]
-	var vp := view.get_viewport()
 	Engine.max_fps = fps
-	base = minf(1.0, float(q["lineas"]) / maxf(1.0, view.get_window().size.y))
+	base = minf(1.0, float(q["lineas"]) / maxf(1.0, vp.size.y))
 	vp.scaling_3d_scale = base
 	vp.msaa_3d = q["msaa"]
 	vp.mesh_lod_threshold = q["lod"]
 	if int(q["sombra"]) > 0:
 		vp.positional_shadow_atlas_size = q["sombra"]
 	RenderingServer.positional_soft_shadow_filter_set_quality(q["suave"])
+
+## Deja el puesto en ese nivel. Se puede llamar en cualquier momento.
+static func apply(choice: String, fps: int, view: PuestoView) -> void:
+	var q: Dictionary = LEVELS[level(choice)]
+	tune(choice, fps, view.get_window())
 	PuestoView.detail = q["detalle"]
 	view.set_quality(int(q["sombra"]) > 0, q["brillo"])

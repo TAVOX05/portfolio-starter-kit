@@ -13,6 +13,9 @@ const LINES := ["Prendiendo la lumbre…", "Picando cebolla y cilantro…", "Mon
 static var shown := 0.0        ## lo que marca la barra; nunca va para atrás
 static var plain := false      ## sin fondo: para las pruebas que dibujan por software
 
+const AHEAD := 0.14            ## hasta cuánto se le adelanta la barra a lo ya hecho
+const CREEP := 0.03            ## y a qué paso, por segundo: nunca se queda quieta
+
 var goal := 0.0
 var _out := -1.0               ## segundos desde que empezó a irse; negativo si sigue cargando
 var _to := Rect2()
@@ -52,6 +55,7 @@ func _ready() -> void:
 		l.add_theme_constant_override("outline_size", 8)
 	_bg.visible = not plain
 	_sign.beat.connect(_sound)
+	goal = shown                      # la segunda pantalla sigue donde iba la primera
 	_process(0.0)
 
 ## Ya está todo: el rótulo vuela a `to`, su lugar en la pantalla de inicio, y el fondo se abre.
@@ -67,9 +71,14 @@ func leaving() -> bool:
 func _process(dt: float) -> void:
 	if not visible:
 		return
-	dt = minf(dt, 0.05)                 # si el teléfono se traba compilando, la animación espera
+	var real := minf(dt, 0.3)
+	dt = minf(dt, 0.05)                 # si el teléfono se traba compilando, la animación espera; la barra no
 	Rotulo.clock += dt
-	shown = maxf(shown, move_toward(shown, goal, dt * (0.18 + 2.5 * absf(goal - shown))))
+	if goal - shown > 0.004:
+		shown = minf(goal, shown + real * (0.18 + 2.5 * (goal - shown)))
+	elif shown > 0.0:                   # lo que sigue va tardado: avanza despacito, cada vez menos
+		var room := clampf((1.0 - goal) * 0.6, 0.005, AHEAD)      # cerca del final se adelanta menos: que no se le acabe la barra
+		shown = minf(shown + real * CREEP * clampf(1.0 - (shown - goal) / room, 0.0, 1.0), 0.995)
 	var k := 0.0
 	if _out >= 0.0:
 		_out += dt
