@@ -34,6 +34,20 @@ func _process(dt: float) -> bool:
 					sfx._music.finished.emit()
 				if heard.size() != 2 or not sfx._music.playing:
 					return _bad("las canciones no rotan: %s" % str(heard.keys()))
+				var had: Array = sfx.playlist.duplicate()
+				sfx.playlist.assign(Db.songs.keys())
+				var order := []
+				for i in Db.songs.size() * 8:      # con todas compradas: en desorden y sin repetir dos seguidas
+					sfx._music.finished.emit()
+					order.append(sfx.song())
+					if i > 0 and order[i] == order[i - 1]:
+						return _bad("se repite la misma rola dos veces seguidas")
+				var n := Db.songs.size()
+				if range(1, 8).all(func(r: int) -> bool: return order.slice(r * n, r * n + n) == order.slice(0, n)):
+					return _bad("las rolas siempre van en el mismo orden")
+				if Db.songs.keys().any(func(x: String) -> bool: return order.count(x) < 4):
+					return _bad("hay rolas que casi no suenan: %s" % str(order))
+				sfx.playlist.assign(had)
 				if press("Suena: "):
 					_step = 1
 		1:
@@ -243,6 +257,62 @@ func _process(dt: float) -> bool:
 				return _bad("no salen las tablas de insumos")
 			if not press("2\n"):
 				return _bad("no deja escoger el día")
+			main.career.money = 1100.0
+			press("Equipo")
+			_step = 140
+		140:                     # el letrero se compra y se enseña ya puesto, antes de volver a la tienda
+			tap((main.shop.find_child("compra_cartulina", true, false) as Control).get_global_rect().get_center())
+			_step = 141
+		141:
+			var cam: Camera3D = main.view.get_viewport().get_camera_3d()
+			if main.shop.visible or not main.estreno.visible or cam != main.estreno._cam or main.view._gear._now.get("cartulina", 0) != 1:
+				return _bad("no se ve en el puesto lo que se acaba de comprar")
+			if main.estreno._t < 1.0:
+				return false
+			var spot := Equipo.box("cartulina", 1).get_center()
+			var at := cam.unproject_position(spot)
+			if cam.is_position_behind(spot) or not Rect2(400, 60, 800, 480).has_point(at):
+				return _bad("la cámara no apunta a lo comprado: %s" % at)
+			tap(Vector2(800, 300))
+			_step = 142
+		142:
+			if not main.shop.visible or main.estreno.visible or main.shop.tab != "equipo":
+				return _bad("después de verlo no regresa a la tienda")
+			press("Taquero")
+			_step = 143
+		143:                     # la ropa se prueba sin pagar
+			main.shop._cards.at = 600
+			_step = 144
+		144:
+			tap((main.shop.find_child("prueba_mandil_cuadros", true, false) as Control).get_global_rect().get_center())
+			_step = 145
+		145:
+			var on: MeshInstance3D = main.shop._mirror._who._wear["Mandil"]
+			if main.career.money != 500.0 or (on.get_surface_override_material(0) as StandardMaterial3D).albedo_texture != load("res://assets/textures/gente/ropa_mandil_cuadros.png") or main.career.wearing("mandil") != "mandil_mugroso":
+				return _bad("no se puede probar la ropa")
+			tap((main.shop.find_child("compra_mandil_cuadros", true, false) as Control).get_global_rect().get_center())
+			_step = 146
+		146:
+			if main.career.money != 150.0 or main.career.wearing("mandil") != "mandil_cuadros":
+				return _bad("el mandil no se compró")
+			tap((main.shop.find_child("pieza_cabeza", true, false) as Control).get_global_rect().get_center())
+			_step = 147
+		147:
+			tap((main.shop.find_child("compra_cabeza_gorra", true, false) as Control).get_global_rect().get_center())
+			_step = 148
+		148:
+			if main.career.money != 0.0 or main.career.wearing("cabeza") != "cabeza_gorra":
+				return _bad("la gorra no se compró")
+			press("Ver mi\npuesto")
+			_step = 149
+		149:                     # la vuelta por el puesto: con su taquero ya vestido
+			if main.shop.visible or not main.view._crew.visible or not (main.view._crew._wear["Cabeza_gorra"] as Node3D).visible:
+				return _bad("en la vuelta no sale el taquero con su ropa")
+			press("Volver a la tienda")
+			_step = 150
+		150:
+			if not main.shop.visible or main.view._crew.visible or not press("2\n"):
+				return _bad("de la vuelta no se regresa a la tienda")
 			_step = 13
 		13:
 			if not press("Abrir día 2"):

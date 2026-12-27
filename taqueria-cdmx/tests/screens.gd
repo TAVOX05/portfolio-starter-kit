@@ -1,6 +1,6 @@
 extends SceneTree
 ## Captura las pantallas del juego con estado preparado.
-##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,opciones,nivel_minimo..nivel_ultra,toma0..toma5,pausa,tutorial,tutorial2,dia,turno,cobro,combo,fiesta,evento,gas,corte,corte2,corte0,mejoras,equipo,equipo2]
+##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,opciones,nivel_minimo..nivel_ultra,toma0..toma5,pausa,tutorial,tutorial2,dia,turno,cobro,combo,fiesta,evento,gas,corte,corte2,corte0,mejoras,equipo,equipo2,ropa,ropa2,banda,estreno_cartulina_1,visita]
 ## Con SOLO_UI=1 no dibuja el puesto: sale en segundos y alcanza para la tienda y los menús.
 var main: Node
 var _flat := OS.has_environment("SOLO_UI")
@@ -32,7 +32,7 @@ func _process(_dt: float) -> bool:
 		main.running = false
 		if not _now.begins_with("nivel"):
 			root.scaling_3d_scale = 1.0      # Ritmo la baja porque aquí no hay GPU
-		if _settle < (8 if _now.begins_with("toma") else 4):
+		if _settle < (8 if _now.begins_with("toma") else (10 if _now.begins_with("ropa") else 4)):
 			return false
 		root.get_texture().get_image().save_png("%s/%s.png" % [_dir, _now])
 		print("captura %s · %d dibujos · %d triángulos · %d MB de texturas" % [_now, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576])
@@ -46,6 +46,8 @@ func _process(_dt: float) -> bool:
 	return false
 
 func _clear() -> void:
+	main.estreno.visible = false
+	main._visit.visible = false
 	main.options.visible = false
 	main._close_title()
 
@@ -64,6 +66,45 @@ func _stage(id: String) -> void:
 		main.shop.open(main.career)
 		if id == "equipo2":              # a medio camino: flechas de los dos lados
 			main.shop._at = 700
+		return
+	if id.begins_with("ropa"):           # ropa: probándose un mandil · ropa2: sombreros, ya bien vestido
+		_clear()
+		main.estreno.visible = false
+		main.hud.visible = false
+		main.career = Career.new()
+		main.career.day = 9
+		main.career.money = 1840.0
+		main.career.upgrades.assign(["hielera", "cartulina"])
+		main.career.stars.assign([3, 3, 2, 3, 2, 1, 2, 1])
+		main.career.closet.assign(["mandil_limpio", "camisa_verde", "pantalon_mezclilla", "cabeza_gorra", "mandil_paisa", "camisa_cuadros"])
+		if id == "ropa2":
+			for g: String in ["mandil_paisa", "camisa_cuadros", "pantalon_mezclilla", "cabeza_gorra"]:
+				main.career.wear(g)
+		main.shop.tab = "taquero"
+		main.shop.piece = "cabeza" if id == "ropa2" else "mandil"
+		main.shop.open(main.career)
+		if id == "ropa":
+			main.shop._show_piece("mandil")
+			main.shop._try_on("mandil_cuadros")
+		return
+	if id.begins_with("estreno"):        # estreno_cartulina_2: recién comprado, de cerca
+		_clear()
+		main.hud.visible = false
+		main.shift = null
+		var id_n := id.trim_prefix("estreno_").rsplit("_", true, 1)
+		main.career = Career.new()
+		for _i in int(id_n[1]):
+			main.career.upgrades.append(id_n[0])
+		main._unveil(id_n[0])
+		main.estreno.set_process(false)
+		main.estreno._t = 1.4
+		main.estreno._place()
+		return
+	if id == "visita":
+		_clear()
+		main.career.upgrades.assign(Showcase.everything(4))
+		main._tour()
+		main.cinema.set_process(false)
 		return
 	if id.begins_with("compra"):         # la lección de compra: antes y después
 		_clear()
@@ -119,6 +160,8 @@ func _stage(id: String) -> void:
 			for i in 120:
 				p.tick(0.05)
 		return
+	if id.begins_with("puesto"):              # puesto1…puesto5: todo comprado hasta ese nivel
+		main.shift = null
 	if main.shift == null or main.shift is Practice:
 		if id == "chico":                      # el puesto como empieza
 			main._start_shift(1)
@@ -129,6 +172,8 @@ func _stage(id: String) -> void:
 			main.hud.juice.clear()
 			return
 		main.career.upgrades.assign(Career.STATIONS + (["tercer_plato"] as Array[String]))
+		if id.begins_with("puesto"):
+			main.career.upgrades.assign(Showcase.everything(int(id.trim_prefix("puesto"))))
 		main._start_shift(6)
 		Showcase.fill(main.shift)
 		main.hud.juice.clear()
@@ -186,6 +231,16 @@ func _stage(id: String) -> void:
 			s.start_party()
 			main.view.bulb.light_color = Color(1.0, 0.45, 0.6)
 			_advance(j, 1.0)
+		"banda", "banda2", "gentio":
+			j.clear()
+			s.kitchen.gas_on = true
+			s.event = ""
+			s.start_rush()
+			for i in 30:
+				main.view._process(0.1)
+			_advance(j, 0.35 if id == "banda" else 3.0)
+			main.hud._process(0.02)
+			main.hud.visible = id != "gentio"
 		"evento":
 			j.clear()
 			s.party_left = 0.0

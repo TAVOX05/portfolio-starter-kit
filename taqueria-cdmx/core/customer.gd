@@ -26,6 +26,7 @@ var green := 0.0           ## y cuántos iban en verde
 var lean := 0.0            ## de qué lado fallaron los demás: medio crudos o pasados
 var flawless := true
 var rain := false
+var crowd := false         ## es de la banda: cuenta para el bono
 
 func _init(p_arch: String, p_order: Order, p_seat: int, patience_mult: float) -> void:
 	archetype = p_arch

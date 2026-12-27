@@ -11,6 +11,7 @@ const BITS := 44            ## pedacitos por ración ya picada
 const CUT := {"suadero": [0.40, 1.0, 0.9], "longaniza": [0.12, 0.82, 1.0], "tripa": [0.45, 0.95, 0.9], "cabeza": [0.24, 1.0, 1.0], "lengua": [0.0, 1.05, 0.95], "pastor": [0.78, 1.15, 0.7]}
 const STEAMED := ["cabeza", "lengua"]   ## al vapor: menos pedazos, pero gruesos y macizos
 const PARTY_BULBS := [Color(1.0, 0.30, 0.62), Color(1.0, 0.72, 0.20), Color(1.0, 0.42, 0.40), Color(1.0, 0.86, 0.42)]
+const LINE := [Vector3(-1.62, 0, -1.70), Vector3(1.42, 0, -1.78)]     ## dónde se forman los que no caben
 const REFRESH := 0.08       ## el shader anima cada cuadro; la geometría se rehace a ~12 Hz
 
 @onready var camera: Camera3D = $Camera
@@ -27,6 +28,8 @@ var drag_plate := -1
 var drag_plate_pos := Vector3.ZERO
 var humidity := 0.45
 var _nodes := {}
+var _cine := false                     ## la ve la cámara del inicio, no la del taquero
+var _line: Array[Person] = []          ## los de la banda que esperan de pie atrás
 var _s := {}
 var _seats := {}
 var _t := 0.0
@@ -36,6 +39,11 @@ var _chop_anim := 0.0
 var _chop_at := 0
 var _noise_flicker := FastNoiseLite.new()
 var _crew: Person                       ## el taquero: solo sale en las tomas del inicio, en el turno eres tú
+var _helper: Person                     ## el chalán, cuando ya lo contrataste
+var _old_machete: Mesh
+var _gear := Equipo.new()               ## lo que has comprado para el puesto
+var _clothes := {}                      ## la ropa que trae el taquero
+var _floor: MeshInstance3D              ## el piso de mosaico del local propio
 var _crew_light: SpotLight3D
 var _string_light: OmniLight3D        ## lo que alumbran los foquitos a la gente
 var _glass := {}
@@ -57,6 +65,7 @@ func _ready() -> void:
 			add_child(root)
 	_place_props()
 	_dress_street()
+	add_child(_gear)
 	_hide_small_from_street()
 	get_viewport().size_changed.connect(_fit_camera)
 	_fit_camera()
@@ -93,6 +102,21 @@ func _clone(id: String, at: Vector3, mat := "", yaw := 0.0) -> MeshInstance3D:
 		c.material_override = MaterialLib.get_mat(mat)
 	return c
 
+## Varios iguales que nunca se mueven: un dibujo en lugar de uno por cada uno.
+func _bunch(id: String, at: Array[Transform3D]) -> MultiMeshInstance3D:
+	var src := _nodes[id] as MeshInstance3D
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = src.mesh
+	mm.instance_count = at.size()
+	for i in at.size():
+		mm.set_instance_transform(i, at[i])
+	var out := MultiMeshInstance3D.new()
+	out.multimesh = mm
+	out.material_override = src.get_active_material(0)
+	add_child(out)
+	return out
+
 func _tinted(id: String, tint: Color) -> StandardMaterial3D:
 	var m := MaterialLib.get_mat(id).duplicate() as StandardMaterial3D
 	m.albedo_color = tint
@@ -101,7 +125,7 @@ func _tinted(id: String, tint: Color) -> StandardMaterial3D:
 func _place_props() -> void:
 	var at := {"Trompo": Layout.TROMPO, "TrompoBase": Layout.TROMPO, "Pina": Layout.TROMPO + Vector3(0, 0.545, 0), "QuemadorTrompo": Layout.TROMPO + Vector3(0, 0, -0.27),
 		"Vaporera": Layout.STEAMER, "Plastico": Layout.STEAMER, "Tronco": Layout.BLOCK, "Comal": Layout.COMAL,
-		"Servilletero": Vector3(-0.80, 1.074, -0.80), "Tanque": Vector3(1.75, 0, -0.2),
+		"Servilletero": Vector3(-0.80, 1.074, -0.80), "Tanque": Vector3(1.72, 0, 0.18),
 		"Foco": Vector3(0.10, 1.98, -0.36), "Taxi": Vector3(0.6, -0.14, -5.2)}
 	for id: String in at:
 		(_nodes[id] as Node3D).position = at[id]
@@ -116,31 +140,36 @@ func _place_props() -> void:
 		_nodes["bag%d" % i] = _clone("Bolsa", Layout.PLATES[i], "", PI * (i % 2))
 		(_nodes["plate%d" % i] as Node3D).scale = Vector3(1.22, 1, 0.92)
 		(_nodes["bag%d" % i] as Node3D).scale = Vector3(1.22, 1, 0.92)
+	_nodes["bowl_pina"] = _clone("Bote", Layout.BOWLS["pina"])      # suelto: sale con el trompo
+	(_nodes["bowl_pina"] as Node3D).scale = Vector3.ONE * Layout.BOWL_SCALE
+	var bowls: Array[Transform3D] = []
 	for b: String in Layout.BOWLS:
-		_nodes["bowl_" + b] = _clone("Bote", Layout.BOWLS[b])
-		(_nodes["bowl_" + b] as Node3D).scale = Vector3.ONE * Layout.BOWL_SCALE
+		if b != "pina":
+			bowls.append(Transform3D(Basis.from_scale(Vector3.ONE * Layout.BOWL_SCALE), Layout.BOWLS[b]))
 	for e: String in Layout.EXTRAS:
-		_clone("Bote", Layout.EXTRAS[e])
+		bowls.append(Transform3D(Basis.IDENTITY, Layout.EXTRAS[e]))
+	_bunch("Bote", bowls)
 	for pair: Array in [["salsa_verde", Color(0.21, 0.30, 0.035)], ["salsa_roja", Color(0.42, 0.055, 0.018)], ["salsa_arbol", Color(0.50, 0.12, 0.012)]]:
 		var s := _clone("SalseraContenido", Layout.EXTRAS[pair[0]] + Vector3(0, 0.05, 0))
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		s.material_override = _tinted("M_salsa", pair[1])
 	for x: String in Layout.DRINKS:
 		var glass := ShaderMaterial.new()
 		glass.shader = preload("res://shaders/refresco.gdshader")
 		glass.set_shader_parameter("tinte", DRINK_TINT[x])
-		for i in 2:
-			var b := _clone("Refresco", Layout.DRINKS[x] + Vector3(0.035 * i, 0, -0.075 * i))
-			b.material_override = glass
-			_nodes["%s_%d" % [x, i]] = b
+		var pair := _bunch("Refresco", [Transform3D(Basis.IDENTITY, Layout.DRINKS[x]), Transform3D(Basis.IDENTITY, Layout.DRINKS[x] + Vector3(0.035, 0, -0.075))])
+		pair.material_override = glass
+		_nodes[x] = pair
 		_glass[x] = glass
 	for i in 3:
 		_nodes["bottle%d" % i] = _clone("Refresco", Layout.PLATES[i])
 		(_nodes["bottle%d" % i] as Node3D).visible = false
 	_s["Tortilla"] = Swarm.create(_mesh("Tortilla"), 84, MaterialLib.get_mat("M_tortilla"), false)
 	add_child(_s["Tortilla"])
+	_old_machete = _mesh("Machete")
 	(_nodes["Machete"] as Node3D).position = Layout.BLOCK + Vector3(-0.02, 0.128, 0.19)
 	(_nodes["Lona"] as Node3D).visible = true
-	for id: String in ["Trompo", "Lona", "Plastico", "Fachada", "Asfalto", "Banqueta", "Cortinas", "PosteCables", "Ventanas"]:
+	for id: String in ["Trompo", "QuemadorTrompo", "Lona", "Plastico", "Fachada", "Asfalto", "Banqueta", "Cortinas", "PosteCables", "Ventanas"]:
 		if id not in ["Trompo"]:
 			(_nodes[id] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -201,13 +230,73 @@ func _sign(tex: String, size: Vector2, at: Vector3) -> MeshInstance3D:
 	add_child(mi)
 	return mi
 
+## Pone en el puesto todo lo que ya compró, con su nivel, y viste al taquero.
+func furnish(career: Career) -> void:
+	var levels := {}
+	for id: String in Db.upgrades:
+		levels[id] = career.level_of(id)
+	_gear.show_levels(levels)
+	_place_machete(levels["machete_carbono"])
+	_hire(levels["chalan"])
+	_own_place(levels["taqueria_nocturna"] > 0)
+	_clothes = career.look()
+	if _crew != null:
+		_crew.dress(_clothes)
+
+func _place_machete(level: int) -> void:
+	var m := _nodes["Machete"] as MeshInstance3D
+	var mesh: Mesh = Equipo.parts()["Machete%d" % level] if level > 0 else _old_machete
+	if m.mesh != mesh:
+		m.mesh = mesh
+		m.material_override = MaterialLib.get_mat("M_equipo") if level > 0 else null
+
+## El chalán se para en la esquina con su chiquihuite; ya que le sabe, trae mandil limpio y los refrescos.
+func _hire(level: int) -> void:
+	if level > 0 and _helper == null:
+		_helper = Person.create("taquero")
+		_helper.position = Equipo.CHALAN
+		_helper.rotation.y = Equipo.CHALAN_YAW
+		_helper.shave()
+		_helper._play("ayuda", 0.0, true)
+		add_child(_helper)
+		_helper.half(not _cine)
+	if _helper != null:
+		_helper.visible = level > 0
+		_helper.process_mode = Node.PROCESS_MODE_INHERIT if level > 0 else Node.PROCESS_MODE_DISABLED
+		_helper.dress({"mandil": "mandil_cuadros" if level > 1 else "mandil_limpio", "camisa": "camisa_verde" if level > 1 else "camisa_blanca", "pantalon": "pantalon_mezclilla", "cabeza": "cabeza_paliacate" if level > 1 else "cabeza_gorra"})
+
+## Local propio: piso de mosaico y el mostrador forrado de azulejo.
+func _own_place(on: bool) -> void:
+	if on and _floor == null:
+		var q := PlaneMesh.new()
+		q.size = Vector2(7.2, 4.55)
+		_floor = MeshInstance3D.new()
+		_floor.mesh = q
+		_floor.position = Vector3(0, 0.004, -0.50)
+		_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := MaterialLib.get_mat("M_piso") as StandardMaterial3D
+		m.uv1_scale = Vector3(9.0, 5.7, 1.0)
+		_floor.material_override = m
+		add_child(_floor)
+	if _floor != null:
+		_floor.visible = on
+	(_nodes["Cuerpo"] as MeshInstance3D).material_override = MaterialLib.get_mat("M_azulejo") if on else null
+
 ## Entra o sale el taquero. Con él en escena, el machete de la mesa lo trae en la mano.
 func show_crew(on: bool) -> void:
+	_cine = on
+	(_s["Tripa"] as Swarm).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for p in get_children():             # la sombra de la clientela solo se nota desde la calle
+		if p is Person and p != _helper:
+			p.shade(on)
+	if _helper != null:
+		_helper.half(not on)
 	if on and _crew == null:
 		_crew = Person.create("taquero")
 		_crew.position = Vector3(0.66, 0, 0.71)
 		_crew.rotation.y = PI
 		add_child(_crew)
+		_crew.dress(_clothes if not _clothes.is_empty() else Career.new().look())
 		_crew_light = SpotLight3D.new()
 		_crew_light.position = Vector3(0.1, 2.25, -0.75)
 		_crew_light.light_color = Color(1.0, 0.86, 0.68)
@@ -230,6 +319,11 @@ func show_crew(on: bool) -> void:
 		_crew_light.visible = on
 		_string_light.visible = on
 	(_nodes["Machete"] as Node3D).visible = not on
+
+## La toma que sigue: ¿sale el taquero?
+func film(with_crew: bool) -> void:
+	if _crew != null and _cine:
+		_crew.visible = with_crew
 
 func _warm_up_steam() -> void:
 	var quad := QuadMesh.new()
@@ -284,17 +378,18 @@ func _stations() -> void:
 		(_nodes[id] as Node3D).visible = steam
 	(_nodes["fx_steam"] as Node3D).visible = steam and _shine
 	for x: String in Layout.DRINKS:
-		for i in 2:
-			(_nodes["%s_%d" % [x, i]] as Node3D).visible = shift == null or shift.level["refrescos"]
+		(_nodes[x] as Node3D).visible = shift == null or shift.level["refrescos"]
 
 # --- Sincronía ---------------------------------------------------------------
 
 func bind(p_shift: Shift) -> void:
 	shift = p_shift
+	furnish(shift.career)
 	for n in get_children():         # también los que ya se iban
-		if n is Person and n != _crew:
+		if n is Person and n != _crew and n != _helper:
 			n.queue_free()
 	_seats.clear()
+	_line.clear()
 	shift.customer_arrived.connect(_on_arrived)
 	shift.customer_left.connect(_on_left)
 	for i in 3:
@@ -327,6 +422,7 @@ func _process(dt: float) -> void:
 	_t -= dt
 	if _t <= 0.0:
 		_t = REFRESH
+		_queue_people()
 		_refresh(k)
 	if held != null or drag_plate >= 0:
 		_t = 0.0        # lo que trae el dedo se dibuja a cuadro completo
@@ -635,7 +731,33 @@ func _lid(k: Kitchen, dt: float) -> void:
 
 # --- Clientes ------------------------------------------------------------------
 
+## La banda se junta: hasta dos se ven formados detrás; conforme hay lugar, pasan a la barra.
+func _queue_people() -> void:
+	var want := mini(LINE.size(), shift.rush_queue)
+	while _line.size() < want:
+		var p := Person.create(_someone(["godin", "taxista", "antrero", "vecina", "antrera"]))
+		add_child(p)
+		p.shade(_cine)
+		p.queue_up(LINE[_line.size()])
+		p.feel("apura")
+		_line.append(p)
+	while _line.size() > want:           # cerraste o se acabó la prisa: los que no pasaron se van
+		(_line.pop_back() as Person).walk_out(false)
+
+## Alguien de la lista que no esté ya en el puesto; si todos están, cualquiera.
+func _someone(pick: Array) -> String:
+	var used: Array = get_children().filter(func(q: Node) -> bool: return q is Person).map(func(q: Person) -> String: return q.who)
+	var free := pick.filter(func(w: String) -> bool: return w not in used)
+	return (free if not free.is_empty() else pick).pick_random()
+
 func _on_arrived(c: Customer) -> void:
+	if shift.is_rush() and not _line.is_empty() and c.archetype != "policia":
+		var next: Person = _line.pop_front()
+		next.step_up(_spot(c))
+		_seats[c] = next
+		for i in _line.size():
+			_line[i].step_up(LINE[i])
+		return
 	var used: Array = get_children().filter(func(q: Node) -> bool: return q is Person).map(func(q: Person) -> String: return q.who)
 	var pick: Array = Person.FOR_ARCH[c.archetype]
 	var free := pick.filter(func(w: String) -> bool: return w not in used)
@@ -643,6 +765,7 @@ func _on_arrived(c: Customer) -> void:
 		free = ["godin", "taxista", "antrero", "vecina", "antrera"].filter(func(w: String) -> bool: return w not in used)
 	var who := Person.create((free if not free.is_empty() else pick).pick_random())
 	add_child(who)
+	who.shade(_cine)
 	who.walk_in(_spot(c))
 	_seats[c] = who
 

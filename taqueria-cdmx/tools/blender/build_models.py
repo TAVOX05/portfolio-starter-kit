@@ -479,6 +479,174 @@ def build_calle():
     join(fr, "Estructura")
     export("calle")
 
+# ---------------------------------------------------------------- equipo: lo que se compra y se queda en el puesto
+def build_equipo():
+    """Cada pieza va ya en su lugar del puesto. El nombre dice desde qué nivel sale: «bocina_3» del 3 en adelante,
+    «bocina_1_2» solo del 1 al 2. Todas comparten textura (equipo.png); el color de vértice trae rugosidad, metal,
+    luz propia y si parpadea. view/equipo.gd las junta en una sola malla."""
+    reset(); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from equipo_atlas import REG, W, H
+    V = Vector; done = {}
+    def look(o, reg, rough=.7, metal=0.0, glow=0.0, blink=1.0, uv=False):
+        """`uv`: respeta la UV que ya trae (0 a 1); si no, proyecta por la cara y cabe completa en su muestra."""
+        me = o.data; c = me.color_attributes.new("Color", "FLOAT_COLOR", "CORNER"); l = me.uv_layers.get("UVMap") or me.uv_layers.new(name="UVMap"); c = me.color_attributes["Color"]; x0, y0, x1, y1 = REG[reg]; m = 3
+        co = [v.co for v in me.vertices]; lo = [min(q[i] for q in co) for i in range(3)]; big = max(max(q[i] for q in co) - lo[i] for i in range(3)) or 1
+        for p in me.polygons:
+            ax = max(range(3), key=lambda i: abs(p.normal[i]))
+            for li in p.loop_indices:
+                if uv: a, b = l.data[li].uv
+                else: q = me.vertices[me.loops[li].vertex_index].co; a, b = [((q[i] - lo[i]) / big) for i in ((1, 2), (0, 2), (0, 1))[ax]]
+                a, b = min(1, max(0, a)), min(1, max(0, b)); l.data[li].uv = ((x0 + m + a * (x1 - x0 - 2 * m)) / W, 1 - (y1 - m - b * (y1 - y0 - 2 * m)) / H); c.data[li].color = (rough, metal, glow, blink)
+        return o
+    def place(o, at, yaw=0.0, tilt=0.0, s=1.0):   # tilt: se recuesta hacia atrás
+        o.data.transform(Matrix.Translation(V(at)) @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Rotation(-tilt, 4, 'X') @ Matrix.Scale(s, 4)); return o
+    def group(name, objs): o = join(objs, name); o.data.materials.clear(); o.data.materials.append(mat("M_equipo")); done[name] = o
+    def card(w, h, reg, glow=.3, both=True, thick=.004, bend=0.0, rough=.85, n=6):
+        """Letrero parado sobre z = 0 que mira a -y; por atrás dice lo mismo."""
+        out = []
+        for side in ((1, -1) if both else (1,)):
+            bm = bmesh.new(); uvl = bm.loops.layers.uv.new("UVMap"); col = []
+            for i in range(n + 1): t = i / n; x = (t - .5) * w * side; y = bend * (1 - (2 * t - 1) ** 2) - side * thick / 2; col.append([bm.verts.new((x, y, z)) for z in (0, h)])
+            for i in range(n):
+                f = bm.faces.new((col[i][0], col[i + 1][0], col[i + 1][1], col[i][1]))
+                for lp, q in zip(f.loops, ((i / n, 0), ((i + 1) / n, 0), ((i + 1) / n, 1), (i / n, 1))): lp[uvl].uv = q
+            out.append(look(obj("card", bm, "M_equipo"), reg, rough, 0, glow, uv=True))
+        return out
+    def ball(r, at, reg, rough=.4, seg=12, rings=8, squash=1.0, glow=0.0, blink=1.0, metal=0.0):
+        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=r); bmesh.ops.scale(bm, vec=(1, 1, squash), verts=bm.verts)
+        bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(random.uniform(0, 6), 3, V((random.uniform(-1, 1), random.uniform(-1, 1), .4)).normalized()), verts=bm.verts); return look(obj("b", bm, "M_equipo", loc=(0, 0, 0)), reg, rough, metal, glow, blink) if at is None else place(look(obj("b", bm, "M_equipo"), reg, rough, metal, glow, blink), at)
+    def bx(size, at, reg, rough=.7, metal=0.0, glow=0.0, blink=1.0, bevel=.003, uv=False): return place(look(box("x", size, "M_equipo", bevel=bevel, seg=1), reg, rough, metal, glow, blink, uv), at)
+    def turned(prof, reg, rough, metal=0.0, seg=28, glow=0.0, blink=1.0, uv=False): return look(lathe("t", prof, "M_equipo", seg, None, cap=False), reg, rough, metal, glow, blink, uv)
+    def rod(pts, r, reg, rough=.6, metal=0.0, seg=8, glow=0.0, blink=1.0, rfun=None, closed=False): return look(tube("r", pts, r, "M_equipo", seg, rfun=rfun, closed=closed), reg, rough, metal, glow, blink)
+    face = lambda x, y: math.atan2(x, 1.0 + y) * -1     # para que mire al taquero, que está en (0, -1)
+
+    # --- cartulina: cada nivel agrega un letrero
+    at = V((-1.80, .82, .70)); yw = face(at.x, at.y); parts = [place(o, at, yw, .06) for o in card(.40, .374, "cartulina", .42, bend=.012)]
+    parts += [place(rod([(x, .034, -.69), (x * .8, .034, .34)], .012, "palo"), at, yw) for x in (-.13, .13)]; group("cartulina_1", parts)
+    parts = [place(o, (.06, .90, 1.075), 0, .22) for o in card(.36, .18, "pasele", .42)]; group("cartulina_2_4", parts)
+    n = 25; parts = [rod([(-1.43 + 2.86 * i / 48, .668, 1.044 - .012 * abs(math.sin(i / 48 * math.pi * 5))) for i in range(49)], .003, "blanco", seg=5)]
+    for i in range(n):
+        x = -1.36 + 2.72 * i / (n - 1); z = 1.044 - .012 * abs(math.sin((x + 1.43) / 2.86 * math.pi * 5)); w, h = .096, .098; bm = bmesh.new(); uvl = bm.loops.layers.uv.new("UVMap"); y = .664
+        q = [(x - w / 2, y, z), (x - w / 2, y, z - h * .68), (x, y - .004, z - h), (x + w / 2, y, z - h * .68), (x + w / 2, y, z)]; f = bm.faces.new([bm.verts.new(p) for p in q])
+        for lp, a in zip(f.loops, ((0, 1), (0, .32), (.5, 0), (1, .32), (1, 1))): lp[uvl].uv = a
+        parts.append(look(obj("p", bm, "M_equipo"), "banderin%d" % (i % 6), .85, 0, .40, uv=True))
+    group("cartulina_3", parts)
+    at = V((-1.80, .82, .70)); parts = []; per = [(-.215 + .43 * i / 7, .386 * k + (.008 if k else -.018)) for k in (0, 1) for i in range(8)] + [(s * .215, .386 * i / 6) for s in (-1, 1) for i in range(1, 6)]
+    for i, (x, z) in enumerate(per): parts.append(place(place(ball(.017, None, "blanco", .4, 6, 5, 1.1, .95, .30 if (i % 2) else .55), (x, -.014, z)), at, yw, .06))
+    group("cartulina_4", parts)
+    parts = [place(o, (.06, .895, 1.083), 0, .16) for o in card(.40, .2125, "neon", 1.0, False, .034, rough=.3)] + [place(bx((.43, .026, .24), (0, .0, .106), "negro", .35), (.06, .895, 1.083), 0, .16)]
+    parts += [place(o, (.06, .895, 1.083), math.pi, -.16) for o in card(.40, .2125, "neon", 1.0, False, .034, rough=.3)] + [bx((.05, .06, .012), (.06 + s * .12, .895, 1.08), "negro", .4) for s in (-1, 1)]; group("cartulina_5", parts)
+
+    # --- mayoreo: el huacal del mostrador se va llenando
+    C = V((-1.262, -.040, .95)); cy = -.05; parts = []; L, B_, HH = .270, .250, .115
+    for sx in (-1, 1):
+        for sy in (-1, 1): parts.append(bx((.020, .020, HH + .02), (sx * (L / 2 - .012), sy * (B_ / 2 - .012), HH / 2 + .01), "tabla", .85))
+    for k in range(3):
+        z = .020 + k * .040
+        for s in (-1, 1): parts += [bx((L, .006, .030), (0, s * B_ / 2, z), "tabla", .85, bevel=.001), bx((.006, B_, .030), (s * L / 2, 0, z), "tabla", .85, bevel=.001)]
+    parts.append(bx((L - .01, B_ - .01, .006), (0, 0, .006), "tabla", .9))
+    rnd = random.Random(4); limes = []
+    for i in range(24): a, r = i * 2.4, math.sqrt((i + .5) / 24); limes.append(ball(.0235, (math.cos(a) * r * .105, math.sin(a) * r * .095, .086 + .030 * (1 - r) + rnd.uniform(-.004, .006)), "limon", .35, 8, 6, .90))
+    group("mayoreo_1", [place(o, C, cy) for o in parts + limes])
+    cebs = []
+    for i, (x, y, z) in enumerate(((.070, .062, .135), (.082, -.015, .132), (.020, .050, .150), (.045, .010, .172), (.092, .030, .168))): cebs += [place(turned([(.0001, -.030), (.020, -.027), (.036, -.008), (.036, .008), (.022, .026), (.007, .036), (.004, .050), (.0001, .051)], "morada" if i % 2 else "cebolla", .28, seg=16), (x, y, z), i, rnd.uniform(-.7, .7))]
+    group("mayoreo_2", [place(o, C, cy) for o in cebs])
+    cil = []                                          # manojo de cilantro amarrado
+    for i in range(20): a = i * 2.4; r = .030 * math.sqrt(i / 20); cil.append(rod([(-.075 + r * math.cos(a) * .4, .060 + r * math.sin(a) * .4, .08), (-.075 + r * math.cos(a) * .5, .062 + r * math.sin(a) * .5, .15), (-.075 + r * math.cos(a) * 1.8, .064 + r * math.sin(a) * 1.8, .205)], .0022, "limon", .6, seg=4))
+    bm = bmesh.new(); 
+    for i in range(330):
+        a, r = i * 2.39996, .066 * math.sqrt(((i * 37) % 330) / 330); c = V((-.075 + r * math.cos(a), .064 + r * math.sin(a), .235 - 8.0 * r * r + rnd.uniform(-.030, .012))); u = V((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-.2, .8))).normalized(); w = u.cross(V((rnd.uniform(-1, 1), rnd.uniform(-1, 1), 1))).normalized(); k = rnd.uniform(.009, .015)
+        bm.faces.new([bm.verts.new(c + p) for p in (-u * k * .8, w * k * .7, u * k, -w * k * .7)])
+    cil.append(look(obj("hojas", bm, "M_equipo", False), "cilantro", .55)); cil.append(rod([(-.075 + .017 * math.cos(a), .061 + .017 * math.sin(a), .135) for a in [k * .5236 for k in range(12)]], .004, "rojo", closed=True)); group("mayoreo_3", [place(o, C, cy) for o in cil])
+    jit = []
+    for i, (x, y, z) in enumerate(((-.070, -.070, .130), (-.020, -.078, .134), (.030, -.074, .134), (-.045, -.035, .156), (.005, -.038, .162), (-.018, -.066, .180))): jit += [ball(.031, (x, y, z), "jitomate", .22, 14, 9, .84), place(rod([(0, 0, .024), (.003, 0, .036)], .003, "hoja", seg=5), (x, y, z), 0, rnd.uniform(-.6, .6))]
+    for i in range(9): a = -.5 + .22 * i; jit.append(place(rod([(0, 0, 0), (.020, .003, .006), (.044, .004, .008), (.066, .000, .002), (.080, -.006, -.006)], .0085, "chile", .22, seg=8, rfun=lambda t: (1 - .82 * t) * (.55 + 1.2 * min(t, .35))), (.060 + .009 * (i % 4), -.085 + .010 * i, .128 + .006 * (i % 3)), a)); 
+    group("mayoreo_4", [place(o, C, cy) for o in jit])
+    def pin(v, a, r, z): return v + V((v.x, v.y, 0)) * .05 * math.sin(a * 8 + z * 70) * math.sin(a * 8 - z * 70)
+    pi = [look(lathe("pina", [(.012, 0), (.040, .006), (.056, .035), (.060, .075), (.056, .115), (.040, .142), (.012, .150)], "M_equipo", 28, None, warp=pin, cap=False), "pina", .5, uv=True)]
+    for i in range(22): a = i * 2.4; k = .2 + .8 * i / 22; L_ = .095 - .035 * i / 22; pi.append(rod([(math.cos(a) * k * L_ * t * (.6 + .7 * t), math.sin(a) * k * L_ * t * (.6 + .7 * t), .145 + L_ * t * (1.1 - .45 * k * t)) for t in [j / 5 for j in range(6)]], .0075, "hoja", .5, seg=5, rfun=lambda t: (1 - t) ** .7 + .04))
+    group("mayoreo_5", [place(place(o, (.0, .098, .115), .4, -.10), C, cy) for o in pi])
+
+    # --- bote de propinas: cada nivel es más grande y va más lleno
+    J = V((1.185, .80, 1.075))
+    for lv in range(1, 6):
+        s = (.86, .95, 1.04, 1.13, 1.22)[lv - 1]; r, h = .066, .185; fill = (.040, .070, .105, .140, .178)[lv - 1]; parts = [turned([(r + .0016, .052), (r + .0016, .118)], "calcas", .45, seg=24, glow=.16, uv=True), turned([(.0001, .002), (r - .003, .002), (r - .003, fill - .006), (.0001, fill - .003)], "oro", .35, .75, 24)]
+        rnd = random.Random(lv)
+        for i in range(14 + 3 * lv): a, q = i * 2.4, (r - .015) * math.sqrt(((i * 7) % 13 + .5) / 13); parts.append(place(turned([(.0001, -.0012), (.0145, -.0012), (.0145, .0012), (.0001, .0012)], ("moneda", "cromo")[i % 3 == 0], .28, .9, 9), (q * math.cos(a), q * math.sin(a), fill + rnd.uniform(-.004, .006)), rnd.uniform(0, 6), rnd.uniform(-.6, .6)))
+        for i in range(lv - 1 if lv < 5 else 6):       # billetes doblados que se asoman
+            a = i * 2.1 + .4; b = card(.052, .105, "billete", .10, True, .001, .010); parts += [place(o, (.026 * math.cos(a), .022 * math.sin(a), max(fill - .02, .095 + .012 * (i % 3))), a, .22 * (1 if i % 2 else -1)) for o in b]
+        if lv == 5: parts += [place(turned([(.0001, 0), (.030, 0), (.030, .008), (.010, .012), (.008, .030), (.026, .040), (.034, .072), (.030, .074), (.0001, .050)], "oro", .18, 1.0, 24, .10), (0, 0, h + .050))]
+        parts += [turned([(r + .004, h - .010), (r + .006, h - .004), (r + .004, h + .002), (r - .002, h), (r - .002, h - .010)], "cromo", .25, .9, 24)]
+        group(f"bote_grande_{lv}_{lv}", [place(o, J, -.55, 0, s) for o in parts])
+        g = lathe("g", [(r, 0), (r, h)], "M_vitrina", 24, cap=False); place(g, J, 0, 0, s); g.name = g.data.name = f"bote_grande_{lv}_{lv}_vidrio"; done[g.name] = g
+
+    # --- bocina: monitor de piso sobre el mostrador, recostado hacia el taquero
+    def cone(r, at, ring=0.0, blink=.12):
+        bm = bmesh.new(); uvl = bm.loops.layers.uv.new("UVMap"); n = 20; rows = []
+        for k, (q, d) in enumerate(((1, 0), (.72, .004), (.30, .024), (.16, .014), (0, .008))): rows.append([bm.verts.new((q * r * math.cos(2 * math.pi * i / n), d * r / .06, q * r * math.sin(2 * math.pi * i / n))) for i in range(n)] if q else [bm.verts.new((0, d * r / .06, 0))]); 
+        for A, B2 in zip(rows, rows[1:]):
+            for i in range(n):
+                j = (i + 1) % n; f = bm.faces.new((A[i], A[j], B2[j], B2[i]) if len(B2) > 1 else (A[i], A[j], B2[0]))
+                for lp in f.loops: lp[uvl].uv = (.5 + lp.vert.co.x / r * .5, .5 + lp.vert.co.z / r * .5)
+        out = [place(look(obj("c", bm, "M_equipo"), "cono", .5, 0, .05, uv=True), at)]
+        if ring: out.append(place(rod([(r * 1.07 * math.cos(a), -.002, r * 1.07 * math.sin(a)) for a in [2 * math.pi * k / 24 for k in range(24)]], .0052, "led", glow=ring, blink=blink, closed=True, seg=5), at))
+        return out
+    P = V((1.185, -.030, .952)); yw = face(P.x, P.y) * .55
+    for lv in range(1, 6):
+        w, h, d = ((.150, .125, .11), (.240, .130, .12), (.255, .145, .12), (.262, .150, .12), (.262, .150, .12))[lv - 1]; parts = [bx((w, d, h), (0, d / 2, h / 2), "negro", .55, bevel=.010), bx((w - .016, .004, h - .016), (0, -.0015, h / 2), "rejilla", .6)]
+        if lv == 1: parts += cone(.048, (0, -.006, h * .48)) + [bx((.05, .004, .007), (0, -.004, h - .015), "led", .4, 0, .8, .85)]
+        else:
+            r = .048 if lv == 2 else .050; z = h * .46 if lv == 2 else h * .56
+            for sx in (-1, 1): parts += cone(r, (sx * (w * .25), -.006, z), 1.0, .12 if lv < 4 else (.12 if sx < 0 else .20))
+        if lv >= 3: parts += [place(o, (0, -.0045, .008)) for o in card(w * .92, .034, "sonido", .55, False)]
+        if lv >= 4:
+            for i in range(5 if lv == 5 else 9): i += 4 if lv == 5 else 0; hh = (.020, .034, .046, .036, .052, .038, .048, .030, .018)[i]; parts.append(bx((.020, .014, hh), ((i - 4) * .026, .028, h + hh / 2), ("led", "oro", "rojo")[i % 3], .4, 0, 1.0, (.10, .20, .15)[i % 3], .001))
+        if lv == 5:
+            parts += [ball(.052, (-.070, .080, h + .075), "cromo", .12, 20, 12, glow=.10, metal=1.0), rod([(-.070, .080, h), (-.070, .080, h + .03)], .010, "cromo", .2, 1.0)] + [bx((.013, .013, .013), (-.070 + .055 * math.cos(a) * math.cos(b), .080 + .055 * math.sin(a) * math.cos(b), h + .075 + .055 * math.sin(b)), ("led", "rojo", "oro", "azul")[(i + j) % 4], .3, 0, 1.0, (.10, .15, .20)[(i + j) % 3], .001) for i, a in enumerate([k * .785 for k in range(8)]) for j, b in enumerate((-.1, .5, 1.0))]
+        group(f"bocina_{lv}_{lv}", [place(o, P, yw, .42) for o in parts])
+    tw = []                                          # y desde el 3, la torre en la banqueta
+    for k, (w, h, z) in enumerate(((.62, .74, .0), (.62, .62, .75))):
+        o = [bx((w, .46, h), (0, .23, z + h / 2), "negro", .6, bevel=.014), bx((w - .04, .004, h - .04), (0, -.001, z + h / 2), "rejilla", .6)] + (cone(.235, (0, -.008, z + h * .5), .9, .12) if k == 0 else [q for sx in (-1, 1) for q in cone(.115, (sx * .145, -.008, z + h * .34), .9, .20)] + [place(c, (0, -.010, z + h - .16)) for c in card(.54, .10, "sonido", .7, False)])
+        tw += o
+    group("bocina_3", [place(o, (2.35, 1.72, 0), math.pi * .80) for o in tw])
+
+    # --- tanques de respaldo
+    for lv, (at, c) in enumerate((((1.590, .42, .06), "azul"), ((1.845, .37, .06), "verde")), 1):
+        group(f"tanque_respaldo_{lv}", [place(turned([(.112, -.06), (.120, -.04), (.122, .09), (.122, .62), (.106, .68), (.062, .71), (.05, .72)], c, .35, .1, 32, .06), at), place(turned([(.05, .72), (.05, .74), (.084, .752), (.088, .83), (.082, .834), (.078, .76), (.0001, .745)], "cromo", .4, .6, 28), at), place(rod([(0, 0, .74), (0, 0, .80)], .016, "oro", .3, .9), at), place(bx((.06, .012, .018), (0, 0, .805), "rojo", .4, glow=.15), at)])
+
+    # --- permiso en su marco, parado en la barra
+    at = V((-.645, .905, 1.078)); parts = [place(o, at, 0, .20) for o in card(.262, .196, "permiso", .30, False, .010, rough=.35)] + [place(bx((.274, .012, .208), (0, .008, .098), "tabla", .6), at, 0, .20)] + [bx((.10, .07, .010), (-.645, .915, 1.079), "tabla", .6)]; group("papeles_1", parts)
+
+    # --- focos LED: tira en la orilla de la barra y dos tubos bajo la lona
+    parts = [bx((2.84, .010, .012), (0, .678, 1.054), "led", .3, 0, 1.0, bevel=.001)] + [bx((.95, .035, .022), (s * .72, .50, 2.17), "led", .3, 0, 1.0, bevel=.004) for s in (-1, 1)] + [bx((1.0, .06, .02), (s * .72, .50, 2.19), "blanco", .5) for s in (-1, 1)]; group("focos_led_1", parts)
+
+    # --- doble bola: domo pulido con su segunda bola; en el 2, de cobre
+    O = V((-.12, .30, .95 + .0025))
+    for lv, (c, ro) in enumerate((("cromo", .16), ("cobre", .20)), 1):
+        dome = turned([(.186, .024), (.171, .046), (.151, .074), (.119, .100), (.081, .117), (.040, .126), (.0001, .129)], c, ro, 1.0, 56, .03); top = turned([(.030, .120), (.044, .130), (.058, .152), (.060, .176), (.048, .200), (.026, .214), (.0001, .218)], c, ro, 1.0, 36, .03)
+        rim = turned([(.406, .001), (.417, .055), (.423, .078), (.400, .085), (.380, .074)], c, ro, 1.0, 72, .02); group(f"doble_bola_{lv}_{lv}", [place(o, O) for o in (dome, top, rim)])
+
+    # --- machetes (van en la mano, no en el puesto: la vista los cambia por el de siempre)
+    for lv, (cb, cm, k) in enumerate((("negro", "rojo", 1.12), ("cromo", "oro", 1.24)), 1):
+        outline = [(0, 0), (.005, .075), (.05, .090), (.20, .096), (.240, .082), (.250, .045), (.240, .002)]; bm = bmesh.new(); f = [bm.verts.new((x, -.0022, z)) for x, z in outline]; b = [bm.verts.new((x, .0022, z)) for x, z in outline]; bm.faces.new(f); bm.faces.new(list(reversed(b)))
+        for i in range(7): bm.faces.new((f[i], b[i], b[(i + 1) % 7], f[(i + 1) % 7]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); parts = [look(obj("h", bm, "M_equipo", False), cb, .30, .85, .04), bx((.236, .0056, .016), (.121, 0, .011), "cromo", .12, 1.0, .06, bevel=.0005), rod([(-.0, 0, .055), (-.03, 0, .055), (-.07, 0, .052), (-.115, 0, .050), (-.13, 0, .049)], .0155, cm, .35, .1 if lv == 1 else .7, 14, .10, rfun=lambda t: .8 + .35 * math.sin(t * math.pi))]
+        parts += [bx((.012, .036, .036), (-.004, 0, .054), "oro", .25, .9)] + ([bx((.10, .0052, .012), (.125, 0, .062), "oro", .25, .9, .10, bevel=.0005)] if lv == 2 else []); group(f"Machete{lv}", [place(o, (0, 0, 0), 0, 0, k) for o in parts])
+
+    # --- el chiquihuite que carga el chalán (él lo pone la vista en CHALAN)
+    parts = [turned([(.0001, 0), (.092, 0), (.118, .040), (.128, .092), (.134, .100), (.122, .096), (.110, .040), (.0001, .008)], "palma", .85, 0, 28, .08), turned([(.120, .082), (.146, .096), (.150, .070)], "rojo", .85, 0, 28, .06)] + [place(turned([(.0001, 0), (.074, 0), (.074, .005), (.0001, .005)], "tortilla", .85, 0, 22, .08), (.006 * math.sin(i * 2), .006 * math.cos(i * 2), .040 + i * .0065)) for i in range(11)]; group("chiquihuite", parts)
+    group("chiquihuite_refrescos", [place(turned([(.026, 0), (.030, .004), (.030, .05), (.027, .085), (.030, .115), (.026, .145), (.014, .185), (.0145, .224), (.0001, .225)], c, .10, 0, 18, .12), (x, y, .050)) for c, x, y in (("rojo", -.060, .040), ("limon", .062, .036), ("oro", .004, .070))])
+
+    # --- lo que da sombra: la envolvente de cada pieza, con un puñado de triángulos
+    for name in [n for n in done if n.split("_")[0] in ("mayoreo", "bote", "bocina", "tanque", "papeles", "chiquihuite") or n in ("cartulina_1", "cartulina_2_4", "cartulina_5")]:
+        if name.endswith("vidrio"): continue
+        bm = bmesh.new(); bm.from_mesh(done[name].data); r = bmesh.ops.convex_hull(bm, input=bm.verts, use_existing_faces=False); keep = {f for f in r["geom"] if isinstance(f, bmesh.types.BMFace)}
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f not in keep], context="FACES"); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS"); bmesh.ops.dissolve_limit(bm, angle_limit=.5, verts=bm.verts, edges=bm.edges); bmesh.ops.triangulate(bm, faces=bm.faces)
+        o = obj(name + "_sombra", bm, "M_equipo", False); o.data.name = o.name
+
+    # --- local propio: anuncio de caja arriba de la lona
+    parts = [place(o, (0, 1.47, 2.44), math.pi) for o in card(2.05, .4324, "taqueria", 1.0, False, .16, rough=.4)] + [bx((2.13, .150, .50), (0, 1.47, 2.655), "rojo", .5, bevel=.012)] + [bx((.05, .05, .5), (s * .95, 1.42, 2.25), "metal", .4, .8) for s in (-1, 1)]; group("taqueria_nocturna_1", parts)
+    export("equipo")
+
 # Con nombres al final solo rehace esos: ... -- assets/models calle
-for part in sys.argv[sys.argv.index("--") + 2:] or ["puesto", "comida", "clientes", "calle"]:
+for part in sys.argv[sys.argv.index("--") + 2:] or ["puesto", "comida", "clientes", "calle", "equipo"]:
     globals()["build_" + part]()

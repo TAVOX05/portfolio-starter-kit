@@ -138,6 +138,8 @@ func bind(p_shift: Shift, p_view: PuestoView, p_touch: TouchInput) -> void:
 	shift.combo_changed.connect(_on_combo)
 	shift.party_changed.connect(_on_party)
 	shift.star_won.connect(_on_star)
+	shift.rush_started.connect(_on_rush)
+	shift.rush_ended.connect(_on_rush_over)
 	shift.fame_changed.connect(_on_fame)
 	shift.kitchen.judged.connect(_on_judged)
 	shift.kitchen.said.connect(show_hint)
@@ -341,6 +343,26 @@ func _on_party(on: bool) -> void:
 		juice.confetti(120)
 		Sfx.play("party", -1.0, 1.0)
 		Ajustes.buzz(120)
+
+# --- La banda --------------------------------------------------------------------
+
+func _on_rush(first: bool) -> void:
+	juice.rush = true
+	juice.shout("¡Ya está llegando toda la banda!", "Todo se cocina más rápido: apúrale y ganas más feria" if first else "¡Apúrale para ganar más feria!", Ui.NARANJA, 88, 2.6 if first else 1.9)
+	Sfx.play("banda", -2.0, 1.0)
+	Sfx.rush(true)
+	Ajustes.buzz(140)
+
+func _on_rush_over(ok: bool) -> void:
+	juice.rush = false
+	Sfx.rush(false)
+	if ok:
+		juice.shout("¡Despachaste a toda la banda!", "Bono de %s" % Ui.money(Shift.RUSH_BONUS * shift.rush_size), Ui.VERDE, 88, 1.7)
+		juice.confetti(90)
+		Sfx.play("star", -3.0, 1.1)
+		Ajustes.buzz(90)
+	else:
+		show_hint("Se desesperó la banda. Todavía te pagan los que quedaron.")
 
 func _on_star(n: int) -> void:
 	score.bump_star(n)

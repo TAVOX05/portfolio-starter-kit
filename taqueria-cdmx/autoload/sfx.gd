@@ -2,8 +2,8 @@ extends Node
 ## Audio diegético. La manteca es la interfaz: tres capas en loop cuyo volumen
 ## sale de la tanda que está más cerca de pasarse. En nivel 4+ es la única ayuda.
 
-const LOOPS := {"low": "sizzle_low_loop", "crisp": "sizzle_high_pitch_crisp", "burn": "sizzle_burn_loop", "calle": "calle_loop", "lluvia": "lluvia_loop"}
-const SHOTS := ["sizzle_drop", "sizzle_pull", "chop_0", "chop_1", "chop_2", "chop_3", "slice", "whoosh", "catch", "lid", "plastico", "bottle", "coin", "bill", "fail", "perfect", "cash", "tick", "combo", "star", "party"]
+const LOOPS := {"low": "sizzle_low_loop", "crisp": "sizzle_high_pitch_crisp", "burn": "sizzle_burn_loop", "calle": "calle_loop", "lluvia": "lluvia_loop", "gente": "gente_loop"}
+const SHOTS := ["sizzle_drop", "sizzle_pull", "chop_0", "chop_1", "chop_2", "chop_3", "slice", "whoosh", "catch", "lid", "plastico", "bottle", "coin", "bill", "fail", "perfect", "cash", "tick", "combo", "star", "party", "banda"]
 
 ## Canciones del autor del juego (data/canciones.json). `playlist` son las que ya son tuyas.
 var playlist: Array[String] = ["el_sazon_de_la_esquina", "noche_en_san_felipe"]
@@ -13,6 +13,7 @@ var music_on: bool:
 	get: return Ajustes.musica != "no"
 var _music := AudioStreamPlayer.new()
 var _song := "el_sazon_de_la_esquina"
+var _bag: Array[String] = []     ## las que faltan de sonar en esta vuelta, ya revueltas
 var _music_db := MUSIC_DB
 var _loops := {}
 var _streams := {}
@@ -22,6 +23,7 @@ var _next := 0
 func _ready() -> void:
 	Ajustes.changed.connect(_on_settings)
 	_heard = Ajustes.musica
+	_song = playlist.pick_random()
 	_music.process_mode = Node.PROCESS_MODE_ALWAYS      # en la pausa sigue sonando la bocina
 	add_child(_music)
 	_music.finished.connect(next_song)
@@ -65,8 +67,21 @@ func party(on: bool) -> void:
 	tw.tween_property(_music, "volume_db", MUSIC_DB + _trim() + (8.0 if on else 0.0), 0.4)
 	tw.tween_property(_music, "pitch_scale", 1.07 if on else 1.0, 0.4)
 
+## Con la banda encima la rola se acelera tantito y se oye el gentío.
+func rush(on: bool) -> void:
+	_crowd = 0.75 if on else 0.0
+	create_tween().tween_property(_music, "pitch_scale", 1.05 if on else 1.0, 0.8)
+
 func next_song() -> void:
-	music(_music_db, playlist[(playlist.find(_song) + 1) % playlist.size()])
+	music(_music_db, shuffled())
+
+## La que sigue, al azar: suenan todas las tuyas antes de que se repita una, y nunca la misma dos veces seguidas.
+func shuffled() -> String:
+	_bag = _bag.filter(func(x: String) -> bool: return x in playlist and x != _song)
+	if _bag.is_empty():
+		_bag = playlist.filter(func(x: String) -> bool: return x != _song)
+		_bag.shuffle()
+	return _bag.pop_back() if not _bag.is_empty() else _song
 
 func song_title() -> String:
 	return Db.songs[_song]["nombre"]
@@ -81,6 +96,7 @@ func set_music(on: bool) -> void:
 	Ajustes.put("musica", "normal" if on else "no")
 
 var _heard := "normal"
+var _crowd := 0.0                ## qué tan fuerte se oye el gentío
 
 func _on_settings() -> void:
 	if _heard != Ajustes.musica:
@@ -103,6 +119,7 @@ func play(id: String, db := -4.0, pitch := 0.0) -> void:
 	p.play()
 
 func stop_ambience() -> void:
+	_crowd = 0.0
 	for id: String in _loops:
 		(_loops[id] as AudioStreamPlayer).stop()
 
@@ -137,3 +154,4 @@ func update_kitchen(k: Kitchen, focus: MeatPiece) -> void:
 	_fade("burn", burn * 0.8)
 	_fade("calle", 0.35)
 	_fade("lluvia", 0.5 if k.wet else 0.0)
+	_fade("gente", _crowd)

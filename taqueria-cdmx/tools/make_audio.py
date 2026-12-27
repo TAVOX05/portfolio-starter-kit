@@ -71,3 +71,15 @@ save("party", .28 * horn + 1.1 * drum, .6)
 # Plástico de la carne al vapor: truenitos secos y muy juntos, con dos jalones.
 m = int(SR * .5); t = np.arange(m) / SR; pull = np.exp(-((t - .09) / .05) ** 2) + .8 * np.exp(-((t - .27) / .08) ** 2)
 save("plastico", (crackle(m, 900, 2600, 9500, .003) + .35 * band(m, 2500, 9000)) * pull, .45)
+# La banda: gentío que se junta (voces revueltas, sin palabras) y el anuncio, chiflido de arriero con dos golpes de tambora.
+def voice(m, f0, vow, seed):        # una voz: pulso glotal filtrado por dos formantes, con su cantadito
+    r = np.random.default_rng(seed); t = np.arange(m) / SR; f = f0 * (1 + .10 * np.interp(t, np.linspace(0, m / SR, 9), r.uniform(-1, 1, 9))); ph = 2 * np.pi * np.cumsum(f) / SR; x = np.zeros(m)
+    for h in range(1, 26): g = sum(a * np.exp(-((f0 * h - c) / w) ** 2) for c, w, a in vow) + .02; x += g * np.sin(h * ph) / h ** .35
+    syl = np.clip(np.sin(2 * np.pi * r.uniform(2.6, 4.4) * t + r.uniform(0, 6)) + r.uniform(-.1, .5), 0, 1) ** .7; return x * syl
+n = SR * 8; crowd = np.zeros(n); r = np.random.default_rng(11); V = (((700, 130, 1), (1150, 170, .6)), ((480, 110, 1), (1900, 220, .4)), ((420, 100, 1), (850, 130, .6)), ((550, 120, 1), (950, 150, .5)))
+for k in range(30): m = int(SR * r.uniform(.7, 2.0)); x = voice(m, r.choice((110, 128, 145, 190, 215, 240)) * r.uniform(.94, 1.08), V[k % 4], 100 + k) * np.sin(np.pi * np.arange(m) / m) ** .5; i = r.integers(0, n); crowd[(i + np.arange(m)) % n] += x / x.std() * r.uniform(.4, 1)
+save("gente_loop", crowd / crowd.std() + .35 * band(n, 250, 1400, -.4), .5)
+m = int(SR * 1.5); t = np.arange(m) / SR; w = np.zeros(m)
+for o, d, a, b in ((.0, .30, 1500, 2700), (.36, .55, 2750, 1500)): k = np.clip((t - o) / d, 0, 1); f = a + (b - a) * k ** 1.4; g = np.clip((t - o) / .03, 0, 1) * np.clip((o + d - t) / .06, 0, 1); w += g * np.sin(2 * np.pi * np.cumsum(f) / SR)
+hit = sum(np.sin(2 * np.pi * (96 - 34 * np.minimum(np.maximum(t - o, 0) * 6, 1)) * np.maximum(t - o, 0)) * np.exp(-np.maximum(t - o, 0) / .14) * (t > o) for o in (.02, .20, .92, 1.08, 1.20))
+save("banda", .55 * w + .06 * band(m, 1500, 4000) * (np.abs(w) > .05) + 1.0 * hit, .6)

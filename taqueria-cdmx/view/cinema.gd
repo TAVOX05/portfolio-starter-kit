@@ -16,6 +16,12 @@ const SHOTS := [
 	[8.0, Vector3(1.90, 1.55, -3.10), Vector3(2.30, 1.60, -2.75), Vector3(0.10, 1.38, -0.5), Vector3(0.20, 1.38, -0.4), 42.0, 2.7],
 ]
 
+## Las tomas en las que sale el taquero. En las demás está pegado a la cámara, fuera de cuadro:
+## la tarjeta gráfica lo dibujaría entero para nada.
+const WITH_CREW := [0, 1, 5]
+
+signal shot_changed(crew: bool)
+
 var shot := 0
 var _t := 0.0
 
@@ -33,6 +39,7 @@ func _ready() -> void:
 ## `at`: en qué punto de la toma arranca, de 0 a 1.
 func start(k := 0, at := 0.0) -> void:
 	shot = k
+	shot_changed.emit(shot in WITH_CREW)
 	_t = at * float(SHOTS[k][0])
 	make_current()
 	set_process(true)
@@ -48,6 +55,7 @@ func _process(dt: float) -> void:
 		_t = 0.0
 		shot = (shot + 1) % SHOTS.size()
 		s = SHOTS[shot]
+		shot_changed.emit(shot in WITH_CREW)
 	var k: float = _t / s[0]
 	# Pulso de mano: nadie filma una taquería en tripié.
 	var hand := Vector3(sin(_t * 0.9), sin(_t * 1.3 + 1.0), 0) * 0.004

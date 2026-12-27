@@ -1,0 +1,16 @@
+[
+  {"titulo": "Martes de albañiles", "tipo": "normal", "turno": "tarde"},
+  {"titulo": "Partido en el estadio", "tipo": "finde", "turno": "tarde"},
+  {"titulo": "Viernes de lluvia", "tipo": "normal", "turno": "antro"},
+  {"titulo": "Quincena en puente", "tipo": "quincena", "turno": "noche"},
+  {"titulo": "Miércoles de tianguis", "tipo": "normal", "turno": "tarde"},
+  {"titulo": "Sábado de barrio", "tipo": "finde", "turno": "noche"},
+  {"titulo": "Fiesta patronal", "tipo": "festivo", "turno": "manana"},
+  {"titulo": "Jueves de oficina", "tipo": "normal", "turno": "tarde"},
+  {"titulo": "Viernes de quincena", "tipo": "quincena", "turno": "noche"},
+  {"titulo": "Domingo de crudos", "tipo": "finde", "turno": "manana"},
+  {"titulo": "Noche del Grito", "tipo": "festivo", "turno": "antro"},
+  {"titulo": "Lunes de cruda", "tipo": "normal", "turno": "manana"},
+  {"titulo": "Sábado de antro", "tipo": "finde", "turno": "antro"},
+  {"titulo": "Día de Muertos", "tipo": "festivo", "turno": "noche"}
+]

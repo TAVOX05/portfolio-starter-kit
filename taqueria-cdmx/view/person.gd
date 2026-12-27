@@ -35,6 +35,9 @@ var _left := 0.0                 ## lo que le queda al gesto de ahorita
 var _leaving := false
 var _dir := 0.0                  ## por qué lado entra o sale
 
+var _cloth: Array[MeshInstance3D] = []
+var _wear := {}                  ## malla de ropa del taquero -> MeshInstance3D
+
 static func create(p_who: String) -> Person:
 	var p := Person.new()
 	p.who = p_who
@@ -43,11 +46,15 @@ static func create(p_who: String) -> Person:
 	p._anim = body.find_children("*", "AnimationPlayer", true, false)[0]
 	for n in body.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
+		if p_who == "taquero":
+			p._wear[String(mi.name)] = mi
 		for i in mi.mesh.get_surface_count():
 			mi.set_surface_override_material(i, MaterialLib.get_mat(mi.mesh.surface_get_material(i).resource_name))
 		# La sombra de la ropa basta: piel, pelo y taco no la echan. Y el detalle baja antes que en la comida.
-		if not String(mi.name).begins_with("Ropa"):
+		if not String(mi.name).get_slice("_", 0) in ["Ropa", "Camisa", "Pantalon", "Cabeza"]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			p._cloth.append(mi)
 		mi.lod_bias = LOD
 		if String(mi.name) == "Taco":
 			p._props["come"] = mi
@@ -57,6 +64,42 @@ static func create(p_who: String) -> Person:
 		p._anim.get_animation(a).loop_mode = Animation.LOOP_NONE if a in ONCE else Animation.LOOP_LINEAR
 	p._play("pica" if p_who == "taquero" else "espera", 0.0, true)
 	return p
+
+## Viste al taquero: `look` es pieza -> prenda de data/atuendos.json (Career.look()). Solo se carga lo que trae puesto.
+func dress(look: Dictionary) -> void:
+	var shirt: String = Db.outfits[look["camisa"]]["corte"]
+	var shoes: String = Db.outfits[look["pantalon"]]["corte"]
+	var on := {"Mandil": look["mandil"], "Camisa_" + shirt: look["camisa"], "Pantalon": look["pantalon"], "Cabeza_" + String(look["cabeza"]).trim_prefix("cabeza_"): look["cabeza"]}
+	for id: String in _wear:
+		var mi: MeshInstance3D = _wear[id]
+		if on.has(id) and on[id] != "mandil_nada":
+			mi.visible = true
+			mi.set_surface_override_material(0, MaterialLib.cloth(on[id], Db.outfits[on[id]]))
+		elif id.get_slice("_", 0) in ["Mandil", "Camisa", "Cabeza", "Zapatos"] or id.begins_with("Piel_"):
+			mi.visible = id in ["Zapatos_" + shoes, "Piel_" + shirt]
+
+## El chalán es más chavo: sin bigote ni machete. Y no echa sombra: es un extra.
+func shave() -> void:
+	for id: String in _wear:
+		_wear[id].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if id.to_lower().contains("bigote") or id == "Machete":
+			_wear[id].visible = false
+
+## En el probador: derecho y sin machete, para lucir la ropa.
+func pose() -> void:
+	_wear["Machete"].visible = false
+	_play("posa", 0.0)
+
+## Si su ropa echa sombra o no.
+func shade(on: bool) -> void:
+	for mi: MeshInstance3D in _cloth:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## Detrás del mostrador no se le ven las piernas: ni se dibujan.
+func half(on: bool) -> void:
+	for id: String in _wear:
+		if id == "Pantalon" or id.begins_with("Zapatos_"):
+			_wear[id].layers = 0 if on else 1
 
 func _ready() -> void:
 	set_process(who != "taquero")      # él no se mueve de su tronco
@@ -81,6 +124,21 @@ func walk_in(spot: Vector3) -> void:
 	_path.add_point(Vector3(spot.x + side * 0.42, 0, LANE_IN), Vector3(side * 0.3, 0, 0), Vector3(-side * 0.34, 0, 0))
 	_path.add_point(spot, Vector3(0, 0, -0.55), Vector3.ZERO)
 	_start_walk(_pace)
+
+## Se forma atrás, viendo a la barra, hasta que haya lugar.
+func queue_up(spot: Vector3) -> void:
+	var side := _side(spot.x)
+	_path.clear_points()
+	_path.add_point(Vector3(side * OFFSTAGE, 0, LANE_IN), Vector3.ZERO, Vector3(-side * 0.6, 0, 0))
+	_path.add_point(spot, Vector3(side * 0.5, 0, -0.18), Vector3.ZERO)
+	_start_walk(_pace * 1.15)
+
+## Ya le tocó: da el paso a su lugar en la barra.
+func step_up(spot: Vector3) -> void:
+	_path.clear_points()
+	_path.add_point(position, Vector3.ZERO, Vector3(0, 0, 0.18))
+	_path.add_point(spot, Vector3(0, 0, -0.35), Vector3.ZERO)
+	_start_walk(0.3)
 
 ## Se despide según cómo le fue, se da la vuelta y se va; al salir de cuadro desaparece.
 func walk_out(happy: bool) -> void:

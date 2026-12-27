@@ -1,0 +1,31 @@
+{
+  "mandil_mugroso":   {"pieza": "mandil", "nombre": "Mandil mugroso", "precio": 0, "estrellas": 0, "desc": "Con la grasa de mil turnos."},
+  "mandil_nada":      {"pieza": "mandil", "nombre": "Sin mandil", "precio": 0, "estrellas": 0, "desc": "Para lucir la camisa."},
+  "mandil_limpio":    {"pieza": "mandil", "nombre": "Mandil limpio", "precio": 80, "estrellas": 0, "desc": "Blanco, blanco. A ver cuánto dura."},
+  "mandil_cuadros":   {"pieza": "mandil", "nombre": "Mandil de cuadritos", "precio": 350, "estrellas": 0, "desc": "Como el mantel de la fonda."},
+  "mandil_paisa":     {"pieza": "mandil", "nombre": "Mandil «El Paisa»", "precio": 900, "estrellas": 5, "desc": "Rojo y con el trompo de la casa."},
+  "mandil_mezclilla": {"pieza": "mandil", "nombre": "Mandil de mezclilla", "precio": 2200, "estrellas": 12, "desc": "Grueso, con tirantes de cuero."},
+  "mandil_piel":      {"pieza": "mandil", "nombre": "Mandil de piel", "precio": 5500, "estrellas": 34, "mate": 0.5, "desc": "Negro, bordado a mano en oro."},
+
+  "camisa_percudida": {"pieza": "camisa", "corte": "playera", "nombre": "Playera percudida", "precio": 0, "estrellas": 0, "desc": "Ya fue blanca."},
+  "camisa_blanca":    {"pieza": "camisa", "corte": "playera", "nombre": "Playera limpia", "precio": 90, "estrellas": 0, "desc": "Recién salida del paquete."},
+  "camisa_verde":     {"pieza": "camisa", "corte": "playera", "nombre": "Playera mundialista", "precio": 400, "estrellas": 0, "desc": "Para los días de partido."},
+  "camisa_cuadros":   {"pieza": "camisa", "corte": "larga", "nombre": "Camisa de cuadros", "precio": 1100, "estrellas": 7, "desc": "De franela, bien norteña."},
+  "camisa_filipina":  {"pieza": "camisa", "corte": "larga", "nombre": "Filipina de chef", "precio": 2600, "estrellas": 15, "desc": "Doble botonadura: ya eres chef."},
+  "camisa_charra":    {"pieza": "camisa", "corte": "saco", "nombre": "Chaqueta charra", "precio": 7000, "estrellas": 42, "desc": "Negra, con grecas de oro y moño."},
+
+  "pantalon_gastado":   {"pieza": "pantalon", "corte": "tenis", "nombre": "Pantalón gastado", "precio": 0, "estrellas": 0, "desc": "Con parches y todo."},
+  "pantalon_mezclilla": {"pieza": "pantalon", "corte": "tenis", "nombre": "Pantalón de mezclilla", "precio": 120, "estrellas": 0, "desc": "Nuevecito y bien azul."},
+  "pantalon_caqui":     {"pieza": "pantalon", "corte": "vestir", "nombre": "Pantalón caqui", "precio": 450, "estrellas": 0, "desc": "De gabardina, planchado."},
+  "pantalon_vestir":    {"pieza": "pantalon", "corte": "vestir", "nombre": "Pantalón de vestir", "precio": 1200, "estrellas": 8, "desc": "Negro, con su raya bien marcada."},
+  "pantalon_chef":      {"pieza": "pantalon", "corte": "vestir", "nombre": "Pantalón de chef", "precio": 2400, "estrellas": 13, "desc": "De cuadritos, como en cocina grande."},
+  "pantalon_charro":    {"pieza": "pantalon", "corte": "vestir", "nombre": "Pantalón charro", "precio": 7500, "estrellas": 44, "desc": "Con botonadura de plata a los lados."},
+
+  "cabeza_nada":      {"pieza": "cabeza", "nombre": "Sin nada", "precio": 0, "estrellas": 0, "desc": "Al natural, con el pelo al aire."},
+  "cabeza_gorra":     {"pieza": "cabeza", "nombre": "Gorra roja", "precio": 150, "estrellas": 0, "desc": "La de toda la vida."},
+  "cabeza_paliacate": {"pieza": "cabeza", "nombre": "Paliacate", "precio": 300, "estrellas": 0, "desc": "Rojo y amarrado atrás."},
+  "cabeza_cofia":     {"pieza": "cabeza", "nombre": "Gorro de cocinero", "precio": 800, "estrellas": 4, "desc": "Alto y bien almidonado."},
+  "cabeza_palma":     {"pieza": "cabeza", "nombre": "Sombrero de palma", "precio": 1500, "estrellas": 10, "desc": "Fresco para el sol del tianguis."},
+  "cabeza_tejana":    {"pieza": "cabeza", "nombre": "Tejana negra", "precio": 4000, "estrellas": 28, "desc": "De fieltro fino, con toquilla."},
+  "cabeza_charro":    {"pieza": "cabeza", "nombre": "Sombrero charro", "precio": 9000, "estrellas": 50, "desc": "Bordado en oro. Ya eres leyenda."}
+}

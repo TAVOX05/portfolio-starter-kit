@@ -28,6 +28,7 @@ var tortilla_burn := 12.0       ## segundos en el comal hasta hacerse carbón (s
 var gentle := false             ## día 1: no te deja sacar carne cruda
 var strict := false             ## tutorial: solo te deja sacar en verde
 var wet := false                ## se mojó el puesto
+var hurry := 1.0                ## con la banda esperando todo se cuece más rápido, y nada se detiene solo
 var party := false              ## Fiesta: se cocina volando, nada se quema y pica de un golpe
 var tripa_goal := "bien_dorada" ## el término que piden; en la Fiesta ahí se detiene
 var pieces: Array[MeatPiece] = []
@@ -54,10 +55,10 @@ func tick(dt: float) -> void:
 	heat = move_toward(heat, target, dt * (0.05 if gas_on else 0.04))
 	if party:
 		heat = 1.0
-	var pace := PARTY_SPEED if party else 1.0
+	var pace := PARTY_SPEED if party else hurry
 	for p in pieces:
 		p.age += dt
-		p.cook = maxf(p.cook, minf(p.cook + dt * pace, _party_hold(p))) if party else p.cook + dt * heat
+		p.cook = maxf(p.cook, minf(p.cook + dt * pace, _party_hold(p))) if party else p.cook + dt * pace * heat
 	for pile in piles:
 		pile.tick(dt)
 	for t in comal:
@@ -65,7 +66,7 @@ func tick(dt: float) -> void:
 		if party or fx.has("chalan"):          # en la Fiesta nada se pasa, y el Chalán las cuida en su punto
 			t.t = minf(t.t + dt * pace, maxf(t.t, Punto.hold(tortilla_window())))
 		else:
-			t.t += dt * maxf(heat, 0.2)
+			t.t += dt * pace * maxf(heat, 0.2)
 		if before < tortilla_burn and t.t >= tortilla_burn:
 			tortilla_burnt.emit()              # ya fue: estorba en el comal hasta que la tires
 	for pl in plates:

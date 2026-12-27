@@ -69,6 +69,9 @@ func _init() -> void:
 	_cops()
 	_save()
 	_phones()
+	_band()
+	_closet()
+	_gear()
 	# La lista «Siguen» descuenta lo que ya está en el plato y avisa cuando toca entregar.
 	var q := Shift.new(_rich(6), Db.level(6), 2)
 	for i in 2:
@@ -540,6 +543,79 @@ func _carousel() -> void:
 			ok(false, "a %d de ancho no se nota que hay más (se asoma %.2f, separación %.0f)" % [wide, part, gap])
 			return
 	ok(Carousel.gap_for(1504.0, 5) == Carousel.GAP, "la tarjeta que sigue siempre se asoma, y si caben todas no se separan")
+
+## La banda: se junta la gente, todo se cocina más rápido y despacharla a tiempo paga.
+func _band() -> void:
+	ok(Db.rushes(Db.level(1)) == 0 and Practice.new(Career.new())._rushes.is_empty(), "ni el tutorial ni el primer día traen banda")
+	var by := {}
+	for day in range(2, 40):
+		var l := Db.level(day)
+		by[l.get("tipo", "normal")] = Db.rushes(l)
+		if Shift.new(_rich(day), l, day)._rushes.size() != Db.rushes(l):
+			ok(false, "el día %d no trae las que dice" % day)
+	ok(by.size() == 4 and by["normal"] == 1 and by["finde"] > by["normal"] and by["quincena"] > by["finde"] and by["festivo"] > by["finde"], "en fin de semana, quincena y festivo cae más seguido: %s" % str(by))
+	var s := Shift.new(_rich(6), Db.level(6), 3)
+	var seen := []
+	s.rush_started.connect(func(first: bool) -> void: seen.append(first))
+	s.rush_ended.connect(func(good: bool) -> void: seen.append(good))
+	s.spawn_customer()
+	s.start_rush()
+	ok(seen == [true] and s.is_rush() and s.kitchen.hurry > 1.2 and s.rush_pending() == s.rush_size and s.rush_size >= s.seats(), "se junta la gente y la lumbre va más rápido")
+	var slow := Shift.new(_rich(6), Db.level(6), 3).kitchen
+	var fast := Shift.new(_rich(6), Db.level(6), 3).kitchen
+	fast.hurry = s.kitchen.hurry
+	for k: Kitchen in [slow, fast]:
+		k.put_tortilla(false)
+		for _i in 20:
+			k.tick(0.1)
+	ok(is_equal_approx(fast.comal[0].t, slow.comal[0].t * fast.hurry), "el indicador corre lo mismo que la prisa")
+	var had := s.prizes
+	while s.is_rush():                   # se van sirviendo en cuanto llegan
+		s.customers.clear()
+		s.tick(0.1)
+	ok(seen == [true, true] and s.prizes == had + Shift.RUSH_BONUS * s.rush_size and s.kitchen.hurry == 1.0 and s.rushes == 1, "despachar a toda la banda da bono y todo vuelve a su paso")
+	s.start_rush()
+	ok(seen[2] == false, "la explicación larga solo sale la primera vez")
+	had = s.prizes
+	s.rush_left = 0.05
+	s.tick(0.1)
+	ok(not s.is_rush() and seen[-1] == false and s.prizes == had and s.kitchen.hurry == 1.0, "si se acaba el tiempo no hay bono, y ya")
+
+## La ropa del taquero: se empieza percudido y sin sombrero, se compra, se pone y se guarda.
+func _closet() -> void:
+	var c := Career.new()
+	ok(c.look() == {"mandil": "mandil_mugroso", "camisa": "camisa_percudida", "pantalon": "pantalon_gastado", "cabeza": "cabeza_nada"}, "empieza con el mandil mugroso y sin sombrero")
+	c.money = 500.0
+	ok(not c.can_buy_outfit("mandil_nada") and not c.buy_outfit("cabeza_charro"), "lo que ya es suyo no se compra y lo caro no se fía")
+	ok(c.buy_outfit("mandil_cuadros") and c.money == 150.0 and c.wearing("mandil") == "mandil_cuadros", "se compra y se estrena")
+	c.wear("mandil_mugroso")
+	c.wear("cabeza_charro")
+	ok(c.wearing("mandil") == "mandil_mugroso" and c.wearing("cabeza") == "cabeza_nada", "se puede volver a poner lo de antes, pero no lo ajeno")
+	var copy := Career.new()
+	copy.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
+	ok(copy.look() == c.look() and copy.owns("mandil_cuadros"), "la ropa se guarda")
+	for piece: String in Career.PIECES:
+		var last := -1.0
+		var n := 0
+		for id: String in Db.outfits:
+			var g: Dictionary = Db.outfits[id]
+			if g["pieza"] == piece:
+				n += 1
+				ok(float(g["precio"]) >= last and ResourceLoader.exists("res://assets/ui/ropa/%s.png" % id), "%s va en orden de precio y trae su foto" % id)
+				last = float(g["precio"])
+		ok(n >= 6 and last >= 5000.0, "de %s hay de lo más sencillo a lo más fino" % piece)
+
+## Cada nivel que se compra pone o cambia algo en el puesto, y cae dentro de lo que ve el taquero.
+func _gear() -> void:
+	var tall := {}
+	for id: String in Db.upgrades:
+		for n in range(1, Career.max_level(id) + 1):
+			if Equipo.pieces(id, n).is_empty():
+				tall[id] = n
+			elif Equipo.pieces(id, n) == Equipo.pieces(id, n - 1):
+				ok(false, "%s nivel %d no cambia nada en el puesto" % [id, n])
+	# Estas no traen pieza: son estaciones, gente o lo que trae en la mano; las pone puesto_view.
+	ok(tall.keys().all(func(id: String) -> bool: return id in ["hielera", "trompo", "tercer_plato", "tripa", "vaporera", "lengua", "machete_carbono", "chalan"]), "todo lo que se compra trae su pieza (%s)" % str(tall))
 
 ## Qué gráficos se le ofrecen a cada teléfono según su chip y su memoria.
 func _phones() -> void:

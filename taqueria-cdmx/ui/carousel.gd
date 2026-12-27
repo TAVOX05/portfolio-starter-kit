@@ -15,14 +15,16 @@ var at: int:                           ## por dónde va
 	get: return _scroll.scroll_horizontal
 	set(v): _scroll.scroll_horizontal = v
 var _edge := 0.0                       ## margen de la pantalla: la fila lo cruza, las tarjetas en reposo no
+var _left := 0.0                       ## lo mismo del lado izquierdo; 0 si ahí hay otra cosa
 var _scroll := ScrollContainer.new()
 var _over := Control.new()
 var _arrows := {}                      ## -1 y 1 -> botón
 var _slide: Tween
 var _t := 0.0
 
-func _init(edge: float) -> void:
+func _init(edge: float, whole := true) -> void:
 	_edge = edge
+	_left = edge if whole else 0.0
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
@@ -33,8 +35,9 @@ func _init(edge: float) -> void:
 	pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	pad.mouse_filter = Control.MOUSE_FILTER_PASS
 	for side: String in ["margin_left", "margin_right"]:
-		add_theme_constant_override(side, -int(edge))
-		pad.add_theme_constant_override(side, int(edge))
+		var m := int(_left if side == "margin_left" else edge)
+		add_theme_constant_override(side, -m)
+		pad.add_theme_constant_override(side, m)
 	pad.add_child(row)
 	_scroll.add_child(pad)
 	add_child(_scroll)
@@ -58,13 +61,13 @@ static func gap_for(room: float, cards: int) -> float:
 	return room / fit - CARD.x
 
 func _fit() -> void:
-	row.add_theme_constant_override("separation", roundi(gap_for(_scroll.size.x - _edge, row.get_child_count())))
+	row.add_theme_constant_override("separation", roundi(gap_for(_scroll.size.x - _left, row.get_child_count())))
 
 ## Cuántas tarjetas no se ven completas de ese lado.
 func hidden(side: int) -> int:
 	return row.get_children().filter(func(c: Control) -> bool:
-		var x := _edge + c.position.x - at
-		return x < _edge * 0.5 if side < 0 else x + c.size.x > _scroll.size.x - _edge * 0.5).size()
+		var x := _left + c.position.x - at
+		return x < _left * 0.5 - 1.0 if side < 0 else x + c.size.x > _scroll.size.x - _edge * 0.5).size()
 
 func _most() -> int:
 	var bar := _scroll.get_h_scroll_bar()
@@ -73,7 +76,7 @@ func _most() -> int:
 ## Una pantalla menos una tarjeta: la que ya viste queda a la vista y no te pierdes.
 func turn(side: int) -> void:
 	var step := CARD.x + row.get_theme_constant("separation")
-	var page := maxi(1, int((_scroll.size.x - _edge) / step) - 1)
+	var page := maxi(1, int((_scroll.size.x - _left) / step) - 1)
 	var to := clampi(roundi((roundf(at / step) + side * page) * step), 0, _most())
 	_stop()
 	_slide = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -109,7 +112,7 @@ func _process(dt: float) -> void:
 		var n := hidden(side) if _most() > 0 else 0
 		b.visible = n > 0
 		b.text = "%d más" % n
-		b.position = Vector2(_edge - OUT if side < 0 else _scroll.size.x - _edge + OUT - ARROW.x, top + 48.0)      # a la altura del dibujo: no tapa precios
+		b.position = Vector2(maxf(4.0, _left - OUT) if side < 0 else _scroll.size.x - _edge + OUT - ARROW.x, top + 48.0)      # a la altura del dibujo: no tapa precios
 		b.queue_redraw()
 	_over.queue_redraw()
 

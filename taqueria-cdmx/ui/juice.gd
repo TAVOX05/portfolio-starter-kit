@@ -11,6 +11,8 @@ const RIM := Color("8a5a00")
 const CONFETTI := [Color("ff4f8b"), Color("dcf23a"), Color("4fc3f7"), Color("ff8a1f"), Color("7ddc6a"), Color("f3ecdc")]
 
 var party := false
+var rush := false                ## la banda: la orilla late en naranja
+var _heat := 0.0
 var _coins: Array[Dictionary] = []
 var _texts: Array[Dictionary] = []
 var _bits: Array[Dictionary] = []
@@ -28,6 +30,8 @@ func clear() -> void:
 	_bits.clear()
 	_shouts.clear()
 	party = false
+	rush = false
+	_heat = 0.0
 	_glow = 0.0
 
 ## Monedas de `from` a `to` con su letrero. Más dinero, más monedas.
@@ -61,6 +65,7 @@ func confetti(n := 90) -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	_glow = move_toward(_glow, 1.0 if party else 0.0, dt * 2.5)
+	_heat = move_toward(_heat, 1.0 if rush else 0.0, dt * 2.0)
 	for c in _coins:
 		c["t"] += dt
 		if c["t"] >= FLY and c["pay"] > 0:
@@ -80,6 +85,8 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	if _heat > 0.0:
+		_draw_rush()
 	if _glow > 0.0:
 		_draw_party()
 	for b in _bits:
@@ -126,6 +133,16 @@ func _word(text: String, at: Vector2, size_px: int, color: Color, pop := 1.0, ti
 	var from := Vector2(-dim.x * 0.5 * base / size_px, base * 0.32)
 	draw_string_outline(f, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, base, base / 6, Color(0.05, 0.03, 0.05, color.a))
 	draw_string(f, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, base, color)
+
+## La orilla late en naranja mientras la banda espera: apura sin tapar la comida.
+func _draw_rush() -> void:
+	var a := _heat * (0.26 + 0.20 * absf(sin(_t * 4.2)))
+	var on := Color(Ui.NARANJA, a)
+	var off := Color(Ui.NARANJA, 0.0)
+	var d := 74.0
+	for q: Array in [[Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x - d, d), Vector2(d, d)], [Vector2(size.x, 0), size, size - Vector2(d, d), Vector2(size.x - d, d)],
+			[size, Vector2(0, size.y), Vector2(d, size.y - d), size - Vector2(d, d)], [Vector2(0, size.y), Vector2.ZERO, Vector2(d, d), Vector2(d, size.y - d)]]:
+		draw_polygon(PackedVector2Array(q), PackedColorArray([on, on, off, off]))
 
 ## Marco de luces de feria que corre por la orilla mientras dura la Fiesta.
 func _draw_party() -> void:

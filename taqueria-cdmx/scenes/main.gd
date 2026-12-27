@@ -21,6 +21,8 @@ var _pause: PanelContainer
 var options := OptionsScreen.new()
 var pace := Ritmo.new()
 var cinema: Cinema
+var estreno := Estreno.new()
+var _visit: Control              ## «Ver mi puesto»: un toque regresa a la tienda
 var _backdrop: Shift             ## el puesto lleno que se ve detrás del inicio
 var _warm := 0.0
 var _frame := 0
@@ -41,9 +43,16 @@ func _ready() -> void:
 	view.add_child(cinema)
 	view.camera.make_current()
 	cinema.cut.connect(title.veil)
+	cinema.shot_changed.connect(view.film)
 	title.options.connect(func() -> void: options.open(career.help, false, career.is_new()))
 	shop.back.connect(_open_title)
 	shop.songs_changed.connect(_share_songs)
+	shop.bought.connect(_unveil)
+	shop.dressed.connect(func() -> void: view.furnish(career))
+	shop.tour.connect(_tour)
+	$Capa.add_child(estreno)
+	estreno.done.connect(func() -> void: _save_game(); shop.resume())
+	_build_visit()
 	hud.pause_pressed.connect(_set_paused.bind(true))
 	shop.opened.connect(func(day: int) -> void: _save_game(); _start_shift(day))
 	hud.skip_practice.connect(_end_practice.bind(true))
@@ -57,6 +66,9 @@ func _ready() -> void:
 	view.show_crew(true)
 	# Un puesto lleno detrás de la cortina obliga a compilar cada pipeline una vez.
 	_show_backdrop()
+	var full := Career.new()             # y con todo lo que se puede comprar, para que nada se compile después
+	full.upgrades = Showcase.everything()
+	view.furnish(full)
 
 func _process(dt: float) -> void:
 	if curtain.visible and not curtain.leaving():
@@ -88,7 +100,6 @@ func _warm_up(dt: float) -> void:
 	_last_pipes = pipes
 	curtain.goal = 0.55 + 0.43 * (1.0 - exp(-_warm / 2.2))
 	if ((_warm > WARMUP_MIN and _calm > 0.7) or _warm > WARMUP_MAX) and Rotulo.clock > Rotulo.READY:
-		view.show_crew(true)
 		add_child(pace)   # hasta aquí: compilar shaders no cuenta como lentitud
 		_open_title()
 		cinema.start(0, FIRST_LOOK)      # la misma imagen que el fondo de la carga: al abrirse cobra vida
@@ -111,6 +122,7 @@ func _open_title() -> void:
 	hud.visible = false
 	_save_game()
 	Sfx.music(-9.0)
+	view.furnish(career)
 	view.show_crew(true)
 	cinema.start()
 	title.open(career)
@@ -141,13 +153,54 @@ func _open_shop(gift := 0) -> void:
 	Sfx.music(-13.0)
 	shop.open(career, gift)
 
+## Se cierra tantito la tienda para ver lo comprado ya puesto.
+func _unveil(id: String) -> void:
+	Sfx.play("cash", -2.0, 1.0)
+	Sfx.play("star", -5.0, 1.0)
+	Ajustes.buzz(50)
+	shop.visible = false
+	view.show_crew(false)
+	view.bind(Shift.new(career, Db.level(career.day), 7))
+	estreno.show_item(view, id, career.level_of(id))
+
+## Una vuelta por tu puesto, con tu taquero y tu gente.
+func _tour() -> void:
+	shop.visible = false
+	var s := Shift.new(career, Db.level(career.day), randi())
+	view.bind(s)
+	for _i in mini(4, s.seats()):
+		s.spawn_customer()
+	view.seat_all()
+	view.show_crew(true)
+	cinema.start(5)
+	_visit.visible = true
+
+func _build_visit() -> void:
+	_visit = Control.new()
+	_visit.theme = Ui.theme()
+	_visit.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var b := Ui.button("Volver a la tienda", _end_visit, 34, Ui.FOSFO, Vector2(300, 76))
+	b.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	b.position = Vector2(-150, -104)
+	_visit.add_child(b)
+	_visit.visible = false
+	$Capa.add_child(_visit)
+
+func _end_visit() -> void:
+	_visit.visible = false
+	cinema.stop()
+	view.show_crew(false)
+	view.camera.make_current()
+	shop.resume()
+
 func _start_shift(day: int) -> void:
 	_run(Shift.new(career, Db.level(day), randi()))
+	var kind := Db.kind_name(shift.level)
 	if career.is_new():
 		hud.juice.shout("¡Ahora sí, de verdad!", "Día 1  ·  gana %s y te llevas tu primera estrella" % Ui.money(shift.goal(1)), Ui.FOSFO, 110, 2.2)
 		career.learn("punto")
 	elif "punto" in career.learned:
-		hud.juice.shout("Día %d" % day, "%s  ·  gana %s" % [shift.level["titulo"], Ui.money(shift.goal(1))], Ui.FOSFO, 130, 1.7)
+		hud.juice.shout("Día %d" % day if kind == "" else "Día %d  ·  ¡%s!" % [day, kind], "%s  ·  gana %s" % [shift.level["titulo"], Ui.money(shift.goal(1))] if kind == "" else "Hoy cae la banda más seguido  ·  gana %s" % Ui.money(shift.goal(1)), Ui.FOSFO if kind == "" else Ui.ROSA, 130 if kind == "" else 96, 1.7 if kind == "" else 2.3)
 	else:                                # quien ya jugaba no pasa por el tutorial: se le dice una vez
 		hud.juice.shout("Sácalo en verde", "Carne y tortilla en su punto: más propina y más fama", Ui.PUNTO[Punto.VERDE], 110, 3.2)
 		career.learn("punto")
@@ -155,7 +208,7 @@ func _start_shift(day: int) -> void:
 func _run(p_shift: Shift) -> void:
 	shop.visible = false
 	_close_title()
-	Sfx.music(Sfx.MUSIC_DB, Sfx.playlist[int(p_shift.level["dia"]) % Sfx.playlist.size()])      # cada día abre con otra rola
+	Sfx.music(Sfx.MUSIC_DB, Sfx.shuffled())      # cada vez que se abre suena otra rola
 	shift = p_shift
 	view.bind(shift)
 	touch.cancel_all()
@@ -236,6 +289,10 @@ func _notification(what: int) -> void:
 				_set_paused(true)
 			elif get_tree().paused:
 				_set_paused(false)
+			elif estreno.visible:
+				estreno.finish()
+			elif _visit.visible:
+				_end_visit()
 			elif shop.visible:
 				_open_title()
 			else:

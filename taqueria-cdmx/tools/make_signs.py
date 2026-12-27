@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Pinta los letreros: el rótulo del título, la barda, la cenefa de la lona, las cartulinas, la pinza y el disco.
-Uso: python3 tools/make_signs.py carpeta_con_ttf   [titulo,barda,…] [muestra.png]   (shrikhand.ttf y permanent-marker.ttf)
+Uso: python3 tools/make_signs.py carpeta_con_ttf   [titulo,barda,…] [muestra.png]   (shrikhand, permanent-marker, bowlby-one y lobster, .ttf)
 Necesita pillow y numpy."""
 import os, sys
 import numpy as np
@@ -168,4 +168,64 @@ def disco():
     N = 720; y, x = (np.mgrid[0:N, 0:N] - N / 2 + .5) / (N / 2); r = np.hypot(x, y); a = np.arctan2(y, x); hue = (r * 1.6 + .35 * np.cos(2 * a)) % 1; beam = np.exp(-((np.abs(np.sin(a - .7)) / .30) ** 2)) + .8 * np.exp(-((np.abs(np.sin(a + .95)) / .16) ** 2))
     c = np.stack([.5 + .5 * np.cos(2 * np.pi * (hue - k)) for k in (0, .33, .67)], -1); s = .60 + .10 * np.cos(4 * a) + .03 * np.sin(r * 420); col = s[..., None] * np.array([.92, .95, 1.0]) + beam[..., None] * (c * .42 - .02) ; col = np.where((r < .36)[..., None], col * .92 + .06, col); col = np.where((np.abs(r - .36) < .006)[..., None], .42, col)
     al = ((r < .985) & (r > .135)).astype(float); al = np.where(r < .30, np.where(r > .135, .55, 0), al); im = Image.fromarray((np.dstack([col, al]).clip(0, 1) * 255).astype("uint8")); im.resize((360, 360), Image.LANCZOS).save(f"{UI}/disco.png")
-for paso in (sys.argv[2].split(",") if len(sys.argv) > 2 else ["titulo", "barda", "cartulinas", "pinza", "disco"]): globals()[paso]()
+def equipo():
+    """Todo lo que se compra para el puesto en una sola textura: letreros, permiso, calcomanías y muestras de material."""
+    sys.path.insert(0, f"{HERE}/tools/blender"); from equipo_atlas import REG, W, H
+    out = Image.new("RGB", (W, H), (90, 90, 90)); size = lambda n: (REG[n][2] - REG[n][0], REG[n][3] - REG[n][1])
+    def put(n, im): out.paste(im.convert("RGB").resize(size(n), Image.LANCZOS), REG[n][:2])
+    def words(d, at, text, f, fill, stroke=0, line=(0, 0, 0), anchor="mm"): d.text(at, text, font=f, fill=fill, stroke_width=stroke, stroke_fill=line, anchor=anchor)
+    def fosfo(n, color, seed):         # cartulina fosforescente con su doblez
+        w, h = size(n); im = Image.new("RGB", (w, h), rgb(color)); a = np.asarray(im).astype(float); a *= (.93 + .10 * cloud(w, h, 120, seed))[..., None]; a[:, w // 2 - 1:w // 2 + 1] *= .90; return Image.fromarray(a.clip(0, 255).astype("uint8"))
+    ink = (22, 14, 18); mk = lambda s: font("permanent-marker", s)
+    im = fosfo("cartulina", "ff2f8e", 1); d = ImageDraw.Draw(im); words(d, (240, 78), "TACOS", mk(118), ink, 3, ink); words(d, (232, 226), "$13", font("bowlby-one", 178), (255, 242, 60), 11, ink)
+    words(d, (240, 352), "suadero y longaniza", mk(43), ink, 1, ink); words(d, (240, 408), "¡bien servidos!", mk(43), (255, 255, 255), 2, ink); put("cartulina", im)
+    im = fosfo("pasele", "7dff2a", 2); d = ImageDraw.Draw(im); words(d, (256, 82), "¡PÁSELE!", font("bowlby-one", 96), (226, 24, 60), 8, ink); words(d, (256, 194), "aquí es, joven", mk(66), ink, 2, ink); put("pasele", im)
+    # letrero de neón: tubo claro con su resplandor sobre negro
+    w, h = size("neon"); big = 2; base = np.zeros((h * big, w * big, 3)); base += np.array([10, 7, 16])
+    def tube(draw, col, core, r):
+        nonlocal base; m = Image.new("L", (w * big, h * big), 0); draw(ImageDraw.Draw(m)); a = np.asarray(m).astype(float) / 255
+        for rad, k in ((r * 7, .9), (r * 3, .8)): base += (np.asarray(m.filter(ImageFilter.GaussianBlur(rad))).astype(float) / 255)[..., None] * np.array(rgb(col)) * k
+        base[:] = base * (1 - a[..., None]) + a[..., None] * np.array(rgb(core))
+    f = font("lobster", 178 * big); tube(lambda d: d.text((w * big * .5, h * big * .44), "Tacos", font=f, fill=255, anchor="mm"), "ff2a7a", "ffd9e6", 9)
+    tube(lambda d: d.rounded_rectangle((14 * big, 14 * big, (w - 14) * big, (h - 14) * big), 34 * big, outline=255, width=7 * big), "28c8ff", "d9f6ff", 7); f2 = font("bowlby-one", 34 * big); tube(lambda d: d.text((w * big * .5, h * big * .86), "ABIERTO", font=f2, fill=255, anchor="mm"), "ffb21a", "fff0c8", 5)
+    put("neon", Image.fromarray(base.clip(0, 255).astype("uint8")))
+    # permiso con marco, sello y firma
+    w, h = size("permiso"); im = Image.new("RGB", (w, h), (92, 58, 32)); d = ImageDraw.Draw(im); d.rectangle((0, 0, w - 1, h - 1), outline=(140, 96, 56), width=8); d.rectangle((30, 30, w - 30, h - 30), fill=(248, 243, 228)); d.rectangle((44, 44, w - 44, h - 44), outline=(40, 110, 84), width=5)
+    words(d, (w / 2, 96), "PERMISO", font("bowlby-one", 74), (24, 88, 66)); words(d, (w / 2, 158), "para vender tacos", mk(36), ink); d.line((80, 196, w - 80, 196), fill=(170, 160, 140), width=3); words(d, (w / 2, 236), "Tacos el Paisa", font("lobster", 58), (178, 28, 36))
+    for y in (290, 316): d.line((84, y, 300, y), fill=(178, 170, 150), width=5)
+    st = Image.new("RGBA", (190, 190), (0, 0, 0, 0)); q = ImageDraw.Draw(st); q.ellipse((6, 6, 184, 184), outline=(28, 74, 196, 235), width=10); q.ellipse((24, 24, 166, 166), outline=(28, 74, 196, 235), width=4); q.text((95, 95), "EN REGLA", font=font("bowlby-one", 27), fill=(28, 74, 196, 245), anchor="mm"); st = st.rotate(14, Image.BICUBIC); im.paste(st, (330, 205), st)
+    d.line([(96 + 7 * i, 346 + 12 * np.sin(i * 1.7) * (1 - i / 30)) for i in range(28)], fill=(30, 40, 120), width=4); put("permiso", im)
+    # banderines de colores con letra
+    for i, (c, l) in enumerate(zip(("ff2f8e", "ffe81a", "2fe0ff", "7dff2a", "ff8a1a", "ff2f8e"), "TACOS*")):
+        im = fosfo(f"banderin{i}", c, 5 + i); d = ImageDraw.Draw(im); words(d, (64, 78 if l != "*" else 92), l if l != "*" else "$", font("bowlby-one", 104), ink); put(f"banderin{i}", im)
+    w, h = size("billete"); im = fosfo("billete", "7fae6c", 20); d = ImageDraw.Draw(im); d.rectangle((10, 10, w - 10, h - 10), outline=(40, 84, 44), width=5); d.ellipse((w / 2 - 52, h / 2 - 52, w / 2 + 52, h / 2 + 52), fill=(210, 226, 190), outline=(40, 84, 44), width=4); words(d, (w / 2, h / 2), "$", font("bowlby-one", 74), (40, 84, 44)); put("billete", im)
+    w, h = size("taqueria"); im = ramp((w, h), [(0, "fff2c4"), (.5, "ffe07a"), (1, "ffc14a")]).convert("RGBA"); d = ImageDraw.Draw(im); d.rectangle((0, 0, w - 1, h - 1), outline=rgb("b3121f") + (255,), width=16); t = rotulo("Taquería El Paisa", font("shrikhand", 94), [(0, "e02030"), (1, "a50f1c")], [(0, "3d060c"), (1, "3d060c")], 6, "fff7e0", 6, float_=False); im.alpha_composite(t, ((w - t.width) // 2, h // 2 - t.height // 2)); put("taqueria", im)
+    # calcomanías que le dan la vuelta al bote
+    w, h = size("calcas"); im = Image.new("RGB", (w, h), (250, 214, 40)); d = ImageDraw.Draw(im); d.rectangle((0, 0, w, 9), fill=(214, 30, 44)); d.rectangle((0, h - 9, w, h), fill=(214, 30, 44))
+    for x0 in (0, w // 2):
+        words(d, (x0 + 150, h // 2), "PROPINAS", font("bowlby-one", 44), (30, 18, 14)); cx = x0 + 330; d.ellipse((cx - 40, 24, cx + 40, 104), fill=(226, 28, 62), outline=(255, 255, 255), width=5); words(d, (cx, 63), "$", font("bowlby-one", 50), (255, 255, 255))
+    put("calcas", im)
+    w, h = size("sonido"); im = Image.new("RGB", (w, h), (12, 10, 22)); d = ImageDraw.Draw(im); words(d, (w / 2, h / 2), "SONIDO EL PAISA", font("bowlby-one", 58), (255, 226, 60), 3, (220, 20, 100)); put("sonido", im)
+    N = 432; y, x = (np.mgrid[0:N, 0:N] - N / 2 + .5) / (N / 2); r = np.hypot(x, y); a = np.arctan2(y, x); v = np.where(r > .97, .05, np.where(r > .90, .55 + .25 * np.cos(2 * a), np.where(r > .74, .10 + .16 * np.sin((r - .74) / .16 * np.pi), np.where(r > .30, .10 + .10 * r + .03 * np.sin(r * 90), .16 + .30 * np.clip(1 - np.hypot(x + .10, y + .12) / .26, 0, 1)))))
+    put("cono", Image.fromarray((np.stack([v, v, v * 1.05], -1) * 255).clip(0, 255).astype("uint8")))
+    def tela(n, col, k=.12, cell=30, fn=None):
+        w, h = size(n); a = np.ones((h, w, 3)) * np.array(rgb(col)); a *= (1 - k + 2 * k * (cloud(w, h, cell, sum(map(ord, n))) - .25))[..., None]
+        if fn: a = fn(a, *np.meshgrid(np.linspace(0, 1, w), np.linspace(0, 1, h)))
+        put(n, Image.fromarray(a.clip(0, 255).astype("uint8")))
+    grano = lambda f, k: (lambda a, x, y: a * (1 + k * np.sin((x * 1.0 + .04 * np.sin(y * 9)) * f) * np.sin(x * f * .37 + 1))[..., None])
+    tela("tabla", "b98d58", .16, 40, lambda a, x, y: a * (1 + .07 * np.sin((y + .010 * np.sin(x * 6)) * 70) + .05 * np.sin((y + .008 * np.sin(x * 4 + 2)) * 173) + .05 * np.sin((y + .01 * np.sin(x * 3)) * 31))[..., None]); tela("palo", "b98a52", .12, 24, grano(60, .10)); tela("palma", "d8b878", .10, 10, lambda a, x, y: a * (.80 + .28 * (np.sin(x * 75) * np.sin(y * 75) > 0))[..., None])
+    tela("limon", "4f9a1c", .14, 12); tela("cebolla", "f2ead8", .06, 60, grano(44, .05)); tela("morada", "8c2a63", .12, 60, grano(44, .12)); tela("jitomate", "d8281a", .08, 90); tela("chile", "1f7a24", .10, 50); tela("hoja", "3f7d2c", .16, 26); tela("cilantro", "2f8a1f", .30, 14)
+    tela("pina", "d99420", .12, 30, lambda a, x, y: a * (.62 + .55 * np.abs(np.sin((x + y) * 28) * np.sin((x - y) * 28)) ** .5)[..., None])
+    tela("moneda", "e0b23c", .08, 20, lambda a, x, y: a * (1 - .35 * (np.abs(np.hypot(x - .5, y - .5) - .40) < .035) - .30 * (np.abs(np.hypot(x - .5, y - .5) - .20) < .03))[..., None]); tela("tortilla", "e8d3a0", .10, 24, lambda a, x, y: a * (1 - .30 * (cloud(a.shape[1], a.shape[0], 22, 40) > .80))[..., None])
+    for n, c, k in (("negro", "1c1b20", .10), ("metal", "9a9ca0", .06), ("cromo", "e6e9ee", .03), ("cobre", "e08a4a", .06), ("azul", "1668d8", .08), ("verde", "1c9a4a", .08), ("rojo", "d0202a", .08), ("led", "eaf6ff", .0), ("oro", "f0bc3a", .05), ("blanco", "f0eee8", .05)): tela(n, c, k, 40)
+    tela("rejilla", "303038", .05, 30, lambda a, x, y: a * (.55 + .75 * ((np.sin(x * 150) > -.2) | (np.sin(y * 150) > -.2)))[..., None]); out.save(f"{TX}/equipo.png")
+def local():
+    """El local propio: piso de mosaico y azulejo para el frente del mostrador."""
+    N = 512; y, x = np.mgrid[0:N, 0:N]; h = N // 2; chk = ((x // h + y // h) % 2)[..., None]; a = np.where(chk, np.array([226., 214, 190]), np.array([126., 24, 26])); a *= (.90 + .16 * cloud(N, N, 60, 3) - .10 * (cloud(N, N, 14, 4) > .84))[..., None]
+    j = np.minimum(np.minimum(x % h, h - 1 - x % h), np.minimum(y % h, h - 1 - y % h)); a = np.where((j < 3)[..., None], np.array([70., 64, 58]), a); Image.fromarray(a.clip(0, 255).astype("uint8")).resize((256, 256), Image.LANCZOS).save(f"{TX}/piso.png")
+    # talavera: flor azul y amarilla sobre blanco, un azulejo que se repite
+    u, v = (x + .5) / N * 2 - 1, (y + .5) / N * 2 - 1; r = np.hypot(u, v); t = np.arctan2(v, u); a = np.ones((N, N, 3)) * np.array([238., 234, 222]); blue, yel, red = np.array([26., 74, 168]), np.array([240., 176, 34]), np.array([200., 58, 30])
+    def put(m, c): a[m] = c
+    put(r < .74 + .10 * np.cos(8 * t), blue); put(r < .66 + .10 * np.cos(8 * t), np.array([238., 234, 222])); put(r < .52 * np.abs(np.cos(4 * t)) ** .5, blue); put(r < .40 * np.abs(np.cos(4 * t)) ** .6, np.array([92., 150, 214])); put(r < .20, yel); put(r < .10, red)
+    q = np.hypot(1 - np.abs(u), 1 - np.abs(v)); put(q < .46, blue); put(q < .40, yel); put(q < .24, blue); a *= (.94 + .10 * cloud(N, N, 90, 6))[..., None]; put(np.maximum(np.abs(u), np.abs(v)) > .985, np.array([150., 146, 136])); Image.fromarray(a.clip(0, 255).astype("uint8")).resize((256, 256), Image.LANCZOS).save(f"{TX}/azulejo.png")
+for paso in (sys.argv[2].split(",") if len(sys.argv) > 2 else ["titulo", "barda", "cartulinas", "pinza", "disco", "equipo", "local"]): globals()[paso]()

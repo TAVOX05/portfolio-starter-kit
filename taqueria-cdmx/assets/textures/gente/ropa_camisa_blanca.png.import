@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cw5n3tkh5uwc4"
-path.s3tc="res://.godot/imported/taquero_ropa.png-aae6c1c1ed6de2c54cb1e93585f748d1.s3tc.ctex"
-path.etc2="res://.godot/imported/taquero_ropa.png-aae6c1c1ed6de2c54cb1e93585f748d1.etc2.ctex"
+uid="uid://c8w0phghskbeq"
+path.s3tc="res://.godot/imported/ropa_camisa_blanca.png-b1ff401603cb63d9dd95e4762629c5b1.s3tc.ctex"
+path.etc2="res://.godot/imported/ropa_camisa_blanca.png-b1ff401603cb63d9dd95e4762629c5b1.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/textures/gente/taquero_ropa.png"
-dest_files=["res://.godot/imported/taquero_ropa.png-aae6c1c1ed6de2c54cb1e93585f748d1.s3tc.ctex", "res://.godot/imported/taquero_ropa.png-aae6c1c1ed6de2c54cb1e93585f748d1.etc2.ctex"]
+source_file="res://assets/textures/gente/ropa_camisa_blanca.png"
+dest_files=["res://.godot/imported/ropa_camisa_blanca.png-b1ff401603cb63d9dd95e4762629c5b1.s3tc.ctex", "res://.godot/imported/ropa_camisa_blanca.png-b1ff401603cb63d9dd95e4762629c5b1.etc2.ctex"]
 
 [params]
 

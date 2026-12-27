@@ -59,7 +59,7 @@ static func _make(id: String) -> Material:
 		"M_tela": return _pbr("tela", Color(0.16, 0.19, 0.26))
 		"M_machete": return _flat(Color(0.62, 0.64, 0.66), 0.30, 0.55)
 		"M_billete": return _flat(Color(0.50, 0.30, 0.56), 0.8, 0.0, true)
-		"M_mandil": return _pbr("tela", Color(1.25, 1.22, 1.15), 1.9)
+		"M_mandil", "M_atuendo": return _flat(Color(0.8, 0.8, 0.8), 0.9)      # lo pone Person.dress()
 		"M_gorra": return _pbr("tela", Color(0.42, 0.03, 0.03), 1.5)
 		"M_bigote": return _flat(Color(0.022, 0.016, 0.013), 0.85)
 		"M_taco":
@@ -80,6 +80,19 @@ static func _make(id: String) -> Material:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.metallic_specular = 0.85
 			return m
+		"M_equipo":
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/equipo.gdshader")
+			m.set_shader_parameter("tex", load("res://assets/textures/equipo.png"))
+			return m
+		"M_vitrina":                       # el vidrio del bote de propinas
+			var m := _flat(Color(0.86, 0.96, 1.0, 0.16), 0.05)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.metallic_specular = 0.9
+			return m
+		"M_piso": return _tiles("piso", 0.8, 0.30)
+		"M_azulejo": return _tiles("azulejo", 1.0 / 0.215, 0.22)
 		"M_salsa": return _pbr("salsa", Color(0.40, 0.05, 0.02))
 		"M_pina": return _flat(Color(0.86, 0.56, 0.08), 0.30)
 		"M_hoja_pina": return _flat(Color(0.09, 0.20, 0.055), 0.55)
@@ -142,6 +155,13 @@ static func _pbr(tex: String, tint: Color, rough := 1.0, metal := 1.0) -> Standa
 	m.metallic = metal
 	return m
 
+## Mosaico que se repite: `scale` es cuántas veces por unidad de UV.
+static func _tiles(tex: String, scale: float, rough: float) -> StandardMaterial3D:
+	var m := _flat(Color(0.92, 0.92, 0.92), rough)
+	m.albedo_texture = load("res://assets/textures/%s.png" % tex)
+	m.uv1_scale = Vector3(scale, scale, scale)
+	return m
+
 static func _flat(c: Color, rough: float, metal := 0.0, two_sided := false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
@@ -156,6 +176,20 @@ static func _glow(c: Color, energy: float) -> StandardMaterial3D:
 	m.emission_enabled = true
 	m.emission = c
 	m.emission_energy_multiplier = energy
+	return m
+
+## La tela de una prenda del taquero. No se guarda: al cambiarse de ropa se suelta la memoria de la anterior.
+static func cloth(id: String, data: Dictionary) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	var path := "res://assets/textures/gente/ropa_%s.png"
+	m.albedo_texture = load(path % id)
+	m.roughness = float(data.get("mate", 0.9))
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var folds := String(data.get("corte", "")) if data["pieza"] == "camisa" else String(data["pieza"])
+	if ResourceLoader.exists(path % (folds + "_n")):
+		m.normal_enabled = true
+		m.normal_texture = load(path % (folds + "_n"))
+		m.normal_scale = 1.2
 	return m
 
 static func _person(id: String) -> StandardMaterial3D:

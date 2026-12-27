@@ -1,15 +1,19 @@
 class_name ShopScreen
 extends PanelContainer
 ## Entre turnos: en qué gastar la ganancia y qué día abrir. Un día ya pasado se puede repetir
-## para sacarle sus tres estrellas. Cuatro pestañas: lo que agranda el puesto, el equipo, las
-## canciones y a cómo salen los insumos.
+## para sacarle sus tres estrellas. Cinco pestañas: lo que agranda el puesto, el equipo, la ropa
+## del taquero, las canciones y a cómo salen los insumos.
 
 signal opened(day: int)
 signal back
 signal songs_changed
+signal bought(id: String)     ## una mejora: quien escucha la enseña ya puesta en el puesto
+signal dressed                ## cambió la ropa del taquero
+signal tour                   ## quiere ver su puesto
 
 const EDGE := 96              ## margen a los lados: lo que se toca no va en la orilla
-const TABS := [["puesto", "El puesto"], ["equipo", "Equipo"], ["rolas", "Rolas"], ["insumos", "Insumos"]]
+const TABS := [["puesto", "Puesto"], ["equipo", "Equipo"], ["taquero", "Taquero"], ["rolas", "Rolas"], ["insumos", "Insumos"]]
+const PIECES := {"mandil": "Mandil", "camisa": "Camisa", "pantalon": "Pantalón", "cabeza": "Sombrero"}
 const DISC := {"fiesta_en_la_esquina": Color("ff5fa2"), "sabor_del_comal": Color("f0a030"), "fuego_en_el_asfalto": Color("e23b2a"), "noche_en_san_felipe": Color("5a78e0"), "el_sazon_de_la_esquina": Color("6fbf45")}
 
 var career: Career
@@ -21,6 +25,9 @@ var _days: ScrollContainer
 var _at := 0                  ## por dónde iba el carrusel antes de rehacer la pantalla
 var _open_button: Button
 var _teach: BuyLesson         ## la lección de compra, mientras dura
+var piece := "mandil"         ## qué se está escogiendo en la pestaña del taquero
+var _trying := {}             ## pieza -> prenda que se está probando sin comprar
+var _mirror: DressingRoom
 var _gift := 0                ## lo que puso el compadre para la primera compra
 
 func _ready() -> void:
@@ -28,6 +35,7 @@ func _ready() -> void:
 	add_theme_stylebox_override("panel", Ui.box(Color(0.045, 0.042, 0.047, 0.93), 0, EDGE, 18))
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visibility_changed.connect(_stop_preview)
+	hidden.connect(_let_go)
 
 ## La que andabas oyendo sin comprar se queda en la tienda.
 func _stop_preview() -> void:
@@ -40,6 +48,7 @@ func open(p_career: Career, gift := 0) -> void:
 	day = career.day
 	_at = 0
 	_gift = gift
+	_trying.clear()
 	visible = true
 	if _teach != null:
 		_teach.queue_free()
@@ -49,7 +58,14 @@ func open(p_career: Career, gift := 0) -> void:
 		_teach = BuyLesson.new()
 	rebuild()
 
+## Regresa de ver lo que compró, a donde andaba.
+func resume() -> void:
+	visible = true
+	rebuild()
+
 func rebuild() -> void:
+	if _mirror != null and _mirror.get_parent() != null:
+		_mirror.get_parent().remove_child(_mirror)      # el probador no se vuelve a armar
 	if _body != null:
 		_body.queue_free()
 	_body = Ui.vbox(12)
@@ -104,9 +120,21 @@ func _top() -> Control:
 	h.add_child(Ui.label(Ui.money(career.money), 60, Juice.GOLD, true))
 	return h
 
+## Con la tienda cerrada el probador y las fotos no ocupan memoria: se vuelven a cargar al abrirla.
+func _let_go() -> void:
+	if _mirror != null:
+		_mirror.queue_free()
+		_mirror = null
+	UpgradeIcon._photos.clear()
+
+func _exit_tree() -> void:
+	if _mirror != null and _mirror.get_parent() == null:
+		_mirror.queue_free()
+
 func _show_tab(id: String) -> void:
 	tab = id
-	_at = 0
+	_at = _worn_at() if id == "taquero" else 0
+	_trying.clear()
 	rebuild()
 
 func _purse(paint: Callable) -> Control:
@@ -118,6 +146,8 @@ func _purse(paint: Callable) -> Control:
 
 ## Primero lo que falta, de barato a caro; lo que ya tienes queda al final.
 func _goods() -> Control:
+	if tab == "taquero":
+		return _wardrobe()
 	_cards = Carousel.new(EDGE)
 	var row := _cards.row
 	match tab:
@@ -136,6 +166,99 @@ func _goods() -> Control:
 			for id: String in ids:
 				row.add_child(_card(id))
 	return _cards
+
+# --- La ropa del taquero ----------------------------------------------------------
+
+## El taquero en el probador, las cuatro piezas y las prendas de la que escogiste.
+func _wardrobe() -> Control:
+	var h := Ui.hbox(16)
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if _mirror == null:
+		_mirror = DressingRoom.new()
+	h.add_child(_mirror)
+	_dress_mirror()
+	var side := Ui.vbox(10)
+	side.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for p: String in PIECES:
+		var b := Ui.button("", _show_piece.bind(p), 26, Ui.FOSFO if p == piece else Color(0.30, 0.28, 0.27), Vector2(150, 110))
+		b.name = "pieza_" + p
+		b.draw.connect(_draw_piece.bind(b, p))
+		side.add_child(b)
+	h.add_child(side)
+	_cards = Carousel.new(EDGE, false)
+	_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var ids := Db.outfits.keys().filter(func(id: String) -> bool: return Db.outfits[id]["pieza"] == piece)
+	for id: String in ids:
+		_cards.row.add_child(_garment(id))
+	h.add_child(_cards)
+	return h
+
+## La fila arranca en lo que trae puesto: a la derecha queda lo que sigue.
+func _worn_at() -> int:
+	var ids := Db.outfits.keys().filter(func(id: String) -> bool: return Db.outfits[id]["pieza"] == piece)
+	return int(ids.find(career.wearing(piece)) * (Carousel.CARD.x + Carousel.GAP))
+
+func _dress_mirror() -> void:
+	var look := career.look()
+	look.merge(_trying, true)
+	_mirror.show_look(look, piece if not _trying.is_empty() else "")
+
+func _show_piece(p: String) -> void:
+	piece = p
+	_at = _worn_at()
+	_trying.clear()
+	rebuild()
+
+## Botón de pieza: lo que trae puesto y cómo se llama.
+func _draw_piece(b: Button, p: String) -> void:
+	var tex := UpgradeIcon.garment(career.wearing(p))
+	b.draw_texture_rect(tex, Rect2(26, 2, 98, 77), false)
+	var w := Ui.title_font.get_string_size(PIECES[p], HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x
+	b.draw_string(Ui.title_font, Vector2((b.size.x - w) * 0.5, 100), PIECES[p], HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Ui.TINTA if p == piece else Ui.PAPEL)
+
+func _garment(id: String) -> Control:
+	var g: Dictionary = Db.outfits[id]
+	var mine := career.owns(id)
+	var on := career.wearing(piece) == id
+	var can := career.can_buy_outfit(id)
+	var made := _paper(mine or can, UpgradeIcon.new("ropa/" + id), g["nombre"], g["desc"])
+	var v: VBoxContainer = made[1]
+	if not mine and career.total_stars() < int(g["estrellas"]):
+		v.add_child(_star_price(int(g["estrellas"])))
+	if on and _trying.is_empty():
+		v.add_child(_ink("Lo trae puesto", 30, Color("2f7a2a"), true))
+	elif mine:
+		v.add_child(_pay_button("pone_" + id, "Ponérselo", true, Ui.FOSFO, _put_on.bind(id)))
+	else:
+		var here: bool = _trying.get(piece, "") == id
+		var see := Ui.button("Se lo prueba" if here else "Probar", _try_on.bind(id), 26, Ui.TINTA, Vector2(0, 54))
+		see.name = "prueba_" + id
+		see.mouse_filter = Control.MOUSE_FILTER_PASS
+		for k: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+			see.add_theme_color_override(k, Ui.FOSFO if here else Ui.PAPEL)
+		v.add_child(see)
+		v.add_child(_pay_button("compra_" + id, Ui.money(g["precio"]), can, Ui.VERDE, _buy_garment.bind(id)))
+	return made[0]
+
+func _try_on(id: String) -> void:
+	_trying = {piece: id}
+	_at = _cards.at
+	Sfx.play("whoosh", -12.0)
+	rebuild()
+
+func _put_on(id: String) -> void:
+	career.wear(id)
+	_trying.clear()
+	_at = _cards.at
+	Sfx.play("whoosh", -8.0)
+	dressed.emit()
+	rebuild()
+
+func _buy_garment(id: String) -> void:
+	if career.buy_outfit(id):
+		_trying.clear()
+		dressed.emit()
+		_celebrate("¡Qué elegancia!" if int(Db.outfits[id]["estrellas"]) >= 12 else "¡Tuyo!", "%s  ·  +1 %% de propina" % Db.outfits[id]["nombre"])
 
 func _rank(id: String) -> float:
 	return 1e6 if career.is_maxed(id) else career.price(id)
@@ -271,7 +394,11 @@ func _buy_song(id: String) -> void:
 
 func _buy(id: String) -> void:
 	if career.buy_upgrade(id):
-		_celebrate("¡Tuyo!", Db.upgrades[id]["nombre"])
+		if bought.get_connections().is_empty():
+			_celebrate("¡Tuyo!", Db.upgrades[id]["nombre"])
+		else:                        # se cierra tantito la tienda para verlo ya en su lugar
+			_at = _cards.at
+			bought.emit(id)
 
 func _celebrate(title: String, what: String) -> void:
 	_at = _cards.at
@@ -362,6 +489,9 @@ func _bottom() -> Control:
 		row.add_child(_day_button(d))
 	h.add_child(_days)
 	h.add_child(_about())
+	var see := Ui.button("Ver mi\npuesto", func() -> void: _at = _cards.at; tour.emit(), 28, Ui.PAPEL, Vector2(132, 104))
+	see.name = "ver_puesto"
+	h.add_child(see)
 	_open_button = Ui.button("Abrir día %d" % day, func() -> void: opened.emit(day), 46, Ui.FOSFO, Vector2(310, 104))
 	h.add_child(_open_button)
 	return h
@@ -387,6 +517,8 @@ func _about() -> Control:
 	var goals: Array = level["estrellas"]
 	if not fresh.is_empty():
 		v.add_child(Ui.label("Nuevo: %s" % " y ".join(fresh), 25, Ui.VERDE))
+	elif Db.rushes(level) > 1:
+		v.add_child(Ui.label("%s: la banda cae %d veces" % [Db.kind_name(level), Db.rushes(level)], 25, Ui.ROSA))
 	elif career.best_of(day) > 0:
 		v.add_child(Ui.label("Tu récord: %s" % Ui.money(career.best_of(day)), 25, Ui.VERDE))
 	v.add_child(Ui.label("Estrellas por ganancia: %s, %s y %s" % [Ui.money(goals[0]), Ui.money(goals[1]), Ui.money(goals[2])], 25))

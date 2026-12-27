@@ -6,6 +6,8 @@ extends RefCounted
 ## Un mal día no toca lo guardado: nadie quiebra.
 
 const ECONOMY := 3           ## 2 = precios de cartulina e insumos (0.11); antes todo valía unas diez veces más. 3 = mejoras por niveles (0.13)
+const STYLE := 0.01          ## cada prenda comprada, puesta o no: 1 % más de propina
+const PIECES := ["mandil", "camisa", "pantalon", "cabeza"]
 const STATIONS: Array[String] = ["hielera", "trompo", "tripa", "vaporera", "lengua"]
 ## Los escalones de la fama del puesto, que va de 0 a 100. Desde el segundo empieza a venir el que sí sabe.
 const FAME := [[0, "Puesto nuevo"], [15, "Ya te ubican"], [35, "Famoso en la cuadra"], [55, "Famoso en la colonia"], [80, "Leyenda del barrio"]]
@@ -17,6 +19,8 @@ var stars: Array[int] = []   ## estrellas de cada día, desde el 1
 var best: Array[int] = []    ## récord de cada día
 var upgrades: Array[String] = []   ## lo comprado; quien va en nivel 3 sale tres veces
 var songs: Array[String] = []      ## las compradas; las de precio 0 ya vienen con el puesto
+var closet: Array[String] = []     ## la ropa comprada; la de precio 0 ya la traía puesta
+var worn := {}                     ## pieza -> lo que trae puesto el taquero, si no es lo de siempre
 var best_combo := 1
 var help := true               ## puntos numerados de lo que sigue, todos los días
 var learned: Array[String] = []   ## carnes ya despachadas y "tutorial": el compadre no repite
@@ -27,6 +31,8 @@ func effects() -> Dictionary:
 		var e: Dictionary = Db.upgrades[id]["efecto"]
 		for k: String in e:
 			fx[k] = e[k][level_of(id) - 1]
+	if not closet.is_empty():
+		fx["facha"] = 1.0 + STYLE * closet.size()
 	return fx
 
 func level_of(id: String) -> int:
@@ -81,6 +87,44 @@ func buy_song(id: String) -> bool:
 		return false
 	money -= cost
 	songs.append(id)
+	return true
+
+# --- La ropa del taquero ---
+
+func owns(id: String) -> bool:
+	return id in closet or float(Db.outfits[id]["precio"]) == 0.0
+
+## Lo que trae puesto en esa pieza. Sin comprar nada: lo de siempre.
+func wearing(piece: String) -> String:
+	return worn.get(piece, basics(piece))
+
+static func basics(piece: String) -> String:
+	for id: String in Db.outfits:
+		if Db.outfits[id]["pieza"] == piece:
+			return id
+	return ""
+
+## Todo lo que trae puesto: pieza -> prenda.
+func look() -> Dictionary:
+	var out := {}
+	for piece: String in PIECES:
+		out[piece] = wearing(piece)
+	return out
+
+func wear(id: String) -> void:
+	if owns(id):
+		worn[Db.outfits[id]["pieza"]] = id
+
+func can_buy_outfit(id: String) -> bool:
+	return not owns(id) and money >= float(Db.outfits[id]["precio"]) and total_stars() >= int(Db.outfits[id]["estrellas"])
+
+## Se compra y se estrena de una vez.
+func buy_outfit(id: String) -> bool:
+	if not can_buy_outfit(id):
+		return false
+	money -= float(Db.outfits[id]["precio"])
+	closet.append(id)
+	wear(id)
 	return true
 
 func learn(what: String) -> void:
@@ -169,7 +213,7 @@ func is_new() -> bool:
 
 func to_dict() -> Dictionary:
 	return {"eco": ECONOMY, "songs": songs, "money": money, "fame": fame, "day": day, "stars": stars, "best": best, "upgrades": upgrades,
-		"best_combo": best_combo, "learned": learned, "help": help}
+		"closet": closet, "worn": worn, "best_combo": best_combo, "learned": learned, "help": help}
 
 func from_dict(d: Dictionary) -> void:
 	money = maxf(0.0, float(d.get("money", 0.0)))
@@ -179,6 +223,11 @@ func from_dict(d: Dictionary) -> void:
 	upgrades.assign((d.get("upgrades", []) as Array).filter(func(u: String) -> bool: return Db.upgrades.has(u)))
 	learned.assign(d.get("learned", []))
 	songs.assign((d.get("songs", []) as Array).filter(func(x: String) -> bool: return Db.songs.has(x)))
+	closet.assign((d.get("closet", []) as Array).filter(func(x: String) -> bool: return Db.outfits.has(x)))
+	worn.clear()
+	for id: String in (d.get("worn", {}) as Dictionary).values():
+		if Db.outfits.has(id):
+			wear(id)
 	stars.assign((d.get("stars", []) as Array).map(func(n: float) -> int: return int(n)))
 	best.assign((d.get("best", []) as Array).map(func(n: float) -> int: return int(n)))
 	# Partidas de antes de las estrellas: cada día ya pasado vale una.

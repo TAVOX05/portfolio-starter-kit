@@ -9,6 +9,14 @@ static func make_shift() -> Shift:
 	var s := Shift.new(career, Db.level(6), 11)
 	return s
 
+## Todas las mejoras hasta el nivel `n`: el puesto con todo lo que se le puede poner.
+static func everything(n := 9) -> Array[String]:
+	var out: Array[String] = []
+	for id: String in Db.upgrades:
+		for _i in mini(n, Career.max_level(id)):
+			out.append(id)
+	return out
+
 static func fill(s: Shift) -> void:
 	var k := s.kitchen
 	for _i in 4:

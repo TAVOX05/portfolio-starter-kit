@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://hmw65f8tt4nf"
-path.s3tc="res://.godot/imported/taquero_ropa_n.png-f14cf37f679ca0c6ba805cd8628b4ef4.s3tc.ctex"
-path.etc2="res://.godot/imported/taquero_ropa_n.png-f14cf37f679ca0c6ba805cd8628b4ef4.etc2.ctex"
+uid="uid://cpu4xmntiamna"
+path.s3tc="res://.godot/imported/cabeza_charro.png-52c27285881b64da18a23a37a232fc3a.s3tc.ctex"
+path.etc2="res://.godot/imported/cabeza_charro.png-52c27285881b64da18a23a37a232fc3a.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/textures/gente/taquero_ropa_n.png"
-dest_files=["res://.godot/imported/taquero_ropa_n.png-f14cf37f679ca0c6ba805cd8628b4ef4.s3tc.ctex", "res://.godot/imported/taquero_ropa_n.png-f14cf37f679ca0c6ba805cd8628b4ef4.etc2.ctex"]
+source_file="res://assets/ui/ropa/cabeza_charro.png"
+dest_files=["res://.godot/imported/cabeza_charro.png-52c27285881b64da18a23a37a232fc3a.s3tc.ctex", "res://.godot/imported/cabeza_charro.png-52c27285881b64da18a23a37a232fc3a.etc2.ctex"]
 
 [params]
 

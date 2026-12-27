@@ -11,6 +11,7 @@ var _guest: Customer
 var _steps := 0
 var _parties := 0
 var _crazy: Bot
+var _shown := false
 
 func _process(dt: float) -> bool:
 	_t += dt
@@ -39,13 +40,15 @@ func _process(dt: float) -> bool:
 			main.shift.kitchen.vaporera.open = false   # con el dedo no se puede abrir el día 1
 		if main.running and not main.shift is Practice:
 			print("tutorial completo en %d s, %d pasos, %d pesos, %d fiestas" % [int(_since), _steps, main.career.money, _parties])
-			if "hielera" not in main.career.upgrades or _parties != 1:
+			if "hielera" not in main.career.upgrades or _parties != 1 or not _shown:
 				return _done("el tutorial debe enseñar la Fiesta y a comprar")
 			_q.clear()
 			_next_lesson()
 		elif main.running:
 			_parties = main.shift.parties
 			_follow()
+		elif main.estreno.visible:                                # ve la hielera ya puesta en su barra
+			_shown = true
 		elif main.shop.visible and main.shop._teach != null:      # la última lección: comprar y abrir
 			tap((main.shop._teach.target as Control).get_global_rect().get_center())
 			_wait = -0.8

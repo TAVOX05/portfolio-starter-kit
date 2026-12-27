@@ -15,6 +15,14 @@ func _init(p_id: String) -> void:
 	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+static var _photos := {}          ## se guardan: si nadie las retiene, se liberan antes de pintarse y salen en blanco
+
+## La foto de una prenda (tools/ropa_iconos.gd).
+static func garment(outfit: String) -> Texture2D:
+	if not _photos.has(outfit):
+		_photos[outfit] = load("res://assets/ui/ropa/%s.png" % outfit)
+	return _photos[outfit]
+
 func _line(pts: Array, w := 7.0) -> void:
 	draw_polyline(PackedVector2Array(pts), INK, w, true)
 	for p: Vector2 in pts:
@@ -36,6 +44,12 @@ func _word(s: String, at: Vector2, px: int, c := INK) -> void:
 
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * BIG)
+	if id.begins_with("ropa/"):
+		draw_set_transform(Vector2.ZERO)
+		var r := Rect2(Vector2.ZERO, Vector2(150, 118) * BIG)
+		draw_circle(r.get_center(), r.size.y * 0.47, Color("e8c9a0"), true, -1.0, true)
+		draw_texture_rect(garment(id.trim_prefix("ropa/")), r, false)
+		return
 	match id:
 		"hielera":
 			for x: float in [44.0, 70.0, 96.0]:
