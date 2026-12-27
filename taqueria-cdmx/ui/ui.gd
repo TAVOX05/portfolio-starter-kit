@@ -80,6 +80,10 @@ static func panel(c := NOCHE) -> PanelContainer:
 	p.add_theme_stylebox_override("panel", box(c, 10, 22, 16))
 	return p
 
+## Lo que cuesta poquito se dice en centavos: una tortilla vale 33.
+static func cost(v: float) -> String:
+	return "$%.2f" % v if v < 10.0 else money(v)
+
 static func money(v: float) -> String:
 	var n := absi(roundi(v))
 	var s := str(n) if n < 1000 else ("%d,%03d" % [n / 1000, n % 1000] if n < 1000000 else "%d,%03d,%03d" % [n / 1000000, n / 1000 % 1000, n % 1000])

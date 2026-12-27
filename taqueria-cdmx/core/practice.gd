@@ -5,12 +5,12 @@ extends Shift
 
 const ORDERS := [
 	{"meat": "suadero", "tortilla": "sencilla", "toppings": ["cebolla", "cilantro"], "extras": [], "qty": 1},
-	{"meat": "longaniza", "tortilla": "con_copia", "toppings": ["cebolla"], "extras": ["limon", "refresco_cola"], "qty": 2},
+	{"meat": "longaniza", "tortilla": "con_copia", "toppings": ["cebolla"], "extras": ["limon", "salsa_verde"], "qty": 2},
 	{"meat": "suadero", "tortilla": "sencilla", "toppings": ["cebolla", "cilantro"], "extras": [], "qty": 3},
 ]
 
 ## Cómo se llama cada lección y qué se aprende.
-const LESSONS := [["Tu primer taco", "Uno de suadero con todo"], ["Copia, salsa y refresco", "Dos de longaniza"], ["¡La Fiesta!", "Todo paga doble: córrele"]]
+const LESSONS := [["Tu primer taco", "Uno de suadero con todo"], ["Copia, limones y salsa", "Dos de longaniza"], ["¡La Fiesta!", "Te dejan más propina: córrele"]]
 
 signal lesson(n: int)
 
@@ -21,6 +21,8 @@ var _pause_left := 1.0
 func _init(p_career: Career) -> void:
 	var lv: Dictionary = Db.level(1).duplicate(true)
 	lv["seg"] = 100000
+	lv["carnes"] = ["suadero", "longaniza"]
+	lv["refrescos"] = false
 	super(p_career, lv, 7)
 	arrivals_open = false
 
@@ -117,7 +119,7 @@ func _bring_next() -> void:
 		["picar", "Píca%s en el tronco" % it_is, false], ["tortilla", "Calienta %s" % ("la tortilla" if it.qty == 1 else "las tortillas"), false], ["servir", "Sirve la carne", false],
 		["verdura", "Ponle " + " y ".join(it.toppings.map(func(x: String) -> String: return x)), false]]
 	if not o.extras.is_empty():
-		tasks.append(["extras", "Pon los limones y el refresco", false])
+		tasks.append(["extras", "Pon los limones y la salsa", false])
 	tasks.append(["entregar", "Toca el plato y cobra", false])
 	var c := Customer.new("vecina", o, 1, 1.0)
 	customers.append(c)
@@ -125,7 +127,7 @@ func _bring_next() -> void:
 	lesson.emit(_next)
 
 ## Aprendiendo no se cobra lo que se riega.
-func spill(_cost: int, _why: String) -> void:
+func spill(_cost: float, _why: String) -> void:
 	pass
 
 ## Quita lo que no pidió el cliente y dice por qué, en vez de castigar.

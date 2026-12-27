@@ -5,9 +5,8 @@ extends Node
 const LOOPS := {"low": "sizzle_low_loop", "crisp": "sizzle_high_pitch_crisp", "burn": "sizzle_burn_loop", "calle": "calle_loop", "lluvia": "lluvia_loop"}
 const SHOTS := ["sizzle_drop", "sizzle_pull", "chop_0", "chop_1", "chop_2", "chop_3", "slice", "whoosh", "catch", "lid", "plastico", "bottle", "coin", "bill", "fail", "perfect", "cash", "tick", "combo", "star", "party", "bark", "splash"]
 
-## Canciones del autor del juego.
-const SONGS := {"el_sazon_de_la_esquina": "El sazón de la esquina", "noche_en_san_felipe": "Noche en San Felipe", "fiesta_en_la_esquina": "Fiesta en la esquina",
-	"sabor_del_comal": "Sabor del comal", "fuego_en_el_asfalto": "Fuego en el asfalto"}
+## Canciones del autor del juego (data/canciones.json). `playlist` son las que ya son tuyas.
+var playlist: Array[String] = ["el_sazon_de_la_esquina", "noche_en_san_felipe"]
 const MUSIC_DB := -15.0      ## por debajo de la manteca: el chisporroteo avisa cuándo sacar la carne
 
 var music_on: bool:
@@ -67,11 +66,13 @@ func party(on: bool) -> void:
 	tw.tween_property(_music, "pitch_scale", 1.07 if on else 1.0, 0.4)
 
 func next_song() -> void:
-	var ids := SONGS.keys()
-	music(_music_db, ids[(ids.find(_song) + 1) % ids.size()])
+	music(_music_db, playlist[(playlist.find(_song) + 1) % playlist.size()])
 
 func song_title() -> String:
-	return SONGS[_song]
+	return Db.songs[_song]["nombre"]
+
+func song() -> String:
+	return _song
 
 func _trim() -> float:
 	return maxf(Ajustes.VOLUME[Ajustes.musica], -20.0)

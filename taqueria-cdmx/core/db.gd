@@ -4,16 +4,16 @@ extends RefCounted
 
 ## Refrescos bien fríos: un solo precio, tres sabores.
 const DRINKS := {"refresco_cola": "cola", "refresco_toronja": "toronja", "refresco_manzana": "manzana"}
-const DRINK_PRICE := 22
+const DRINK_PRICE := 45
 const DRINK_ODDS := 0.4          ## qué tantos clientes piden uno
-const DRINKS_FROM_DAY := 2
-const COPIA_EXTRA := 2           ## la copia se cobra: dos pesitos
 
 static var meats: Dictionary = _load("meats")
 static var levels: Array = _load("levels")
 static var archetypes: Dictionary = _load("archetypes")
 static var events: Dictionary = _load("events")
 static var upgrades: Dictionary = _load("upgrades")
+static var supplies: Dictionary = _load("insumos")
+static var songs: Dictionary = _load("canciones")
 
 static func _load(file: String) -> Variant:
 	var text := FileAccess.get_file_as_string("res://data/%s.json" % file)
@@ -31,5 +31,5 @@ static func level(day: int) -> Dictionary:
 	l["titulo"] = ["Quincena en puente", "Partido en el Azteca", "Viernes de lluvia", "Fiesta patronal"][extra % 4]
 	l["turno"] = ["noche", "tarde", "antro", "manana"][extra % 4]
 	l["llegada_seg"] = maxf(10.5, float(l["llegada_seg"]) - 0.25 * extra)
-	l["estrellas"] = (l["estrellas"] as Array).map(func(n: float) -> int: return int(n * (1.0 + 0.05 * extra) / 50.0) * 50)
+	l["estrellas"] = (l["estrellas"] as Array).map(func(n: float) -> int: return int(n * (1.0 + 0.05 * extra) / 10.0) * 10)
 	return l

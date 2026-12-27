@@ -43,6 +43,7 @@ func _ready() -> void:
 	cinema.cut.connect(title.veil)
 	title.options.connect(func() -> void: options.open(career.help, false, career.is_new()))
 	shop.back.connect(_open_title)
+	shop.songs_changed.connect(_share_songs)
 	hud.pause_pressed.connect(_set_paused.bind(true))
 	shop.opened.connect(func(day: int) -> void: _save_game(); _start_shift(day))
 	hud.skip_practice.connect(_end_practice)
@@ -52,6 +53,7 @@ func _ready() -> void:
 	_build_pause()
 	_build_options()
 	_load_game()
+	_share_songs()
 	Calidad.apply(Ajustes.calidad, Ajustes.fps, view)      # antes de la cortina: se compila lo que de verdad se va a ver
 	view.show_crew(true)
 	# Un puesto lleno detrás de la cortina obliga a compilar cada pipeline una vez.
@@ -140,17 +142,17 @@ func _play() -> void:
 
 func _open_shop() -> void:
 	_close_title()
-	Sfx.music(-15.0)
+	Sfx.music(-13.0)
 	shop.open(career)
 
 func _start_shift(day: int) -> void:
 	_run(Shift.new(career, Db.level(day), randi()))
-	hud.juice.shout("Día %d" % day, "%s  ·  junta %s" % [shift.level["titulo"], Ui.money(shift.goal(1))], Ui.FOSFO, 130, 1.7)
+	hud.juice.shout("Día %d" % day, "%s  ·  gana %s" % [shift.level["titulo"], Ui.money(shift.goal(1))], Ui.FOSFO, 130, 1.7)
 
 func _run(p_shift: Shift) -> void:
 	shop.visible = false
 	_close_title()
-	Sfx.music(Sfx.MUSIC_DB, Sfx.SONGS.keys()[int(p_shift.level["dia"]) % Sfx.SONGS.size()])      # cada día abre con otra rola
+	Sfx.music(Sfx.MUSIC_DB, Sfx.playlist[int(p_shift.level["dia"]) % Sfx.playlist.size()])      # cada día abre con otra rola
 	shift = p_shift
 	view.bind(shift)
 	touch.cancel_all()
@@ -177,12 +179,12 @@ func _end_practice() -> void:
 	hud.visible = false
 	Sfx.stop_ambience()
 	if first:
-		career.money += shift.total()
+		career.money += maxf(0.0, shift.total())
 		career.learn("tutorial")
 	_save_game()
 	_play()
 	if first and running:
-		hud.juice.shout("¡Ahora sí, de verdad!", "Día 1  ·  junta %s" % Ui.money(shift.goal(1)), Ui.FOSFO, 110, 1.9)
+		hud.juice.shout("¡Ahora sí, de verdad!", "Día 1  ·  gana %s" % Ui.money(shift.goal(1)), Ui.FOSFO, 110, 1.9)
 
 func _shift_over() -> void:
 	if shift is Practice:
@@ -216,7 +218,14 @@ func _close_shift() -> void:
 
 func _reset_career() -> void:
 	career = Career.new()             # de cero es de cero: también vuelve el tutorial
+	_share_songs()
 	_save_game()
+
+## La bocina solo toca lo que ya es tuyo.
+func _share_songs() -> void:
+	Sfx.playlist = career.playlist()
+	if Sfx.song() not in Sfx.playlist:
+		Sfx.next_song()
 
 func _notification(what: int) -> void:
 	match what:

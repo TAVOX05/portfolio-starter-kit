@@ -1,13 +1,20 @@
 {
-  "machete_carbono": {"nombre": "Machete de acero al carbón", "precio": 500, "desc": "Un golpe menos por montón.", "efecto": {"golpes_menos": 1}},
-  "cartulina": {"nombre": "Cartulina nueva", "precio": 3000, "desc": "Precios nuevos: todo se vende 20 % más caro.", "efecto": {"precio": 1.2}},
-  "bote_grande": {"nombre": "Bote con calcomanías", "precio": 6500, "desc": "Te dejan el doble de propina.", "efecto": {"propina": 2.0}},
-  "bocina": {"nombre": "Bocina de sonidero", "precio": 11000, "desc": "La Fiesta dura 6 segundos más.", "efecto": {"fiesta": 6.0}},
-  "tanque_respaldo": {"nombre": "Tanque de respaldo", "precio": 16000, "desc": "El doble de tiempo para cambiar el gas.", "efecto": {"gas_tiempo": 2.0}},
-  "tercer_plato": {"nombre": "Barra más larga", "precio": 20000, "desc": "Un plato más en la barra.", "efecto": {"platos": 1}},
-  "papeles": {"nombre": "Permiso en regla", "precio": 28000, "desc": "La camioneta pasa, saluda y te deja tu bono.", "efecto": {"papeles": 1}},
-  "focos_led": {"nombre": "Focos LED con batería", "precio": 38000, "desc": "El apagón ya no te deja a oscuras.", "efecto": {"sin_apagon": 1}},
-  "chalan": {"nombre": "Contratar al Chalán", "precio": 50000, "desc": "Calienta tortillas, no deja que se quemen y sirve los refrescos.", "efecto": {"chalan": 1}},
-  "doble_bola": {"nombre": "Doble bola", "precio": 65000, "desc": "Caben 9 tandas y la manteca no se enfría tan fácil.", "efecto": {"cupo_manteca": 4, "inercia": 0.5}},
-  "taqueria_nocturna": {"nombre": "Local propio en la esquina", "precio": 100000, "desc": "De puesto a taquería de culto: dos lugares más.", "efecto": {"lugares": 2}}
+  "hielera": {"tipo": "puesto", "nombre": "Hielera con refrescos", "precio": 100, "desc": "De cola, toronja y manzana, a $45 cada uno.", "efecto": {"refrescos": 1}},
+  "trompo": {"tipo": "puesto", "nombre": "Trompo de pastor", "precio": 400, "desc": "El que más piden. Va dorándose solo.", "carne": "pastor", "efecto": {}},
+  "tercer_plato": {"tipo": "puesto", "nombre": "Barra más larga", "precio": 700, "desc": "Un plato más y otro cliente en la barra.", "efecto": {"platos": 1, "lugares_barra": 1}},
+  "tripa": {"tipo": "puesto", "nombre": "Charola de tripa", "precio": 1000, "desc": "Suave o bien dorada, como la pidan.", "carne": "tripa", "efecto": {}},
+  "vaporera": {"tipo": "puesto", "nombre": "Vaporera de cabeza", "precio": 1600, "desc": "Al vapor bajo su plástico, lista para picar.", "carne": "cabeza", "efecto": {}},
+  "lengua": {"tipo": "puesto", "nombre": "Lengua en la vaporera", "precio": 2400, "desc": "La fina: se vende a $35.", "carne": "lengua", "pide": "vaporera", "efecto": {}},
+  "taqueria_nocturna": {"tipo": "puesto", "nombre": "Local propio en la esquina", "precio": 9000, "desc": "De puesto a taquería: dos lugares más.", "pide": "tercer_plato", "efecto": {"lugares": 2}},
+
+  "machete_carbono": {"tipo": "equipo", "nombre": "Machete de acero al carbón", "precio": 200, "desc": "Un golpe menos por montón.", "efecto": {"golpes_menos": 1}},
+  "cartulina": {"tipo": "equipo", "nombre": "Cartulina fosforescente", "precio": 550, "desc": "Se ve desde la otra cuadra: llega más gente.", "efecto": {"clientela": 0.85}},
+  "mayoreo": {"tipo": "equipo", "nombre": "Marchante en la Central", "precio": 850, "desc": "Compras por mayoreo: insumos 15 % más baratos.", "efecto": {"insumos": 0.85}},
+  "bote_grande": {"tipo": "equipo", "nombre": "Bote con calcomanías", "precio": 1300, "desc": "Te dejan 50 % más de propina.", "efecto": {"propina": 1.5}},
+  "bocina": {"tipo": "equipo", "nombre": "Bocina de sonidero", "precio": 1800, "desc": "La Fiesta dura 6 segundos más.", "efecto": {"fiesta": 6.0}},
+  "tanque_respaldo": {"tipo": "equipo", "nombre": "Tanque de respaldo", "precio": 2200, "desc": "El doble de tiempo para cambiar el gas.", "efecto": {"gas_tiempo": 2.0}},
+  "papeles": {"tipo": "equipo", "nombre": "Permiso en regla", "precio": 3000, "desc": "La camioneta pasa, saluda y te deja tu bono.", "efecto": {"papeles": 1}},
+  "focos_led": {"tipo": "equipo", "nombre": "Focos LED con batería", "precio": 3800, "desc": "El apagón ya no te deja a oscuras.", "efecto": {"sin_apagon": 1}},
+  "chalan": {"tipo": "equipo", "nombre": "Contratar al Chalán", "precio": 5000, "desc": "Calienta tortillas, no deja que se quemen y sirve los refrescos.", "efecto": {"chalan": 1}},
+  "doble_bola": {"tipo": "equipo", "nombre": "Doble bola", "precio": 6500, "desc": "Caben 9 tandas y la manteca no se enfría tan fácil.", "efecto": {"cupo_manteca": 4, "inercia": 0.5}}
 }

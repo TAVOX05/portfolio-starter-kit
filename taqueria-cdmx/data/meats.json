@@ -1,12 +1,12 @@
 {
-  "pastor":     {"nombre": "Pastor",     "estacion": "trompo",    "precio": 20, "antojo": 4, "golpes": 0, "ventana_dorado": [0.55, 1.05]},
-  "suadero":    {"nombre": "Suadero",    "estacion": "choricera", "precio": 22, "antojo": 3, "golpes": 4,
+  "pastor":     {"nombre": "Pastor",     "estacion": "trompo",    "precio": 13, "antojo": 4, "golpes": 0, "ventana_dorado": [0.55, 1.05]},
+  "suadero":    {"nombre": "Suadero",    "estacion": "choricera", "precio": 13, "antojo": 3, "golpes": 4,
                  "fases": {"cruda": 5.0, "jugoso_sellado": 11.5, "seca": 17.0}},
-  "longaniza":  {"nombre": "Longaniza",  "estacion": "choricera", "precio": 22, "antojo": 2, "golpes": 4,
+  "longaniza":  {"nombre": "Longaniza",  "estacion": "choricera", "precio": 13, "antojo": 2, "golpes": 4,
                  "fases": {"deshecha": 7.5, "jugoso_sellado": 13.0, "seca": 16.0}},
-  "tripa":      {"nombre": "Tripa",      "estacion": "choricera", "precio": 28, "antojo": 1.5, "golpes": 4,
+  "tripa":      {"nombre": "Tripa",      "estacion": "choricera", "precio": 13, "antojo": 1.5, "golpes": 4,
                  "fases": {"chiclosa": 6.0, "suave": 10.5, "a_medias": 14.0, "bien_dorada": 18.5, "pasada": 20.5}},
-  "campechano": {"nombre": "Campechano", "estacion": "tronco",    "precio": 25, "antojo": 2.5, "golpes": 6},
-  "cabeza":     {"nombre": "Cabeza",     "estacion": "vaporera",  "precio": 24, "antojo": 1.2, "golpes": 3},
-  "lengua":     {"nombre": "Lengua",     "estacion": "vaporera",  "precio": 38, "antojo": 0.5, "golpes": 3}
+  "campechano": {"nombre": "Campechano", "estacion": "tronco",    "precio": 13, "antojo": 2.5, "golpes": 6},
+  "cabeza":     {"nombre": "Cabeza",     "estacion": "vaporera",  "precio": 13, "antojo": 1.2, "golpes": 3},
+  "lengua":     {"nombre": "Lengua",     "estacion": "vaporera",  "precio": 35, "antojo": 0.5, "golpes": 3}
 }

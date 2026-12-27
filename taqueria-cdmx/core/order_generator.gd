@@ -54,7 +54,7 @@ func make(level: Dictionary, arch: Dictionary, burst := false) -> Order:
 		o.extras.append(SALSAS.keys()[rng.randi() % 3])
 	if rng.randf() < 0.3:
 		o.extras.append("limon")
-	if int(level["dia"]) >= Db.DRINKS_FROM_DAY and rng.randf() < Db.DRINK_ODDS:
+	if level["refrescos"] and rng.randf() < Db.DRINK_ODDS:
 		o.extras.append(Db.DRINKS.keys()[rng.randi() % Db.DRINKS.size()])
 	o.build_pending()
 	o.dialogue = speak(o, arch)

@@ -1,13 +1,19 @@
 class_name ShopScreen
 extends PanelContainer
-## Entre turnos: en qué gastar lo ganado y qué día abrir. Un día ya pasado se puede repetir
-## para sacarle sus tres estrellas.
+## Entre turnos: en qué gastar la ganancia y qué día abrir. Un día ya pasado se puede repetir
+## para sacarle sus tres estrellas. Cuatro pestañas: lo que agranda el puesto, el equipo, las
+## canciones y a cómo salen los insumos.
 
 signal opened(day: int)
 signal back
+signal songs_changed
+
+const TABS := [["puesto", "El puesto"], ["equipo", "Equipo"], ["rolas", "Rolas"], ["insumos", "Insumos"]]
+const DISC := {"fiesta_en_la_esquina": Color("ff5fa2"), "sabor_del_comal": Color("f0a030"), "fuego_en_el_asfalto": Color("e23b2a"), "noche_en_san_felipe": Color("5a78e0"), "el_sazon_de_la_esquina": Color("6fbf45")}
 
 var career: Career
 var day := 1
+var tab := "puesto"
 var _body: VBoxContainer
 var _cards: ScrollContainer
 var _days: ScrollContainer
@@ -17,6 +23,12 @@ func _ready() -> void:
 	theme = Ui.theme()
 	add_theme_stylebox_override("panel", Ui.box(Color(0.045, 0.042, 0.047, 0.93), 0, 96, 18))
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	visibility_changed.connect(_stop_preview)
+
+## La que andabas oyendo sin comprar se queda en la tienda.
+func _stop_preview() -> void:
+	if not visible and career != null and Sfx.song() not in career.playlist():
+		Sfx.next_song()
 
 func open(p_career: Career) -> void:
 	career = p_career
@@ -31,7 +43,7 @@ func rebuild() -> void:
 	_body = Ui.vbox(12)
 	add_child(_body)
 	_body.add_child(_top())
-	_body.add_child(_upgrades())
+	_body.add_child(_goods())
 	_body.add_child(_bottom())
 	_show_places.call_deferred()
 
@@ -40,9 +52,15 @@ func _show_places() -> void:
 	_days.scroll_horizontal = 100000 if day == career.day else maxi(0, (day - 2) * 122)
 
 func _top() -> Control:
-	var h := Ui.hbox(22)
+	var h := Ui.hbox(14)
 	h.add_child(Ui.button("Inicio", func() -> void: back.emit(), 26, Ui.PAPEL, Vector2(120, 60)))
-	h.add_child(Ui.label("Mejora tu puesto", 56, Ui.FOSFO, true))
+	for t: Array in TABS:
+		var b := Ui.button(t[1], _show_tab.bind(t[0]), 30, Ui.FOSFO if t[0] == tab else Color(0.30, 0.28, 0.27), Vector2(0, 60))
+		b.name = "tab_" + String(t[0])
+		if t[0] != tab:
+			for k: String in ["font_color", "font_hover_color"]:
+				b.add_theme_color_override(k, Ui.PAPEL)
+		h.add_child(b)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(gap)
@@ -52,6 +70,11 @@ func _top() -> Control:
 	h.add_child(Ui.label(Ui.money(career.money), 60, Juice.GOLD, true))
 	return h
 
+func _show_tab(id: String) -> void:
+	tab = id
+	_at = 0
+	rebuild()
+
 func _purse(paint: Callable) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(42, 62)
@@ -60,7 +83,7 @@ func _purse(paint: Callable) -> Control:
 	return c
 
 ## Primero lo que falta, de barato a caro; lo que ya tienes queda al final.
-func _upgrades() -> Control:
+func _goods() -> Control:
 	_cards = ScrollContainer.new()
 	_cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_cards.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -69,53 +92,129 @@ func _upgrades() -> Control:
 	var row := Ui.hbox(16)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_cards.add_child(row)
-	var ids := Db.upgrades.keys()
-	ids.sort_custom(func(a: String, b: String) -> bool: return _rank(a) < _rank(b))
-	for id: String in ids:
-		row.add_child(_card(id))
+	match tab:
+		"insumos":
+			row.add_child(_tacos_table())
+			row.add_child(_supplies_table())
+		"rolas":
+			var ids := Db.songs.keys()
+			var mine := career.playlist()
+			ids.sort_custom(func(a: String, b: String) -> bool: return float(Db.songs[a]["precio"]) + 1e6 * int(a in mine) < float(Db.songs[b]["precio"]) + 1e6 * int(b in mine))
+			for id: String in ids:
+				row.add_child(_song_card(id))
+		_:
+			var ids := Db.upgrades.keys().filter(func(id: String) -> bool: return Db.upgrades[id]["tipo"] == tab)
+			ids.sort_custom(func(a: String, b: String) -> bool: return _rank(a) < _rank(b))
+			for id: String in ids:
+				row.add_child(_card(id))
 	return _cards
 
 func _rank(id: String) -> float:
 	return float(Db.upgrades[id]["precio"]) + (1000000.0 if id in career.upgrades else 0.0)
 
-func _card(id: String) -> Control:
-	var u: Dictionary = Db.upgrades[id]
-	var mine := id in career.upgrades
-	var can := career.money >= float(u["precio"])
+func _paper(bright: bool, icon: UpgradeIcon, title: String, desc: String) -> Array:
 	var p := PanelContainer.new()
 	p.custom_minimum_size = Vector2(266, 470)
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER      # en tableta no se estiran
 	p.mouse_filter = Control.MOUSE_FILTER_PASS
-	p.add_theme_stylebox_override("panel", Ui.box(Ui.PAPEL if can or mine else Color("a39d92"), 12, 14, 12))
+	p.add_theme_stylebox_override("panel", Ui.box(Ui.PAPEL if bright else Color("a39d92"), 12, 14, 12))
 	var v := Ui.vbox(4)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(v)
-	v.add_child(UpgradeIcon.new(id))
-	for spec: Array in [[u["nombre"], 29, true], [u["desc"], 22, false]]:
-		var l := Ui.label(spec[0], spec[1], Ui.TINTA, spec[2])
+	v.add_child(icon)
+	for spec: Array in [[title, 29, true], [desc, 22, false]]:
+		if spec[0] == "":
+			continue
+		var l := _ink(spec[0], spec[1], Ui.TINTA, spec[2])
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size = Vector2(238, 0)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_constant_override("line_spacing", -4)
 		v.add_child(l)
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(gap)
+	return [p, v]
+
+static func _ink(text: String, px: int, color := Ui.TINTA, bold := false) -> Label:
+	var l := Ui.label(text, px, color, bold)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
+
+## Botón que deja arrastrar el carrusel desde encima.
+func _pay_button(id: String, text: String, can: bool, color: Color, act: Callable) -> Button:
+	var b := Ui.button(text, act, 36, color if can else Color("6d6861"), Vector2(0, 62))
+	b.name = id
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	b.disabled = not can
+	return b
+
+func _card(id: String) -> Control:
+	var u: Dictionary = Db.upgrades[id]
+	var mine := id in career.upgrades
+	var can := career.money >= float(u["precio"]) and not career.is_locked(id)
+	var made := _paper(can or mine, UpgradeIcon.new(id), u["nombre"], u["desc"])
+	var v: VBoxContainer = made[1]
+	var gain := ""
+	if u.has("carne"):
+		gain = "Te deja %s por taco" % Ui.cost(_margin(u["carne"]))
+	elif id == "hielera":
+		gain = "Te deja %s cada uno" % Ui.money(Db.DRINK_PRICE - Costs.each("refresco") * _discount())
+	if gain != "":
+		v.add_child(_ink(gain, 22, Color("2f7a2a"), true))
 	if mine:
-		var l := Ui.label("Ya es tuya", 30, Color("2f7a2a"), true)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(l)
+		v.add_child(_ink("Ya es tuyo", 30, Color("2f7a2a"), true))
+	elif career.is_locked(id):
+		v.add_child(_ink("Primero: %s" % Db.upgrades[u["pide"]]["nombre"], 22, Color("9c2f1c")))
 	else:
-		var b := Ui.button(Ui.money(u["precio"]), _buy.bind(id), 36, Ui.VERDE if can else Color("6d6861"), Vector2(0, 62))
-		b.mouse_filter = Control.MOUSE_FILTER_PASS     # deja arrastrar el carrusel desde el botón
-		b.disabled = not can
-		v.add_child(b)
-	return p
+		v.add_child(_pay_button("compra_" + id, Ui.money(u["precio"]), can, Ui.VERDE, _buy.bind(id)))
+	return made[0]
+
+func _discount() -> float:
+	return float(career.effects().get("insumos", 1.0))
+
+func _margin(meat: String) -> float:
+	return Order.price_of(meat) - Costs.full_taco(meat) * _discount()
+
+## Se puede oír antes de comprarla.
+func _song_card(id: String) -> Control:
+	var song: Dictionary = Db.songs[id]
+	var mine := id in career.playlist()
+	var can := career.money >= float(song["precio"])
+	var disc := UpgradeIcon.new("cancion")
+	disc.tint = DISC.get(id, disc.tint)
+	var made := _paper(can or mine, disc, song["nombre"], "Suena en tu puesto." if mine else "Óyela antes de comprarla.")
+	var v: VBoxContainer = made[1]
+	var hear := Ui.button("Suena ahora" if Sfx.song() == id and Sfx.music_on else "Escuchar", _hear.bind(id), 26, Ui.TINTA, Vector2(0, 54))
+	hear.name = "oye_" + id
+	hear.mouse_filter = Control.MOUSE_FILTER_PASS
+	for k: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+		hear.add_theme_color_override(k, Ui.PAPEL)
+	v.add_child(hear)
+	if mine:
+		v.add_child(_ink("Ya es tuya", 30, Color("2f7a2a"), true))
+	else:
+		v.add_child(_pay_button("compra_" + id, Ui.money(song["precio"]), can, Ui.VERDE, _buy_song.bind(id)))
+	return made[0]
+
+func _hear(id: String) -> void:
+	if not Sfx.music_on:
+		Sfx.set_music(true)
+	Sfx.music(-9.0, id)
+	_at = _cards.scroll_horizontal
+	rebuild()
+
+func _buy_song(id: String) -> void:
+	if career.buy_song(id):
+		songs_changed.emit()
+		Sfx.music(-9.0, id)
+		_celebrate("¡Tuya!", Db.songs[id]["nombre"])
 
 func _buy(id: String) -> void:
-	if not career.buy_upgrade(id):
-		return
+	if career.buy_upgrade(id):
+		_celebrate("¡Tuyo!", Db.upgrades[id]["nombre"])
+
+func _celebrate(title: String, what: String) -> void:
 	_at = _cards.scroll_horizontal
 	Sfx.play("cash", -2.0, 1.0)
 	Sfx.play("star", -5.0, 1.0)
@@ -123,9 +222,73 @@ func _buy(id: String) -> void:
 	rebuild()
 	var j := Juice.new()
 	get_parent().add_child(j)
-	j.shout("¡Tuya!", Db.upgrades[id]["nombre"], Ui.VERDE, 120, 1.1)
+	j.shout(title, what, Ui.VERDE, 120, 1.1)
 	j.confetti(70)
 	get_tree().create_timer(3.5).timeout.connect(j.queue_free)
+
+# --- Insumos --------------------------------------------------------------------
+
+func _table(title: String, note: String, columns: int, wide: float) -> Array:
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(wide, 470)
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	p.add_theme_stylebox_override("panel", Ui.box(Ui.PAPEL, 12, 24, 14))
+	var v := Ui.vbox(6)
+	p.add_child(v)
+	v.add_child(Ui.label(title, 32, Ui.TINTA, true))
+	var g := GridContainer.new()
+	g.columns = columns
+	g.add_theme_constant_override("h_separation", 20)
+	g.add_theme_constant_override("v_separation", 8)
+	v.add_child(g)
+	var l := Ui.label(note, 20, Color(Ui.TINTA, 0.75))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(wide - 60.0, 0)
+	v.add_child(l)
+	return [p, g]
+
+static func _cell(g: GridContainer, text: String, right := false, color := Ui.TINTA, bold := false) -> void:
+	var l := Ui.label(text, 22, color, bold)
+	if right:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	else:
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g.add_child(l)
+
+## Lo que deja cada taco, ya con tortilla, verdura y gas.
+func _tacos_table() -> Control:
+	var made := _table("Lo que te deja cada taco", "Con cebolla, cilantro, manteca y gas. La copia pone otra tortilla: %s." % Ui.cost(Costs.tortilla(false) * _discount()), 4, 556)
+	for h: String in ["", "Vendes", "Te cuesta", "Te deja"]:
+		_cell(made[1], h, h != "", Color(Ui.TINTA, 0.6))
+	for m: String in ["suadero", "longaniza", "campechano", "pastor", "tripa", "cabeza", "lengua"]:
+		var own := m in career.menu(maxi(2, career.day))
+		var c := Ui.TINTA if own else Color(Ui.TINTA, 0.55)
+		_cell(made[1], String(Db.meats[m]["nombre"]) + ("" if own else " (no tienes)"), false, c, own)
+		_cell(made[1], Ui.money(Order.price_of(m)), true, c)
+		_cell(made[1], Ui.cost(Costs.full_taco(m) * _discount()), true, c)
+		_cell(made[1], Ui.cost(_margin(m)), true, Color("2f7a2a") if own else c, own)
+	var cold := "hielera" in career.upgrades
+	var c := Ui.TINTA if cold else Color(Ui.TINTA, 0.55)
+	_cell(made[1], "Refresco" + ("" if cold else " (no tienes)"), false, c, cold)
+	_cell(made[1], Ui.money(Db.DRINK_PRICE), true, c)
+	_cell(made[1], Ui.money(Costs.each("refresco") * _discount()), true, c)
+	_cell(made[1], Ui.money(Db.DRINK_PRICE - Costs.each("refresco") * _discount()), true, Color("2f7a2a") if cold else c, cold)
+	return made[0]
+
+func _supplies_table() -> Control:
+	var note := "Precios de referencia en CDMX, diciembre de 2026." + (" Tu marchante te rebaja 15 %." if _discount() < 1.0 else "")
+	var made := _table("A cómo compras", note, 4, 832)
+	var ids := Db.supplies.keys()
+	var half := ceili(ids.size() / 2.0)
+	for i in half:
+		for j: int in [i, i + half]:
+			if j < ids.size():
+				var d: Dictionary = Db.supplies[ids[j]]
+				_cell(made[1], d["nombre"])
+				var price := float(d["precio"])
+				_cell(made[1], "%s %s" % ["$%.2f" % price if fmod(price, 1.0) > 0.0 else Ui.money(price), {"kilo": "el kilo", "pieza": "la pieza", "orden": "por orden"}[d["por"]]], true)
+	return made[0]
 
 func _bottom() -> Control:
 	var h := Ui.hbox(18)
@@ -160,14 +323,11 @@ func _about() -> Control:
 	var v := Ui.vbox(-2)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(Ui.label(level["titulo"], 38, Ui.FOSFO, true))
-	var before: Array = Db.level(day - 1)["carnes"] if day > 1 else level["carnes"]
-	var fresh: Array = (level["carnes"] as Array).filter(func(m: String) -> bool: return m not in before)
-	if day == Db.DRINKS_FROM_DAY:
-		fresh.append("refrescos")
+	var fresh: Array = ["campechanos: suadero y longaniza revueltos"] if day == 2 else []
 	var goals: Array = level["estrellas"]
 	if not fresh.is_empty():
 		v.add_child(Ui.label("Nuevo: %s" % " y ".join(fresh), 25, Ui.VERDE))
 	elif career.best_of(day) > 0:
 		v.add_child(Ui.label("Tu récord: %s" % Ui.money(career.best_of(day)), 25, Ui.VERDE))
-	v.add_child(Ui.label("Estrellas: %s, %s y %s" % [Ui.money(goals[0]), Ui.money(goals[1]), Ui.money(goals[2])], 25))
+	v.add_child(Ui.label("Estrellas por ganancia: %s, %s y %s" % [Ui.money(goals[0]), Ui.money(goals[1]), Ui.money(goals[2])], 25))
 	return v

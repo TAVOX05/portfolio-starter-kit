@@ -103,9 +103,9 @@ func _process(dt: float) -> bool:
 				_money = main.career.money
 		"mejoras":
 			if main.shop.visible and main.career.upgrades.is_empty():
-				press("$500")
+				press("$100")
 			elif main.shop.visible:
-				if main.career.money != _money - 500.0:
+				if main.career.money != _money - 100.0:
 					return _end("la mejora no costó lo que dice")
 				if press("Abrir día 2"):
 					_stage = "dia2"

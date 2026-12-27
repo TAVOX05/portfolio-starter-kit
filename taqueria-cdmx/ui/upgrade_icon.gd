@@ -7,6 +7,7 @@ const INK := Color("14120f")
 const BIG := 1.5
 
 var id := ""
+var tint := Color("ff5fa2")          ## el centro del disco, para distinguir las canciones
 
 func _init(p_id: String) -> void:
 	id = p_id
@@ -36,6 +37,49 @@ func _word(s: String, at: Vector2, px: int, c := INK) -> void:
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * BIG)
 	match id:
+		"hielera":
+			for x: float in [44.0, 70.0, 96.0]:
+				_box(Rect2(x, 14, 13, 44), [Color("7a3420"), Color("f0572b"), Color("e8a23a")][int((x - 44.0) / 26.0)])
+				_box(Rect2(x + 3, 4, 7, 10), Color("f3ecdc"))
+			_box(Rect2(20, 52, 110, 58), Color("48a7d8"))
+			_box(Rect2(14, 44, 122, 15), Color("f3ecdc"))
+		"trompo":
+			_line([Vector2(75, 4), Vector2(75, 114)], 7.0)
+			_fill([Vector2(40, 34), Vector2(110, 34), Vector2(98, 72), Vector2(84, 96), Vector2(66, 96), Vector2(52, 72)], Color("e0592a"))
+			for y: float in [48.0, 62.0, 76.0]:
+				_line([Vector2(50 + (y - 48) * 0.35, y), Vector2(100 - (y - 48) * 0.35, y + 3)], 4.0)
+			_fill([Vector2(60, 32), Vector2(62, 14), Vector2(88, 14), Vector2(90, 32)], Color("f2b632"))
+			_line([Vector2(52, 112), Vector2(98, 112)], 9.0)
+		"tripa":
+			_fill([Vector2(18, 40), Vector2(132, 40), Vector2(120, 106), Vector2(30, 106)], Color("a7adb3"))
+			for i in 7:
+				var at := Vector2(42 + 22 * (i % 4) + 11 * (i / 4), 62 + 22 * (i / 4))
+				draw_arc(at, 11, 0.3 * i, 0.3 * i + 5.0, 16, INK, 13.0, true)
+				draw_arc(at, 11, 0.3 * i, 0.3 * i + 5.0, 16, Color("f0cdb0"), 7.0, true)
+		"vaporera", "lengua":
+			_box(Rect2(20, 56, 110, 52), Color("a7adb3"))
+			if id == "vaporera":
+				_fill([Vector2(16, 58), Vector2(30, 34), Vector2(62, 26), Vector2(98, 30), Vector2(122, 38), Vector2(134, 58)], Color("d8ecf2"))
+				_line([Vector2(46, 34), Vector2(58, 54)], 4.0)
+				_line([Vector2(96, 32), Vector2(88, 54)], 4.0)
+			else:
+				_fill([Vector2(26, 58), Vector2(32, 34), Vector2(58, 24), Vector2(96, 28), Vector2(122, 44), Vector2(124, 58)], Color("d9a79c"))
+				_line([Vector2(44, 46), Vector2(98, 42)], 4.0)
+			for x: float in [44.0, 75.0, 106.0]:
+				draw_arc(Vector2(x, 12), 7, PI * 0.5, PI * 1.5, 10, INK, 5.0, true)
+		"mayoreo":
+			_fill([Vector2(26, 46), Vector2(124, 46), Vector2(112, 108), Vector2(38, 108)], Color("b9793c"))
+			for y: float in [66.0, 86.0]:
+				_line([Vector2(34, y), Vector2(116, y)], 4.0)
+			_disc(Vector2(48, 34), 17, Color("e23b4a"))
+			_disc(Vector2(76, 26), 19, Color("6fbf45"))
+			_disc(Vector2(104, 34), 17, Color("f3ecdc"))
+		"cancion":
+			_disc(Vector2(75, 59), 54, Color("2c2932"))
+			for rr: float in [42.0, 34.0]:
+				draw_arc(Vector2(75, 59), rr, 0, TAU, 40, Color("57525f"), 2.5, true)
+			_disc(Vector2(75, 59), 23, tint)
+			draw_circle(Vector2(75, 59), 5, INK)
 		"machete_carbono":
 			_fill([Vector2(14, 34), Vector2(104, 24), Vector2(108, 66), Vector2(22, 72)], Color("d9dfe4"))
 			_line([Vector2(108, 48), Vector2(142, 54)], 17.0)

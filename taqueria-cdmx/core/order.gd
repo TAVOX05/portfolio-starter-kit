@@ -46,8 +46,9 @@ func taco_count() -> int:
 		n += it.qty
 	return n
 
-static func price_of(meat: String, tortilla: String) -> int:
-	return int(Db.meats[meat]["precio"]) + (Db.COPIA_EXTRA if tortilla == "con_copia" else 0)
+## Precio parejo: la copia va por cuenta de la casa.
+static func price_of(meat: String) -> int:
+	return int(Db.meats[meat]["precio"])
 
 ## Mismo contrato JSON que usa diseño para escribir pedidos a mano.
 func to_dict(archetype: String) -> Dictionary:

@@ -1,0 +1,20 @@
+{
+  "suadero":   {"nombre": "Suadero",            "precio": 150,   "por": "kilo",  "gramos": 30, "rinde": 0.65, "grupo": "carne"},
+  "longaniza": {"nombre": "Longaniza",          "precio": 93,    "por": "kilo",  "gramos": 30, "rinde": 0.75, "grupo": "carne"},
+  "pastor":    {"nombre": "Pastor adobado",     "precio": 105,   "por": "kilo",  "gramos": 30, "rinde": 0.70, "grupo": "carne"},
+  "tripa":     {"nombre": "Tripa",              "precio": 89,    "por": "kilo",  "gramos": 30, "rinde": 0.40, "grupo": "carne"},
+  "cabeza":    {"nombre": "Cabeza con hueso",   "precio": 85,    "por": "kilo",  "gramos": 30, "rinde": 0.35, "grupo": "carne"},
+  "lengua":    {"nombre": "Lengua",             "precio": 340,   "por": "kilo",  "gramos": 30, "rinde": 0.55, "grupo": "carne"},
+  "manteca":   {"nombre": "Manteca",            "precio": 70,    "por": "kilo",  "gramos": 5,  "rinde": 1.0,  "grupo": "carne"},
+  "tortilla":  {"nombre": "Tortilla taquera",   "precio": 22.25, "por": "kilo",  "gramos": 15, "rinde": 1.0,  "grupo": "tortillas"},
+  "cebolla":   {"nombre": "Cebolla",            "precio": 17,    "por": "kilo",  "gramos": 8,  "rinde": 0.85, "grupo": "verdura"},
+  "cilantro":  {"nombre": "Cilantro",           "precio": 22,    "por": "kilo",  "gramos": 4,  "rinde": 0.70, "grupo": "verdura"},
+  "pina":      {"nombre": "Piña",               "precio": 20,    "por": "kilo",  "gramos": 8,  "rinde": 0.50, "grupo": "verdura"},
+  "limon":     {"nombre": "Limón",              "precio": 19.5,  "por": "kilo",  "gramos": 40, "rinde": 1.0,  "grupo": "verdura"},
+  "salsa_verde": {"nombre": "Tomate para la verde",   "precio": 13,  "por": "kilo", "gramos": 25, "rinde": 0.85, "grupo": "verdura"},
+  "salsa_roja":  {"nombre": "Jitomate para la roja",  "precio": 37,  "por": "kilo", "gramos": 25, "rinde": 0.85, "grupo": "verdura"},
+  "salsa_arbol": {"nombre": "Chile de árbol",         "precio": 175, "por": "kilo", "gramos": 3,  "rinde": 1.0,  "grupo": "verdura"},
+  "refresco":  {"nombre": "Refresco de vidrio", "precio": 25,    "por": "pieza", "gramos": 0,  "rinde": 1.0,  "grupo": "refrescos"},
+  "gas":       {"nombre": "Gas",                "precio": 21.21, "por": "kilo",  "gramos": 30, "rinde": 1.0,  "grupo": "gas"},
+  "plato":     {"nombre": "Bolsa y servilletas", "precio": 1.2,  "por": "orden", "gramos": 0,  "rinde": 1.0,  "grupo": "platos"}
+}

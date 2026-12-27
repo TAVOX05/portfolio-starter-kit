@@ -39,7 +39,7 @@ func _process(dt: float) -> bool:
 			main.shift.kitchen.vaporera.open = false   # con el dedo no se puede abrir el día 1
 		if main.running and not main.shift is Practice:
 			print("tutorial completo en %d s, %d pasos, %d pesos, %d fiestas" % [int(_since), _steps, main.career.money, _parties])
-			if main.career.money < 100.0 or _parties != 1:
+			if main.career.money < 40.0 or _parties != 1:
 				return _done("el tutorial debe pagar y enseñar la Fiesta")
 			_q.clear()
 			_next_lesson()
@@ -76,6 +76,7 @@ func _next_lesson() -> void:
 	_steps = 0
 	var l: Array = LESSONS[_i]
 	main.career.learned.clear()
+	main.career.upgrades.assign(Career.usual(l[0]))
 	var s := Shift.new(main.career, Db.level(l[0]), 5)
 	s._schedule.clear()
 	s.arrivals_open = false

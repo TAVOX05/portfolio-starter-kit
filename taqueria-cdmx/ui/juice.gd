@@ -32,16 +32,16 @@ func clear() -> void:
 
 ## Monedas de `from` a `to` con su letrero. Más dinero, más monedas.
 func money(from: Vector2, to: Vector2, amount: int, tag := "", color := Ui.FOSFO) -> void:
-	var n := clampi(3 + amount / 30, 4, 16)
+	var n := clampi(3 + amount / 8, 4, 16)
 	for i in n:
 		var side := Vector2(randf_range(-150, 150), randf_range(-150, -30))
 		_coins.append({"a": from + Vector2(randf_range(-26, 26), randf_range(-16, 16)), "b": from + side, "c": to, "t": -0.028 * i, "r": randf_range(13, 18), "s": randf() * TAU,
 			"pay": amount if i == 0 else 0})
-	_texts.append({"at": from + Vector2(0, -10), "text": "+" + Ui.money(amount), "tag": tag, "color": color, "size": clampi(44 + amount / 12, 46, 84), "t": 0.0})
+	_texts.append({"at": from + Vector2(0, -10), "text": "+" + Ui.money(amount), "tag": tag, "color": color, "size": clampi(44 + amount / 3, 46, 84), "t": 0.0})
 
 ## Dinero que se va: letrero rojo que se cae, con el motivo.
-func loss(at: Vector2, amount: int, why: String) -> void:
-	_texts.append({"at": at, "text": "-" + Ui.money(amount), "tag": why, "color": Ui.ROJO.lightened(0.25), "size": 62, "t": 0.0, "fall": true})
+func loss(at: Vector2, amount: float, why: String) -> void:
+	_texts.append({"at": at, "text": "-" + Ui.cost(amount), "tag": why, "color": Ui.ROJO.lightened(0.25), "size": 62, "t": 0.0, "fall": true})
 
 func shout(text: String, sub := "", color := Ui.FOSFO, size_px := 110, seconds := 1.2) -> void:
 	if _shouts.size() > 2:

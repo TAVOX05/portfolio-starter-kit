@@ -11,6 +11,7 @@ func _process(dt: float) -> bool:
 	_t += dt
 	if main.curtain.visible or not main.title.visible:
 		return false
+	main.career.upgrades.assign(Career.STATIONS + (["tercer_plato"] as Array[String]))
 	main.career.learned.assign(["tutorial", "suadero", "longaniza", "campechano", "pastor", "tripa", "cabeza", "lengua"])
 	main._start_shift(6)
 	main.running = false
@@ -95,7 +96,7 @@ func _crooked() -> void:
 	k.put_tortilla(false)
 	k.comal[0].t = 0.5
 	k.comal[1].t = Kitchen.TORTILLA_WARM + 1.0
-	var lost: int = s.spoiled
+	var lost := s.spoiled
 	_press(0, v.screen(Layout.comal_slot(0)))
 	if k.comal.size() != 1 or k.comal[0].t > 1.0 or s.spoiled != lost:
 		_fail("tocar la fría no manda la que ya estaba caliente")

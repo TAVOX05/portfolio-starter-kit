@@ -14,11 +14,12 @@ func _process(dt: float) -> bool:
 		if not main.curtain.visible:
 			main.title.visible = false
 			main.career.day = _day
+			main.career.upgrades.assign(Career.usual(_day))
 			main.career.learned.assign(["tutorial", "suadero", "longaniza", "campechano", "pastor", "tripa", "cabeza", "lengua"])
 			main._start_shift(_day)
 			main.shift.spoke.connect(func(_c: Customer, text: String) -> void:
 				print("RECLAMO %5.1f %s" % [main.shift.time, text]))
-			main.shift.kitchen.wasted.connect(func(what: String, why: String, cost: int) -> void: print("MERMA %5.1f %s: %s (%d)" % [main.shift.time, what, why, cost]))
+			main.shift.kitchen.wasted.connect(func(what: String, why: String, cost: float) -> void: print("MERMA %5.1f %s: %s (%.2f)" % [main.shift.time, what, why, cost]))
 		return false
 	var s: Shift = main.shift
 	if not main.running:

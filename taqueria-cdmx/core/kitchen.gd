@@ -3,7 +3,7 @@ extends RefCounted
 ## Las estaciones del puesto. No sabe nada de nodos, dedos ni dibujos:
 ## la vista 3D, los bots y los tests llaman a las mismas funciones.
 
-signal wasted(what: String, why: String, cost: int)     ## se tiró comida: lo que vale
+signal wasted(what: String, why: String, cost: float)     ## se tiró comida: lo que vale
 signal tortilla_burnt
 signal said(text: String)
 signal sound(id: String)
@@ -12,7 +12,6 @@ const FRY := ["suadero", "longaniza", "tripa"]
 const TORTILLA_WARM := 2.2
 const COMAL_SLOTS := 6
 const PARTY_SPEED := 2.5            ## en la Fiesta todo sale volando
-const TORTILLA_COST := 5
 const RELIGHT_HEAT := 0.75
 const PINA_CATCH := Vector2(0.62, 0.88)   ## ventana para cachar, en segundos de vuelo
 
@@ -150,7 +149,7 @@ func best_pile(meat: String) -> int:
 
 func trash_piece(piece: MeatPiece) -> void:
 	pieces.erase(piece)
-	wasted.emit(piece.meat, "Carne tirada", meat_cost(piece.meat) * piece.portions)
+	wasted.emit(piece.meat, "Carne tirada", Costs.meat(piece.meat) * piece.portions)
 
 # --- Vaporera --------------------------------------------------------------
 
@@ -218,7 +217,7 @@ func drop_unwanted(plate_i: int, keep: Array) -> void:
 	for t: Taco in plates[plate_i].tacos.duplicate():
 		if t not in keep:
 			plates[plate_i].tacos.erase(t)
-			wasted.emit(t.meat if t.is_filled() else "tortilla", "Sobró en el plato", taco_cost(t))
+			wasted.emit(t.meat if t.is_filled() else "tortilla", "Sobró en el plato", Costs.taco(t))
 
 func chop_bonus() -> int:
 	return int(fx.get("golpes_menos", 0)) + (99 if party else 0)
@@ -226,7 +225,7 @@ func chop_bonus() -> int:
 func trash_pile(pile_i: int) -> void:
 	var pile := piles[pile_i]
 	if not pile.is_empty():
-		wasted.emit(pile.kind(), "Carne tirada", meat_cost(pile.kind()) * pile.left)
+		wasted.emit(pile.kind(), "Carne tirada", Costs.meat(pile.kind()) * pile.left)
 		pile.clear()
 
 # --- Tortillas y barra -----------------------------------------------------
@@ -239,12 +238,19 @@ func put_tortilla(copia: bool) -> bool:
 	comal.append(t)
 	return true
 
-## La carne vale la mitad de lo que se vende.
-static func meat_cost(meat: String) -> int:
-	return ceili(float(Db.meats[meat]["precio"]) * 0.5) if Db.meats.has(meat) else 0
-
-static func taco_cost(t: Taco) -> int:
-	return meat_cost(t.meat) + TORTILLA_COST * (2 if t.tortilla == "con_copia" else 1)
+## Lo que hay hecho y nadie se llevó: al cerrar ya no sirve.
+func leftovers() -> float:
+	var sum := 0.0
+	for p in pieces:
+		sum += Costs.meat(p.meat) * p.portions
+	for p in piles:
+		sum += Costs.meat(p.kind()) * p.left if not p.is_empty() else 0.0
+	for t in comal:
+		sum += Costs.tortilla(t.copia)
+	for pl in plates:
+		for t in pl.tacos:
+			sum += Costs.taco(t)
+	return sum
 
 func is_burnt(t: Tortilla) -> bool:
 	return t.t >= tortilla_burn
@@ -254,7 +260,7 @@ func trash_burnt() -> void:
 	for t: Tortilla in comal.duplicate():
 		if is_burnt(t):
 			comal.erase(t)
-			wasted.emit("tortilla", "Tortilla quemada", TORTILLA_COST * (2 if t.copia else 1))
+			wasted.emit("tortilla", "Tortilla quemada", Costs.tortilla(t.copia))
 
 ## Pasa una tortilla del comal al plato activo. Fría se rompe; quemada, a la basura.
 func plate_tortilla(i: int) -> bool:
@@ -269,7 +275,7 @@ func plate_tortilla(i: int) -> bool:
 	var t := comal[i]
 	comal.remove_at(i)
 	if t.t < TORTILLA_WARM:
-		wasted.emit("tortilla", "Tortilla rota por fría", TORTILLA_COST * (2 if t.copia else 1))
+		wasted.emit("tortilla", "Tortilla rota por fría", Costs.tortilla(t.copia))
 		return false
 	var taco := Taco.new()
 	taco.tortilla = "con_copia" if t.copia else "sencilla"
@@ -303,7 +309,7 @@ func return_drinks(plate_i: int, keep: Array = []) -> void:
 func trash_plate(plate_i: int) -> void:
 	var pl := plates[plate_i]
 	if not pl.tacos.is_empty():
-		wasted.emit("plato", "Plato tirado", pl.tacos.reduce(func(a: int, t: Taco) -> int: return a + taco_cost(t), 0))
+		wasted.emit("plato", "Plato tirado", pl.tacos.reduce(func(a: float, t: Taco) -> float: return a + Costs.taco(t), 0.0))
 	return_drinks(plate_i)
 	pl.clear()
 
@@ -330,7 +336,7 @@ func slice_trompo(straightness: float, seconds: float, taco: Taco = null) -> Dic
 ## Un tajo para quitar la cara quemada; esa carne no se sirve.
 func clean_trompo() -> void:
 	trompo.slice(1.0, 0.2)
-	wasted.emit("pastor", "Pastor quemado", meat_cost("pastor") / 2)
+	wasted.emit("pastor", "Pastor quemado", Costs.meat("pastor") * 0.5)
 	sound.emit("slice")
 
 ## Avienta la piña hacia el último taco al pastor servido en el plato activo.
@@ -366,4 +372,4 @@ func hand_pina(plate_i: int, taco_i: int) -> bool:
 func _drop_pina() -> void:
 	pina_flight = -1.0
 	on_floor += 1
-	wasted.emit("pina", "La piña se fue a la banqueta", TORTILLA_COST)
+	wasted.emit("pina", "La piña se fue a la banqueta", Costs.each("pina"))

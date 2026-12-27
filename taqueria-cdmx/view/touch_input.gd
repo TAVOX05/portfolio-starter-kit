@@ -125,13 +125,15 @@ func targets(pos: Vector2) -> Array[Dictionary]:
 			var ripe := p.is_ready(TacoQueue.tripa_goal(shift)) or p.is_ruined()
 			add.call("piece", p, at, _round(pos, at, Vector2(0.085, 0.085)) - (LIKELY if ripe else 0.0), REACH_HOME if on_pot else REACH)
 	for m: String in Layout.TRAYS:
+		if m not in sells:
+			continue
 		var at: Vector3 = Layout.TRAYS[m] + Vector3(0, 0.03, 0)
 		add.call("tray", m, at, _square(pos, at, Vector2(0.092, 0.125)))
 	for b: String in Layout.BOWLS:
 		if b != "pina" or "pastor" in sells:
 			var at: Vector3 = Layout.BOWLS[b] + Vector3(0, 0.05, 0)
 			add.call("topping", b, at, _round(pos, at, Vector2.ONE * 0.084))
-	for x: String in Layout.DRINKS:
+	for x: String in Layout.DRINKS if shift.level["refrescos"] else {}:
 		add.call("extra", x, Layout.extra_at(x), _bar(pos, Layout.DRINKS[x] + Vector3(0, 0.03, 0), Layout.DRINKS[x] + Vector3(0, 0.20, 0), 0.05))
 	for x: String in Layout.EXTRAS:
 		add.call("extra", x, Layout.extra_at(x), _round(pos, Layout.extra_at(x), Vector2(0.076, 0.085)))
@@ -202,10 +204,7 @@ func _down(id: int, pos: Vector2) -> void:
 			view.held = t["what"]
 			view.held_pos = Layout.pot_slot((t["what"] as MeatPiece).slot)
 		"tray":
-			if t["what"] in shift.level["carnes"]:
-				_drop_batch(t["what"])
-			else:
-				hint.emit("Hoy no se vende %s." % t["what"])
+			_drop_batch(t["what"])
 		"topping", "extra":
 			g["kind"] = t["kind"]
 			g["what"] = t["what"]

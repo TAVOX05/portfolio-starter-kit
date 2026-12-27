@@ -41,6 +41,7 @@ var _crew_light: SpotLight3D
 var _string_light: OmniLight3D        ## lo que alumbran los foquitos a la gente
 var _glass := {}
 var _pina_mesh: Mesh
+var _shine := true                     ## vapor y resplandor, según la calidad
 
 func _ready() -> void:
 	for file: String in ["puesto", "comida", "calle", "perro"]:
@@ -112,14 +113,15 @@ func _place_props() -> void:
 	for id: String in ["Charola", "Plato", "Bolsa", "Bote", "SalseraContenido", "Tortilla", "Refresco"]:
 		(_nodes[id] as Node3D).visible = false
 	for m: String in Layout.TRAYS:
-		_clone("Charola", Layout.TRAYS[m])
+		_nodes["tray_" + m] = _clone("Charola", Layout.TRAYS[m])
 	for i in 3:
 		_nodes["plate%d" % i] = _clone("Plato", Layout.PLATES[i])
 		_nodes["bag%d" % i] = _clone("Bolsa", Layout.PLATES[i], "", PI * (i % 2))
 		(_nodes["plate%d" % i] as Node3D).scale = Vector3(1.22, 1, 0.92)
 		(_nodes["bag%d" % i] as Node3D).scale = Vector3(1.22, 1, 0.92)
 	for b: String in Layout.BOWLS:
-		_clone("Bote", Layout.BOWLS[b]).scale = Vector3.ONE * Layout.BOWL_SCALE
+		_nodes["bowl_" + b] = _clone("Bote", Layout.BOWLS[b])
+		(_nodes["bowl_" + b] as Node3D).scale = Vector3.ONE * Layout.BOWL_SCALE
 	for e: String in Layout.EXTRAS:
 		_clone("Bote", Layout.EXTRAS[e])
 	for pair: Array in [["salsa_verde", Color(0.21, 0.30, 0.035)], ["salsa_roja", Color(0.42, 0.055, 0.018)], ["salsa_arbol", Color(0.50, 0.12, 0.012)]]:
@@ -266,8 +268,28 @@ func _warm_up_steam() -> void:
 func set_quality(shadows: bool, shine: bool) -> void:
 	bulb.shadow_enabled = shadows
 	env.environment.glow_enabled = shine
-	for id: String in ["fx_pot", "fx_steam", "fx_block"]:
+	_shine = shine
+	for id: String in ["fx_pot", "fx_block"]:
 		(_nodes[id] as Node3D).visible = shine
+	_stations()
+
+func _sells(meat: String) -> bool:
+	return shift == null or meat in shift.level["carnes"]
+
+## El puesto empieza chico: el trompo, la tripa, la vaporera y los refrescos aparecen cuando se compran.
+func _stations() -> void:
+	for id: String in ["Trompo", "TrompoBase", "Pina", "QuemadorTrompo", "bowl_pina"]:
+		(_nodes[id] as Node3D).visible = _sells("pastor")
+	($Luces/LumbreTrompo as Node3D).visible = _sells("pastor")
+	for m: String in Layout.TRAYS:
+		(_nodes["tray_" + m] as Node3D).visible = _sells(m)
+	var steam := _sells("cabeza") or _sells("lengua")
+	for id: String in ["Vaporera", "Plastico"]:
+		(_nodes[id] as Node3D).visible = steam
+	(_nodes["fx_steam"] as Node3D).visible = steam and _shine
+	for x: String in Layout.DRINKS:
+		for i in 2:
+			(_nodes["%s_%d" % [x, i]] as Node3D).visible = shift == null or shift.level["refrescos"]
 
 # --- Sincronía ---------------------------------------------------------------
 
@@ -288,6 +310,7 @@ func bind(p_shift: Shift) -> void:
 	for i in 3:
 		(_nodes["plate%d" % i] as Node3D).visible = i < shift.kitchen.plates.size()
 		(_nodes["bag%d" % i] as Node3D).visible = i < shift.kitchen.plates.size()
+	_stations()
 
 ## Cambia a la toma de la calle; la gente se hace a un lado para que se vea el perro.
 func show_dog(on: bool) -> void:
@@ -339,7 +362,6 @@ func _party_lights(dt: float) -> void:
 func _refresh(k: Kitchen) -> void:
 	var tm := MaterialLib.get_mat("M_trompo") as ShaderMaterial
 	tm.set_shader_parameter("caras", k.trompo.faces)
-	(_nodes["Trompo"] as Node3D).visible = "pastor" in shift.level["carnes"]
 	var fat := MaterialLib.get_mat("M_manteca") as ShaderMaterial
 	fat.set_shader_parameter("calor", k.heat)
 	(MaterialLib.get_mat("M_carne") as ShaderMaterial).set_shader_parameter("burbujeo", k.heat)
@@ -391,6 +413,8 @@ func _chunks(meat: String, at: Vector3, portions: int, done: float, grease: floa
 
 func _trays() -> void:
 	for m: String in Layout.TRAYS:
+		if not _sells(m):
+			continue
 		var per: int = {"suadero": 4, "longaniza": 1, "tripa": 3}[m]
 		for i in 11 * per:
 			var s := i + hash(m) % 900
@@ -550,7 +574,8 @@ func _bowls() -> void:
 			var a := TAU * _h(i + 2)
 			sw.put(_rot(i, 2.8).scaled(Vector3.ONE * 1.35), (Layout.BOWLS[top] as Vector3) + Vector3(cos(a) * r, 0.050 + 0.022 * (1.0 - r / 0.066) + 0.007 * _h(i + 6), sin(a) * r))
 	for i in 12:
-		(_s["PinaRebanada"] as Swarm).put(_rot(i, 1.2), (Layout.BOWLS["pina"] as Vector3) + Vector3((_h(i) - 0.5) * 0.07, 0.045 + 0.003 * i, (_h(i + 4) - 0.5) * 0.07))
+		if _sells("pastor"):
+			(_s["PinaRebanada"] as Swarm).put(_rot(i, 1.2), (Layout.BOWLS["pina"] as Vector3) + Vector3((_h(i) - 0.5) * 0.07, 0.045 + 0.003 * i, (_h(i + 4) - 0.5) * 0.07))
 		(_s["Limon"] as Swarm).put(_rot(i + 30, 2.6), (Layout.EXTRAS["limon"] as Vector3) + Vector3((_h(i + 8) - 0.5) * 0.085, 0.040 + 0.004 * i, (_h(i + 3) - 0.5) * 0.085))
 	_steam_tray()
 

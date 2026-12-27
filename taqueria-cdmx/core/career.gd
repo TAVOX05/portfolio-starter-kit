@@ -1,9 +1,12 @@
 class_name Career
 extends RefCounted
-## Lo que sobrevive entre turnos: dinero, estrellas por día, mejoras y el perro.
-## Lo guardado solo se gasta en mejoras: regarla se paga con lo del turno y nadie quiebra.
+## Lo que sobrevive entre turnos: dinero, estrellas por día, lo que ya tiene el puesto, las rolas y el perro.
+## Se empieza con suadero, longaniza y dos canciones; lo demás se compra con la ganancia.
+## Un mal día no toca lo guardado: nadie quiebra.
 
 const FIRULAIS_MEALS := 4
+const ECONOMY := 2           ## 2 = precios de cartulina e insumos (0.11). Antes todo valía unas diez veces más
+const STATIONS: Array[String] = ["hielera", "trompo", "tripa", "vaporera", "lengua"]
 const VIP_STARS := 4         ## con esta fama empieza a venir el que sí sabe
 
 var money := 0.0
@@ -11,6 +14,7 @@ var day := 1                 ## el último día abierto
 var stars: Array[int] = []   ## estrellas de cada día, desde el 1
 var best: Array[int] = []    ## récord de cada día
 var upgrades: Array[String] = []
+var songs: Array[String] = []      ## las compradas; las de precio 0 ya vienen con el puesto
 var dog_meals := 0
 var best_combo := 1
 var best_encore := 0
@@ -25,6 +29,40 @@ func effects() -> Dictionary:
 			fx[k] = e[k]
 	return fx
 
+## Lo que se vende hoy. El campechano sale de revolver lo que ya hay, desde el día 2.
+func menu(d: int) -> Array[String]:
+	var out: Array[String] = ["suadero", "longaniza"]
+	if d >= 2:
+		out.append("campechano")
+	for id: String in Db.upgrades:
+		if id in upgrades and Db.upgrades[id].has("carne"):
+			out.append(Db.upgrades[id]["carne"])
+	return out
+
+## El día, con lo que este puesto ya tiene para vender.
+func outfit(level: Dictionary) -> Dictionary:
+	var out := level.duplicate()
+	if not out.has("carnes"):
+		out["carnes"] = menu(int(level["dia"]))
+	if not out.has("refrescos"):
+		out["refrescos"] = "hielera" in upgrades
+	return out
+
+func playlist() -> Array[String]:
+	var out: Array[String] = []
+	for id: String in Db.songs:
+		if id in songs or float(Db.songs[id]["precio"]) == 0.0:
+			out.append(id)
+	return out
+
+func buy_song(id: String) -> bool:
+	var cost := float(Db.songs[id]["precio"])
+	if id in playlist() or money < cost:
+		return false
+	money -= cost
+	songs.append(id)
+	return true
+
 func has_dog() -> bool:
 	return dog_meals >= FIRULAIS_MEALS
 
@@ -32,9 +70,13 @@ func learn(what: String) -> void:
 	if what not in learned:
 		learned.append(what)
 
+## Hay cosas que van sobre otras: la lengua necesita la vaporera.
+func is_locked(id: String) -> bool:
+	return Db.upgrades[id].has("pide") and Db.upgrades[id]["pide"] not in upgrades
+
 func buy_upgrade(id: String) -> bool:
 	var cost := float(Db.upgrades[id]["precio"])
-	if id in upgrades or money < cost:
+	if id in upgrades or is_locked(id) or money < cost:
 		return false
 	money -= cost
 	upgrades.append(id)
@@ -44,7 +86,7 @@ func buy_upgrade(id: String) -> bool:
 func next_upgrade() -> String:
 	var out := ""
 	for id: String in Db.upgrades:
-		if id not in upgrades and (out == "" or float(Db.upgrades[id]["precio"]) < float(Db.upgrades[out]["precio"])):
+		if id not in upgrades and not is_locked(id) and (out == "" or float(Db.upgrades[id]["precio"]) < float(Db.upgrades[out]["precio"])):
 			out = id
 	return out
 
@@ -65,7 +107,7 @@ func settle(report: Dictionary) -> Dictionary:
 		best.append(0)
 	report["record"] = best[d - 1] > 0 and int(report["total"]) > best[d - 1]
 	report["antes"] = money
-	money += float(report["total"])
+	money += maxf(0.0, float(report["total"]))
 	stars[d - 1] = maxi(stars[d - 1], int(report["estrellas"]))
 	best[d - 1] = maxi(best[d - 1], int(report["total"]))
 	best_combo = maxi(best_combo, int(report["mejor_combo"]))
@@ -80,7 +122,7 @@ func is_new() -> bool:
 	return day == 1 and stars_of(1) == 0
 
 func to_dict() -> Dictionary:
-	return {"money": money, "day": day, "stars": stars, "best": best, "upgrades": upgrades, "dog_meals": dog_meals,
+	return {"eco": ECONOMY, "songs": songs, "money": money, "day": day, "stars": stars, "best": best, "upgrades": upgrades, "dog_meals": dog_meals,
 		"best_combo": best_combo, "best_encore": best_encore, "learned": learned, "help": help}
 
 func from_dict(d: Dictionary) -> void:
@@ -90,6 +132,7 @@ func from_dict(d: Dictionary) -> void:
 	help = bool(d.get("help", true))
 	upgrades.assign((d.get("upgrades", []) as Array).filter(func(u: String) -> bool: return Db.upgrades.has(u)))
 	learned.assign(d.get("learned", []))
+	songs.assign((d.get("songs", []) as Array).filter(func(x: String) -> bool: return Db.songs.has(x)))
 	stars.assign((d.get("stars", []) as Array).map(func(n: float) -> int: return int(n)))
 	best.assign((d.get("best", []) as Array).map(func(n: float) -> int: return int(n)))
 	# Partidas de antes de las estrellas: cada día ya pasado vale una.
@@ -97,3 +140,21 @@ func from_dict(d: Dictionary) -> void:
 		stars.append(1)
 	while best.size() < stars.size():
 		best.append(0)
+	if int(d.get("eco", 1)) < ECONOMY:
+		_convert()
+
+## Las estaciones que ya se usaban cada día antes de que se compraran.
+static func usual(d: int) -> Array[String]:
+	return STATIONS.slice(0, clampi(d - 1, 0, STATIONS.size()))
+
+## Partidas de antes de los precios de cartulina: el dinero y los récords bajan a la escala nueva,
+## y se quedan con las estaciones que ya usaban y con todas las canciones.
+func _convert() -> void:
+	money = roundf(money / 10.0)
+	for i in best.size():
+		best[i] /= 10
+	for id in usual(day):
+		if id not in upgrades:
+			upgrades.append(id)
+	if day > 1:
+		songs.assign(Db.songs.keys().filter(func(x: String) -> bool: return float(Db.songs[x]["precio"]) > 0.0))

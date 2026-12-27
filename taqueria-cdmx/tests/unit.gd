@@ -39,6 +39,12 @@ func plate(tacos: Array, extras: Array) -> Plate:
 	p.extras.assign(extras)
 	return p
 
+## El puesto con lo que ya tendría quien va en ese día.
+func _rich(day: int) -> Career:
+	var c := Career.new()
+	c.upgrades.assign(Career.usual(day) + (["tercer_plato"] if day > 5 else []))
+	return c
+
 func _init() -> void:
 	# El pedido del ejemplo: 2 de tripa bien dorada con todo, 1 campechano sin cilantro, limones.
 	var want := func() -> Order: return order([item("tripa", "bien_dorada", ["cebolla", "cilantro"]), item("tripa", "bien_dorada", ["cebolla", "cilantro"]), item("campechano", "jugoso_sellado", ["cebolla"])], ["limon"])
@@ -53,6 +59,8 @@ func _init() -> void:
 	for pair: Array in [[3.0, "chiclosa"], [8.0, "suave"], [12.0, "a_medias"], [16.0, "bien_dorada"], [19.5, "pasada"], [25.0, "quemada"]]:
 		ok(CookModel.phase("tripa", pair[0]) == pair[1], "tripa a %.1f s = %s" % pair)
 	_money()
+	_supplies()
+	_grow()
 	_party()
 	_tortillas()
 	_dog()
@@ -61,7 +69,7 @@ func _init() -> void:
 	_save()
 	_phones()
 	# La lista «Siguen» descuenta lo que ya está en el plato y avisa cuando toca entregar.
-	var q := Shift.new(Career.new(), Db.level(6), 2)
+	var q := Shift.new(_rich(6), Db.level(6), 2)
 	for i in 2:
 		q.spawn_customer().order = order([item("suadero", "jugoso_sellado", ["cebolla"]), item("tripa", "suave", []), item("suadero", "jugoso_sellado", ["cebolla"])], ["limon"])
 	ok(TacoQueue.build(q).size() == 5 and TacoQueue.build(q)[0]["customer"] == q.customers[0], "cinco tacos, primero el que llegó primero")
@@ -72,7 +80,7 @@ func _init() -> void:
 	q.kitchen.plates[0].tacos[2].add_topping("cebolla")
 	ok(TacoQueue.build(q)[0]["deliver"] and TacoQueue.build(q)[0]["extras"] == ["limon"], "todo listo: faltan los limones y entregar")
 	# Refrescos: se cobran al entregar, lo que nadie pidió vuelve al hielo.
-	var r := Shift.new(Career.new(), Db.level(6), 2)
+	var r := Shift.new(_rich(6), Db.level(6), 2)
 	r.spawn_customer().order = order([item("suadero", "jugoso_sellado", [])], ["refresco_cola"])
 	r.kitchen.plates[0].tacos.assign([taco("suadero", "jugoso_sellado", [])])
 	TacoQueue.assign(r)
@@ -80,9 +88,10 @@ func _init() -> void:
 	r.kitchen.add_extra(0, "refresco_cola")
 	r.kitchen.add_extra(0, "refresco_manzana")
 	ok(TacoQueue.is_ready(r, 0), "ya trae el suyo")
-	ok(r.deliver(0, r.customers[0])["perfect"] and r.drinks_sold == 1 and r.earned == roundi((Order.price_of("suadero", "con_copia") + Db.DRINK_PRICE) * Shift.FAST_PAY), "cobra uno, y de volada paga más")
+	ok(r.deliver(0, r.customers[0])["perfect"] and r.drinks_sold == 1 and r.earned == 13 + 45 and r.taco_sales == 13 and r.drink_sales == 45, "el taco a 13 y el refresco a 45, uno solo")
+	ok(r.costs["refrescos"] == 25.0, "el que nadie pidió vuelve al hielo y no se gasta")
 	# Suadero solo y campechano en el mismo pedido no se revuelven antes de tiempo.
-	var mix := Shift.new(Career.new(), Db.level(6), 2)
+	var mix := Shift.new(_rich(6), Db.level(6), 2)
 	mix.spawn_customer().order = order([item("campechano", "jugoso_sellado", []), item("suadero", "jugoso_sellado", [])], [])
 	ok(TacoQueue.to_start(mix, 9).get("longaniza", 0) == 0 and TacoQueue.to_start(mix, 9)["suadero"] == 1, "primero el que se pidió solo")
 	mix.customers[0].order.pending.pop_back()
@@ -105,9 +114,9 @@ func _init() -> void:
 	for i in 55:
 		gas.kitchen.tick(0.1)
 	ok(is_equal_approx(gas.kitchen.heat, 1.0), "en 5 segundos está a punto")
-	# Todos los pedidos generados se pueden cocinar ese día.
+	# Todos los pedidos generados se pueden cocinar con lo que tiene el puesto ese día.
 	for day in range(1, 13):
-		var lv := Db.level(day)
+		var lv := (_rich(day) if day % 3 > 0 else Career.new()).outfit(Db.level(day))
 		var rng := RandomNumberGenerator.new()
 		rng.seed = day
 		var gen := OrderGenerator.new(rng)
@@ -116,6 +125,8 @@ func _init() -> void:
 				if lv["turno"] in Db.archetypes[id]["turnos"]:
 					var o := gen.make(lv, Db.archetypes[id], i % 5 == 0)
 					var bad := o.pending.filter(func(u: Order.Item) -> bool: return u.meat not in lv["carnes"])
+					if not lv["refrescos"] and o.extras.any(func(x: String) -> bool: return x in Db.DRINKS):
+						ok(false, "pidieron refresco sin hielera el día %d" % day)
 					if o.pending.is_empty() or not bad.is_empty() or o.dialogue == "":
 						ok(false, "pedido imposible el día %d: %s" % [day, o.dialogue])
 	print("%d comprobaciones, %d fallas" % [_n, _fails])
@@ -140,44 +151,48 @@ func _serve(s: Shift, n := 1, good := true, slow := true) -> int:
 	return s.earned - before
 
 func _fresh(day := 2) -> Shift:
-	var s := Shift.new(Career.new(), Db.level(day), 3)
+	var s := Shift.new(_rich(day), Db.level(day), 3)
 	s._schedule.clear()
 	return s
 
 func _money() -> void:
-	var one := Order.price_of("suadero", "con_copia")
 	var s := _fresh()
-	var seen := {"n": 0}
-	s.paid.connect(func(_c: Customer, amount: int, _t: Array) -> void: seen["n"] += amount)
-	ok(_serve(s) == one and s.combo() == 1, "el primero paga el precio")
+	var seen := {"n": 0, "t": 0}
+	s.paid.connect(func(_c: Customer, amount: int, _k: float) -> void: seen["n"] += amount)
+	s.tipped.connect(func(_c: Customer, amount: int, _t: Array) -> void: seen["t"] += amount)
+	ok(_serve(s) == 13 and s.combo() == 1, "el taco cuesta 13")
 	for i in Shift.COMBO_STEP - 2:
 		_serve(s)
-	ok(_serve(s) == one * 2 and s.combo() == 2, "el que completa el escalón ya cobra combo x2")
+	var jar := s.tips
+	ok(_serve(s) == 13 and s.combo() == 2 and s.tips > jar, "con combo cuesta lo mismo; lo que sube es la propina")
 	for i in 20:
 		_serve(s)
 	ok(s.combo() == Shift.COMBO_MAX, "el combo topa en x5")
 	s.party_left = 0.0
 	s.party = 0.0
+	jar = s.tips
+	_serve(s, 4)
+	var top := s.tips - jar
+	ok(top > 4 * 13 * 0.5 and top <= 4 * 13, "la mejor propina no pasa de lo que pagó (%d)" % top)
 	ok(_serve(s, 1, false) > 0 and s.combo() == Shift.COMBO_MAX - 1, "un error baja un escalón y aun así se cobra")
-	ok(seen["n"] == s.earned, "todo lo cobrado se anuncia en pantalla")
-	var had := s.earned
+	ok(seen["n"] == s.earned and seen["t"] == s.tips, "todo lo cobrado se anuncia en pantalla")
+	var had := s.total()
 	s._walk_out(s.spawn_customer())
 	s.tick(0.01)
-	ok(s.combo() == 1 and s.earned < had and s.spoiled == had - s.earned, "perder un cliente cuesta el combo y dinero")
+	ok(s.combo() == 1 and s.total() == had - Shift.WALK_OUT, "perder un cliente cuesta el combo y su taco")
 	var poor := _fresh()
 	poor.kitchen.put_tortilla(false)
 	poor.kitchen.comal[0].t = 99.0
 	poor.kitchen.trash_burnt()
 	poor.tick(0.01)
-	ok(poor.earned == 0 and poor.spoiled == 0, "nunca quedas debiendo")
-	poor.earned = 500
+	ok(is_equal_approx(poor.spoiled, Costs.tortilla(false)) and poor.earned == 0, "una tortilla quemada cuesta lo que vale: %.2f" % poor.spoiled)
+	poor.taco_sales = 500
 	poor.stars = 1
 	for pile in 2:
 		poor.kitchen.piles[pile].add("suadero", 2, "jugoso_sellado")
 		poor.kitchen.trash_pile(pile)
 	poor.tick(0.01)
-	ok(poor.earned == 445 and poor.stars == 1 and poor.close()["regado"] == 55, "tirar carne se descuenta junto y no quita estrellas (%d)" % poor.earned)
-	ok(_serve(_fresh(), 1, true, false) == roundi(one * Shift.FAST_PAY), "de volada paga más")
+	ok(poor.stars == 1 and is_equal_approx(poor.spoiled, Costs.tortilla(false) + 4.0 * Costs.meat("suadero")) and poor.total() == 500 - roundi(poor.spoiled), "tirar carne se descuenta a lo que costó y no quita estrellas (%.2f)" % poor.spoiled)
 	# Nadie espera a que le cobren: come, deja propina y se va.
 	var w := _fresh()
 	var c := w.spawn_customer()
@@ -193,14 +208,14 @@ func _money() -> void:
 	e.start_event("inspector")
 	for i in 8:
 		e.event_action()
-	ok(e.event == "" and e.earned == Shift.EVENT_BONUS, "librarla da bono")
+	ok(e.event == "" and e.earned == Shift.EVENT_BONUS and e.prizes == Shift.EVENT_BONUS, "librarla da bono")
 	e.start_event("inspector")
 	while e.event != "":
 		e.tick(0.1)
 	ok(e.earned == Shift.EVENT_BONUS and e.busy > 0.0, "si te agarran pierdes tiempo, no dinero")
 	# La última: el bote se multiplica o se rompe; lo vendido no se toca.
 	var u := _fresh()
-	u.earned = 500
+	u.taco_sales = 500
 	u.tips = 100
 	u.time = 9999.0
 	u.arrivals_open = false
@@ -216,8 +231,9 @@ func _party() -> void:
 	s._fill_party(0.25)
 	s.tick(0.05)
 	ok(s.is_party() and s.kitchen.party, "medidor lleno, arranca la Fiesta")
-	var one := Order.price_of("suadero", "con_copia")
-	ok(_serve(s) == one * Shift.PARTY_PAY, "en la Fiesta todo vale doble")
+	var calm := _fresh()
+	_serve(calm, 3)
+	ok(_serve(s, 3) == 39 and s.tips > calm.tips * 2, "en la Fiesta la propina es más del doble (%d contra %d)" % [s.tips, calm.tips])
 	s.kitchen.drop_meat("suadero")
 	s.kitchen.drop_meat("tripa")
 	s.kitchen.put_tortilla(false)
@@ -234,6 +250,77 @@ func _party() -> void:
 	for i in 100:
 		s.tick(0.05)
 	ok(not s.is_party() and not s.kitchen.party and s.party == 0.0, "se acaba y vuelve a empezar de cero")
+
+## La cuenta de los insumos: cada cosa cuesta lo que dice la tabla y el corte cuadra peso por peso.
+func _supplies() -> void:
+	ok(absf(Costs.each("tortilla") - 22.25 * 0.015) < 0.001 and absf(Costs.each("suadero") - 0.15 * 30.0 / 0.65) < 0.001, "la ración sale del kilo, los gramos y lo que rinde")
+	ok(Costs.meat("campechano") > Costs.meat("longaniza") and Costs.meat("campechano") < Costs.meat("suadero"), "el campechano cuesta entre los dos")
+	for id: String in Db.supplies:
+		ok(Db.supplies[id]["grupo"] in Costs.GROUPS and Costs.each(id) > 0.0, "insumo %s completo" % id)
+	for m: String in Db.meats:
+		var cost := Costs.full_taco(m)
+		ok(cost < Order.price_of(m) - 2.0 and (Order.price_of(m) == 13 or m == "lengua"), "el taco de %s deja algo: cuesta %.2f y se vende a %d" % [m, cost, Order.price_of(m)])
+	var s := _fresh(6)
+	var c := s.spawn_customer()
+	c.order = order([item("suadero", "jugoso_sellado", ["cebolla", "cilantro"]), item("longaniza", "jugoso_sellado", [], "sencilla")], ["limon", "refresco_cola"])
+	s.kitchen.plates[0].tacos.assign([taco("suadero", "jugoso_sellado", ["cebolla", "cilantro"]), taco("longaniza", "jugoso_sellado", [], "sencilla"), taco("longaniza", "jugoso_sellado", [], "sencilla")])
+	s.kitchen.plates[0].extras.assign(["limon", "refresco_cola"])
+	s.deliver(0, c)
+	s.tick(0.01)
+	var want := {"carne": Costs.meat("suadero") + Costs.meat("longaniza"), "tortillas": 3.0 * Costs.each("tortilla"), "verdura": Costs.each("cebolla") + Costs.each("cilantro") + Costs.each("limon"), "refrescos": 25.0, "gas": 2.0 * Costs.each("gas"), "platos": Costs.each("plato")}
+	for g: String in want:
+		ok(is_equal_approx(s.costs[g], want[g]), "%s: %.2f, debía ser %.2f" % [g, s.costs[g], want[g]])
+	ok(is_equal_approx(s.spoiled, Costs.meat("longaniza") + Costs.each("tortilla")), "el taco que nadie pidió va a lo regado, no a los insumos")
+	s.kitchen.piles[0].add("suadero", 3, "jugoso_sellado")
+	var r := s.close()
+	ok(r["regado"] == roundi(s.spoiled) and s.spoiled > 3.0 * Costs.meat("suadero"), "lo que sobra al cerrar se pierde")
+	ok(s.close()["total"] == r["total"], "cerrar dos veces no cobra doble")
+	# Turnos enteros: la nota siempre suma.
+	for n in 6:
+		var career := _rich(6)
+		if n > 2:
+			career.upgrades.append("mayoreo")
+		var day := Shift.new(career, Db.level(6), n)
+		var bot := Bot.new("aprendiz", day, n)
+		var sec := 0.0
+		while not day.is_finished() and sec < 500.0:
+			bot.tick(0.05)
+			day.tick(0.05)
+			sec += 0.05
+		r = day.close()
+		var bill: int = r["insumos"].values().reduce(func(a: int, v: int) -> int: return a + v, r["regado"])
+		ok(bill == r["gastado"] and r["venta_tacos"] + r["venta_refrescos"] + r["propinas"] + r["premios"] - bill == r["total"], "el corte cuadra (%s)" % r)
+		ok(r["venta_tacos"] >= 13 * r["tacos"] and r["venta_refrescos"] == 45 * r["refrescos"], "cada cosa a su precio")
+	# El marchante baja todo un 15 %.
+	var cheap := _rich(6)
+	cheap.upgrades.append("mayoreo")
+	var a := _fresh(6)
+	var b := Shift.new(cheap, Db.level(6), 3)
+	b._schedule.clear()
+	_serve(a, 3)
+	_serve(b, 3)
+	ok(is_equal_approx(b.costs["carne"], a.costs["carne"] * 0.85) and b.earned == a.earned, "por mayoreo se gasta menos y se vende igual")
+
+## Se empieza chico y se crece comprando.
+func _grow() -> void:
+	var c := Career.new()
+	ok(c.menu(1) == ["suadero", "longaniza"] and c.outfit(Db.level(1))["refrescos"] == false and c.playlist().size() == 2, "se empieza con suadero, longaniza y dos canciones")
+	ok(c.menu(9) == ["suadero", "longaniza", "campechano"], "sin comprar nada solo se suma el campechano")
+	ok(Shift.new(c, Db.level(1), 1).seats() == 3, "y con tres lugares")
+	c.money = 99999.0
+	ok(c.is_locked("lengua") and not c.buy_upgrade("lengua") and c.next_upgrade() == "hielera", "la lengua necesita su vaporera")
+	for id: String in ["hielera", "trompo", "tripa", "vaporera", "lengua"]:
+		ok(c.buy_upgrade(id), "se compra %s" % id)
+	ok(c.menu(1).size() == 6 and c.outfit(Db.level(1))["refrescos"], "cada estación trae su carne al menú")
+	c.buy_upgrade("tercer_plato")
+	c.buy_upgrade("taqueria_nocturna")
+	ok(Shift.new(c, Db.level(1), 1).seats() == 6, "el local crece a seis lugares")
+	ok(c.buy_song("sabor_del_comal") and not c.buy_song("sabor_del_comal") and c.playlist().size() == 3, "la canción se compra una vez")
+	c.money = 10.0
+	ok(not c.buy_song("fuego_en_el_asfalto") and c.money == 10.0, "sin dinero no hay canción")
+	var copy := Career.new()
+	copy.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
+	ok(copy.playlist() == c.playlist() and copy.money == 10.0 and copy.upgrades == c.upgrades, "lo comprado y las canciones se guardan")
 
 func _tortillas() -> void:
 	var s := _fresh()
@@ -287,7 +374,7 @@ func _exact() -> void:
 func _cops() -> void:
 	var pairs := 0
 	for seed_n in 60:
-		var s := Shift.new(Career.new(), Db.level(6), seed_n)
+		var s := Shift.new(_rich(6), Db.level(6), seed_n)
 		for _i in s.seats():
 			s.spawn_customer()
 		var n := s.customers.filter(func(c: Customer) -> bool: return c.archetype == "policia").size()
@@ -323,7 +410,7 @@ func _dog() -> void:
 	# Quien calcula lo corre; quien no hace nada pierde comida y combo, no dinero.
 	var s := _fresh()
 	s._set_streak(Shift.COMBO_STEP * 2)
-	s.earned = 100
+	s.taco_sales = 100
 	var c := s.spawn_customer()
 	var patience := c.patience
 	s.start_event("perro")
@@ -337,14 +424,14 @@ func _dog() -> void:
 	ok(c.patience == patience, "mientras, nadie se desespera")
 	for i in 3:
 		s.kitchen.plates[0].tacos.append(taco("suadero", "jugoso_sellado", []))
-	var had := s.earned
+	var had := s.total()
 	s.start_event("perro")
 	sec = 0.0
 	while s.chase != null and sec < 40.0:
 		s.tick(0.02)
 		sec += 0.02
 	s.tick(0.02)
-	ok(s.kitchen.plates[0].tacos.size() == 1 and s.combo() == 2 and s.earned < had, "si llega se lleva dos tacos, su precio y un escalón (%.0f s)" % sec)
+	ok(s.kitchen.plates[0].tacos.size() == 1 and s.combo() == 2 and s.total() < had, "si llega se lleva dos tacos, su precio y un escalón (%.0f s)" % sec)
 	var miss := DogChase.new(6, false, RandomNumberGenerator.new())
 	while miss.state == DogChase.State.READY:
 		miss.tick(0.02)
@@ -365,26 +452,33 @@ func _dog() -> void:
 func _save() -> void:
 	var c := Career.new()
 	ok(not c.buy_upgrade("machete_carbono") and c.money == 0.0, "sin dinero no hay mejora")
-	ok(c.next_upgrade() == "machete_carbono", "siempre se sabe qué sigue")
+	ok(c.next_upgrade() == "hielera", "siempre se sabe qué sigue")
 	var r := c.settle({"dia": 1, "total": 250, "estrellas": 0, "mejor_combo": 2, "ultimas": 0})
 	ok(c.day == 1 and c.money == 250.0 and not r["abre"], "sin estrella no se pasa, pero lo ganado se queda")
 	r = c.settle({"dia": 1, "total": 950, "estrellas": 2, "mejor_combo": 3, "ultimas": 1})
 	ok(c.day == 2 and r["record"] and c.stars_of(1) == 2 and c.best_of(1) == 950, "con estrella se abre el día 2")
 	c.settle({"dia": 1, "total": 400, "estrellas": 1, "mejor_combo": 1, "ultimas": 0})
 	ok(c.day == 2 and c.stars_of(1) == 2 and c.best_of(1) == 950 and c.money == 1600.0, "repetir nunca quita estrellas")
-	ok(c.buy_upgrade("machete_carbono") and c.money == 1100.0 and not c.buy_upgrade("machete_carbono"), "la mejora cuesta lo que dice, una vez")
+	ok(c.buy_upgrade("machete_carbono") and c.money == 1400.0 and not c.buy_upgrade("machete_carbono"), "la mejora cuesta lo que dice, una vez")
 	var copy := Career.new()
 	copy.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
 	ok(copy.to_dict() == c.to_dict(), "la partida guardada regresa igual")
 	# Partida de la 0.5: con deuda, mandado y reputación.
 	var old := Career.new()
 	old.from_dict({"money": -120.0, "reputation": 240.0, "day": 5.0, "upgrades": ["machete_carbono", "focos_led"], "carry": {"suadero": 4.0}, "debt": 800.0, "loans": 1.0, "best_streak": 14.0, "best_encore": 2.0, "over": true, "learned": ["tutorial"], "help": false})
-	ok(old.day == 5 and old.money == 0.0 and old.total_stars() == 4 and old.upgrades.size() == 2 and not old.help, "las partidas viejas siguen, sin deudas")
+	ok(old.day == 5 and old.money == 0.0 and old.total_stars() == 4 and not old.help, "las partidas viejas siguen, sin deudas")
+	ok(old.upgrades == ["machete_carbono", "focos_led", "hielera", "trompo", "tripa", "vaporera"] and old.playlist().size() == 5, "y con las carnes y canciones que ya tenían (%s)" % str(old.upgrades))
+	var rich := Career.new()
+	rich.from_dict({"money": 12000.0, "day": 3, "stars": [3, 2], "best": [2700, 2100], "upgrades": []})
+	ok(rich.money == 1200.0 and rich.best_of(1) == 270, "su dinero baja a los precios nuevos")
+	var again := Career.new()
+	again.from_dict(JSON.parse_string(JSON.stringify(rich.to_dict())))
+	ok(again.money == 1200.0 and again.best_of(1) == 270, "y solo una vez")
 	# Metas que suben y mejoras que se pueden pagar.
 	for day in range(1, 13):
 		var g: Array = Db.level(day)["estrellas"]
 		ok(g[0] < g[1] and g[1] < g[2] and (day == 1 or g[0] >= Db.level(day - 1)["estrellas"][0]), "estrellas en orden el día %d" % day)
-	ok(float(Db.upgrades["machete_carbono"]["precio"]) <= float(Db.level(1)["estrellas"][0]), "con la primera estrella alcanza la primera mejora")
+	ok(float(Db.upgrades["hielera"]["precio"]) <= float(Db.level(1)["estrellas"][0]), "con la primera estrella alcanza la primera mejora")
 
 ## Qué gráficos se le ofrecen a cada teléfono según su chip y su memoria.
 func _phones() -> void:

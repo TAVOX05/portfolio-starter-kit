@@ -1,9 +1,9 @@
 {
-  "godin":      {"nombre": "Godín de oficina",   "paciencia": 62, "propina": 0.10, "turnos": ["tarde", "noche"], "peso": 3, "saludo": ["Buenas, jefe,", "Rapidito, jefe, que ando en mi hora de comida:"], "vip": false},
-  "crudo":      {"nombre": "Crudo dominguero",   "paciencia": 78, "propina": 0.12, "turnos": ["manana"],         "peso": 4, "saludo": ["Ay, joven… sálveme:", "Con harto limón, por favor:"], "vip": false},
-  "antrero":    {"nombre": "Saliendo del antro", "paciencia": 48, "propina": 0.22, "turnos": ["antro", "noche"], "peso": 4, "saludo": ["¡Qué onda, jefe!, échame", "Carnal, carnal, échame"], "vip": false},
-  "vecina":     {"nombre": "Doña de la cuadra",  "paciencia": 82, "propina": 0.05, "turnos": ["manana", "tarde", "noche"], "peso": 2, "saludo": ["Buenas, joven, me da", "Oiga, güero, póngame"], "vip": false},
-  "taxista":    {"nombre": "Taxista en doble fila", "paciencia": 42, "propina": 0.15, "turnos": ["noche", "antro", "manana"], "peso": 2, "saludo": ["Rápido, jefe, que me lleva la grúa:", "Échame de volada"], "vip": false},
-  "policia":    {"nombre": "Poli en su rondín",  "paciencia": 56, "propina": 0.08, "turnos": ["manana", "tarde", "noche", "antro"], "peso": 2, "pareja": true, "saludo": ["Buenas, joven, andamos de rondín:", "Rapidito, jefe, que ando en servicio:", "¿Qué pasó, mi buen? Regáleme"], "vip": false},
-  "conocedor":  {"nombre": "El que sí sabe",     "paciencia": 66, "propina": 0.35, "turnos": ["noche", "antro", "tarde"], "peso": 1, "saludo": ["Vengo desde la Portales nomás por esto:", "Me dijeron que aquí sí la saben hacer:"], "vip": true}
+  "godin":      {"nombre": "Godín de oficina",   "paciencia": 62, "propina": 0.15, "turnos": ["tarde", "noche"], "peso": 3, "saludo": ["Buenas, jefe,", "Rapidito, jefe, que ando en mi hora de comida:"], "vip": false},
+  "crudo":      {"nombre": "Crudo dominguero",   "paciencia": 78, "propina": 0.18, "turnos": ["manana"],         "peso": 4, "saludo": ["Ay, joven… sálveme:", "Con harto limón, por favor:"], "vip": false},
+  "antrero":    {"nombre": "Saliendo del antro", "paciencia": 48, "propina": 0.30, "turnos": ["antro", "noche"], "peso": 4, "saludo": ["¡Qué onda, jefe!, échame", "Carnal, carnal, échame"], "vip": false},
+  "vecina":     {"nombre": "Doña de la cuadra",  "paciencia": 82, "propina": 0.10, "turnos": ["manana", "tarde", "noche"], "peso": 2, "saludo": ["Buenas, joven, me da", "Oiga, güero, póngame"], "vip": false},
+  "taxista":    {"nombre": "Taxista en doble fila", "paciencia": 42, "propina": 0.20, "turnos": ["noche", "antro", "manana"], "peso": 2, "saludo": ["Rápido, jefe, que me lleva la grúa:", "Échame de volada"], "vip": false},
+  "policia":    {"nombre": "Poli en su rondín",  "paciencia": 56, "propina": 0.12, "turnos": ["manana", "tarde", "noche", "antro"], "peso": 2, "pareja": true, "saludo": ["Buenas, joven, andamos de rondín:", "Rapidito, jefe, que ando en servicio:", "¿Qué pasó, mi buen? Regáleme"], "vip": false},
+  "conocedor":  {"nombre": "El que sí sabe",     "paciencia": 66, "propina": 0.40, "turnos": ["noche", "antro", "tarde"], "peso": 1, "saludo": ["Vengo desde la Portales nomás por esto:", "Me dijeron que aquí sí la saben hacer:"], "vip": true}
 }

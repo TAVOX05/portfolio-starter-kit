@@ -1,12 +1,12 @@
 class_name ScoreBar
 extends Control
-## El marcador: lo que llevas, las tres estrellas del día, el medidor de la Fiesta, el combo
+## El marcador: la ganancia que llevas (lo vendido menos lo gastado), las tres estrellas del día, el medidor de la Fiesta, el combo
 ## y el tiempo. La cifra corre cuando aterrizan las monedas.
 
-const DIM := Vector2(560, 76)
-const DIM_LESSON := Vector2(392, 76)
-const TRACK := Rect2(176, 20, 196, 12)
-const PARTY := Rect2(176, 54, 196, 14)
+const DIM := Vector2(600, 76)
+const DIM_LESSON := Vector2(432, 76)
+const TRACK := Rect2(224, 20, 188, 12)
+const PARTY := Rect2(224, 54, 188, 14)
 
 var shift: Shift
 var shown := 0.0
@@ -47,7 +47,7 @@ func _process(dt: float) -> void:
 	if shift == null or not is_visible_in_tree():
 		return
 	_t += dt
-	var goal := float(maxi(0, shift.total() - flying))
+	var goal := float(shift.total() - (flying if shift.total() > flying else 0))      # en rojo solo si de veras vas perdiendo
 	shown = goal if absf(goal - shown) < 1.0 else lerpf(shown, goal, 1.0 - exp(-dt * 9.0))
 	_pop = move_toward(_pop, 0.0, dt * 4.0)
 	_hurt = move_toward(_hurt, 0.0, dt * 1.6)
@@ -61,18 +61,20 @@ func _draw() -> void:
 		return
 	draw_style_box(Ui.box(Color(0.05, 0.047, 0.05, 0.86), 12), Rect2(Vector2.ZERO, size))
 	var lesson := shift is Practice
-	_text(Ui.money(shown), Vector2(16 + 5.0 * _hurt * sin(_t * 60.0), 43), 46, Ui.FOSFO.lerp(Color.WHITE, _pop).lerp(Ui.ROJO.lightened(0.2), minf(1.0, _hurt * 1.5)), 1.0 + 0.16 * _pop)
+	_text("Ganancia", Vector2(17, 19), 17, Color(Ui.PAPEL, 0.75))
+	_text(Ui.money(shown), Vector2(16 + 5.0 * _hurt * sin(_t * 60.0), 49), 38, Ui.FOSFO.lerp(Color.WHITE, _pop).lerp(Ui.ROJO.lightened(0.2), minf(1.0, _hurt * 1.5)), 1.0 + 0.16 * _pop)
 	if shift.tips > 0 and not lesson:
-		_text("Bote %s%s" % [Ui.money(shift.tips), " x%d" % Shift.ENCORE_MULT[shift.encore - 1] if shift.encore > 1 else ""], Vector2(17, 67), 22, Ui.PAPEL)
+		_text("Bote %s%s" % [Ui.money(shift.tips), " x%d" % Shift.ENCORE_MULT[shift.encore - 1] if shift.encore > 1 else ""], Vector2(118, 19), 17, Juice.GOLD)
+	_text("Vendes %s, gastas %s" % [Ui.money(shift.earned), Ui.money(shift.spent())], Vector2(17, 68), 18, Ui.PAPEL)
 	if not lesson:
 		_draw_stars()
 	_draw_party(lesson)
-	_draw_combo(Vector2(424 if not lesson else 338, 38))
+	_draw_combo(Vector2(464 if not lesson else 384, 38))
 	if not lesson:
 		var left := ceili(shift.time_left())
 		var hurry := left <= 15 and shift.is_open() and fmod(_t, 0.6) < 0.3
-		_text("%d:%02d" % [left / 60, left % 60] if shift.is_open() else "Cierre", Vector2(478, 37), 34 if shift.is_open() else 28, Ui.ROJO if hurry else Ui.PAPEL)
-		_text("Día %d" % int(shift.level["dia"]) if shift.encore == 0 else "La última", Vector2(479, 62), 21, Color(Ui.PAPEL, 0.75))
+		_text("%d:%02d" % [left / 60, left % 60] if shift.is_open() else "Cierre", Vector2(518, 37), 34 if shift.is_open() else 28, Ui.ROJO if hurry else Ui.PAPEL)
+		_text("Día %d" % int(shift.level["dia"]) if shift.encore == 0 else "La última", Vector2(519, 62), 21, Color(Ui.PAPEL, 0.75))
 
 func _text(s: String, at: Vector2, px: int, c: Color, k := 1.0) -> void:
 	var base := 48 if px > 26 else 24      # dos tamaños y se escalan: menos texturas
@@ -99,7 +101,7 @@ func _draw_stars() -> void:
 		Juice.draw_star(self, at, 14.0 + 16.0 * _star_pop[n], shift.stars > n)
 
 func _draw_party(lesson: bool) -> void:
-	var r := PARTY if not lesson else Rect2(170, 44, 118, 14)
+	var r := PARTY if not lesson else Rect2(224, 44, 110, 14)
 	var c := Ui.ROSA
 	var k := shift.party
 	if shift.is_party():

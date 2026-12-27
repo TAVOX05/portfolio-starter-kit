@@ -27,10 +27,10 @@ func _process(dt: float) -> bool:
 				if main.view.get_viewport().get_camera_3d() != main.cinema or not main.view._crew.visible:
 					return _bad("el inicio no trae sus tomas ni su taquero")
 				var heard := {}
-				for i in sfx.SONGS.size():      # todas las rolas van en rueda
+				for i in Db.songs.size():      # las rolas que son tuyas van en rueda
 					heard[sfx.song_title()] = true
 					sfx._music.finished.emit()
-				if heard.size() != sfx.SONGS.size() or not sfx._music.playing:
+				if heard.size() != 2 or not sfx._music.playing:
 					return _bad("las canciones no rotan: %s" % str(heard.keys()))
 				if press("Suena: "):
 					_step = 1
@@ -49,7 +49,7 @@ func _process(dt: float) -> bool:
 				return _bad("el primer toque no abre el puesto")
 			if main.shift.customers.is_empty():
 				return false
-			main.shift.earned = 40
+			main.shift.taco_sales = 40
 			if not main.hud._lesson.visible or main.shift.tasks.size() < 6:
 				return _bad("el tutorial no dice qué se va a aprender")
 			press("Saltar tutorial")
@@ -174,8 +174,34 @@ func _process(dt: float) -> bool:
 			press("¡Pásele!")
 			_step = 12
 		12:                      # quien ya jugó llega a las mejoras y puede repetir un día
-			if not main.shop.visible or not press("2\n"):
+			if not main.shop.visible:
 				return _bad("no salen las mejoras")
+			main.career.money = 200.0
+			press("Rolas")
+			_step = 130
+		130:                     # una canción se oye sin comprarla, pero no se queda
+			tap((main.shop.find_child("oye_sabor_del_comal", true, false) as Control).get_global_rect().get_center())
+			_step = 131
+		131:
+			if sfx.song() != "sabor_del_comal" or main.career.money != 200.0 or "sabor_del_comal" in sfx.playlist:
+				return _bad("no se puede oír antes de comprar")
+			if not press("$150"):
+				return _bad("no se vende la canción")
+			_step = 132
+		132:
+			if main.career.money != 50.0 or sfx.playlist.size() != 3 or sfx.song() != "fiesta_en_la_esquina":
+				return _bad("la canción no se compró bien")
+			tap((main.shop.find_child("oye_sabor_del_comal", true, false) as Control).get_global_rect().get_center())
+			_step = 133
+		133:
+			if not press("Insumos") or sfx.song() != "sabor_del_comal":
+				return _bad("no abre la tabla de insumos")
+			_step = 134
+		134:
+			if main.shop.find_children("*", "GridContainer", true, false).size() != 2:
+				return _bad("no salen las tablas de insumos")
+			if not press("2\n"):
+				return _bad("no deja escoger el día")
 			_step = 13
 		13:
 			if not press("Abrir día 2"):
@@ -183,6 +209,8 @@ func _process(dt: float) -> bool:
 			_step = 14
 		14:
 			if main.running and int(main.shift.level["dia"]) == 2:
+				if sfx.song() not in sfx.playlist:
+					return _bad("se quedó sonando una canción que no es tuya")
 				main.career.settle({"dia": 2, "total": 900, "estrellas": 2, "mejor_combo": 3, "ultimas": 0})
 				if main.career.day != 3 or main.career.stars_of(2) != 2 or main.career.best_of(2) != 900:
 					return _bad("repetir un día movió algo más que sus estrellas")

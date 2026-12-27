@@ -23,6 +23,7 @@ func _init() -> void:
 				stuck += int(r["estrellas"] == 0)
 				var had := career.upgrades.size()
 				_shop(career)
+				r["tiene"] = career.upgrades.size() + career.songs.size()
 				if d == 0 and career.upgrades.size() > had:
 					first_buy += 1
 			owned += career.upgrades.size()
@@ -31,17 +32,20 @@ func _init() -> void:
 			var g: Array = rows[d]
 			var t: Array = g.map(func(r: Dictionary) -> int: return r["total"])
 			t.sort()
-			print("  día %2d: neto %5d (p20 %5d, p80 %5d)  estrellas %.1f  tacos %4.1f  sin fallar %4.1f  perdidos %.1f  combo %.1f  fiestas %.1f  regado %4d" % [d + 1, _avg(g, "total"), t[t.size() / 5], t[t.size() * 4 / 5],
-				_avg(g, "estrellas"), _avg(g, "tacos"), _avg(g, "perfectos"), _avg(g, "perdidos"), _avg(g, "mejor_combo"), _avg(g, "fiestas"), _avg(g, "regado")])
+			print("  día %2d: neto %5d (p20 %5d, p80 %5d)  estrellas %.1f  tacos %4.1f  sin fallar %4.1f  perdidos %.1f  combo %.1f  fiestas %.1f  |  ventas %4d  propina %4d  insumos %4d  regado %3d  tiene %.1f" % [d + 1, _avg(g, "total"), t[t.size() / 5], t[t.size() * 4 / 5],
+				_avg(g, "estrellas"), _avg(g, "tacos"), _avg(g, "perfectos"), _avg(g, "perdidos"), _avg(g, "mejor_combo"), _avg(g, "fiestas"), _avg(g, "venta_tacos") + _avg(g, "venta_refrescos"), _avg(g, "propinas"), _avg(g, "gastado") - _avg(g, "regado"), _avg(g, "regado"), _avg(g, "tiene")])
 	quit()
 
 func _avg(rows: Array, k: String) -> float:
 	return rows.reduce(func(a: float, r: Dictionary) -> float: return a + float(r[k]), 0.0) / rows.size()
 
-## Compra lo que le alcance, de barato a caro, como cualquiera.
+## Compra lo que le alcance, de barato a caro, como cualquiera; las rolas cuando sobra.
 func _shop(career: Career) -> void:
 	while career.next_upgrade() != "" and career.buy_upgrade(career.next_upgrade()):
 		pass
+	for id: String in Db.songs:
+		if career.money > 2.0 * float(Db.songs[id]["precio"]):
+			career.buy_song(id)
 
 func run_shift(career: Career, kind: String, seed_value: int, day: int) -> Dictionary:
 	var shift := Shift.new(career, Db.level(day), seed_value)

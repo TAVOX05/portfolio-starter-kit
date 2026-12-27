@@ -271,11 +271,8 @@ func _on_delivered(c: Customer, res: Dictionary) -> void:
 func _chest(c: Customer) -> Vector2:
 	return Vector2(view.customer_screen(c).x, size.y * 0.46)
 
-func _on_paid(c: Customer, amount: int, tags: Array) -> void:
-	var tag := "¡De volada!" if "volada" in tags else ("¡Le encantó!" if "vip" in tags else "")
-	if shift.combo() > 1:
-		tag += ("  " if tag != "" else "") + "combo x%d" % shift.combo()
-	juice.money(_chest(c), score.cash_point(), amount, tag, Ui.ROSA if "fiesta" in tags else Ui.FOSFO)
+func _on_paid(c: Customer, amount: int, cost: float) -> void:
+	juice.money(_chest(c), score.cash_point(), amount, "insumos -%s" % Ui.money(cost))
 	score.flying += amount
 	# Cada escalón del combo suena más agudo: se oye que vas subiendo.
 	Sfx.play("cash", -3.0, pow(2.0, [0, 2, 4, 7, 9][shift.combo() - 1] / 12.0))
@@ -285,8 +282,14 @@ func _on_landed(amount: int) -> void:
 	score.land(amount)
 	Sfx.play("coin", -9.0)
 
-func _on_tipped(c: Customer, amount: int) -> void:
-	juice.money(_chest(c), score.cash_point() + Vector2(0, 30), amount, "propina", Ui.PAPEL)
+## La propina cae un poquito a un lado: es donde se nota el combo.
+func _on_tipped(c: Customer, amount: int, tags: Array) -> void:
+	var tag := "¡de volada!" if "volada" in tags else ("¡le encantó!" if "vip" in tags else "")
+	if shift.combo() > 1:
+		tag = "x%d %s" % [shift.combo(), tag]
+	var at := _chest(c)
+	at += Vector2(255 if at.x < size.x * 0.55 else -255, 36)
+	juice.money(at, score.cash_point() + Vector2(0, 30), amount, ("propina " + tag).strip_edges(), Ui.ROSA if "fiesta" in tags else Ui.PAPEL)
 	score.flying += amount * (1 if shift.encore == 0 else int(Shift.ENCORE_MULT[shift.encore - 1]))
 	Sfx.play("coin", -6.0)
 
@@ -294,7 +297,7 @@ func _on_bonus(amount: int, _why: String) -> void:
 	juice.money(size * Vector2(0.5, 0.45), score.cash_point(), amount, "bono")
 	score.flying += amount
 
-func _on_charged(amount: int, why: String) -> void:
+func _on_charged(amount: float, why: String) -> void:
 	juice.loss(score.cash_point() + Vector2(150, -150), amount, why)
 	score.hurt()
 	Sfx.play("fail", -6.0)
@@ -313,7 +316,7 @@ func _on_party(on: bool) -> void:
 	juice.party = on
 	Sfx.party(on)
 	if on:
-		juice.shout("¡Fiesta!", "Todo paga doble, se cocina volando y nada se quema", Ui.ROSA, 150, 1.9)
+		juice.shout("¡Fiesta!", "Más propina, se cocina volando y nada se quema", Ui.ROSA, 150, 1.9)
 		juice.confetti(120)
 		Sfx.play("party", -1.0, 1.0)
 		Ajustes.buzz(120)

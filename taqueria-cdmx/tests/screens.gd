@@ -47,15 +47,16 @@ func _clear() -> void:
 	main._close_title()
 
 func _stage(id: String) -> void:
-	if id == "mejoras":
+	if id.begins_with("mejoras") or id in ["equipo", "rolas", "insumos"]:
 		_clear()
 		main.hud.visible = false
 		main.career.day = 5
-		main.career.money = 2480.0
+		main.career.money = 480.0
 		main.career.stars.assign([3, 3, 2, 1])
-		main.career.best.assign([2310, 3105, 2890, 1450])
-		main.career.upgrades.assign(["machete_carbono", "cartulina"])
+		main.career.best.assign([310, 605, 760, 420])
+		main.career.upgrades.assign(["hielera", "machete_carbono", "trompo"])
 		main.result.visible = false
+		main.shop.tab = id if not id.begins_with("mejoras") else "puesto"
 		main.shop.open(main.career)
 		return
 	if id.begins_with("toma"):          # toma0, toma1… : la pantalla de inicio en cada escena
@@ -99,15 +100,26 @@ func _stage(id: String) -> void:
 				p.tick(0.05)
 		return
 	if main.shift == null or main.shift is Practice:
-		main._start_shift(2 if "turno" in OS.get_cmdline_user_args()[0] else 6)
+		if id == "chico":                      # el puesto como empieza
+			main._start_shift(1)
+			for _i in 2:
+				main.shift.spawn_customer()
+			main.view.seat_all()
+			_clear()
+			main.hud.juice.clear()
+			return
+		main.career.upgrades.assign(Career.STATIONS + (["tercer_plato"] as Array[String]))
+		main._start_shift(6)
 		Showcase.fill(main.shift)
 		main.hud.juice.clear()
 		main.shift.streak = 5
-		main.shift.earned = 3900
+		main.shift.taco_sales = 611
+		main.shift.drink_sales = 360
+		main.shift.costs.merge({"carne": 214.0, "tortillas": 24.0, "verdura": 41.0, "refrescos": 200.0, "gas": 30.0, "platos": 24.0}, true)
 		main.shift.stars = 1
 		main.shift.party = 0.6
 		main.shift.tips = 186
-		main.hud.score.shown = 4086.0
+		main.hud.score.shown = 624.0
 		for c in main.shift.customers:
 			c.heard_ago = c.seat * 1.4
 		main.view.seat_all()
@@ -119,7 +131,7 @@ func _stage(id: String) -> void:
 	var j: Juice = main.hud.juice
 	match id:
 		"dia":
-			j.shout("Día 6", "Salida del antro  ·  junta $1600")
+			j.shout("Día 6", "Salida del antro  ·  gana $400")
 			_advance(j, 0.5)
 		"arrastre":
 			var p: MeatPiece = s.kitchen.pieces[1]
@@ -130,7 +142,8 @@ func _stage(id: String) -> void:
 		"cobro":
 			j.clear()
 			main.touch.cancel_all()
-			s.paid.emit(s.customers[1], 264, ["volada"])
+			s.paid.emit(s.customers[1], 97, 48.0)
+			s.tipped.emit(s.customers[1], 58, ["volada"])
 			_advance(j, 0.42)
 		"combo":
 			j.clear()
@@ -177,7 +190,7 @@ func _stage(id: String) -> void:
 			main.hud._dog._process(0.12)
 		"regada":
 			j.clear()
-			s.charged.emit(45, "Tortilla quemada")
+			s.charged.emit(0.67, "Tortilla quemada")
 			_advance(j, 0.3)
 		"quemada":
 			s.kitchen.comal[0].t = 30.0
@@ -190,13 +203,15 @@ func _stage(id: String) -> void:
 			main.hud._event.visible = false
 			main.result.ask_encore(s)
 		"corte", "corte2", "corte0":
-			s.served = 41
+			s.served = 47
 			s.parties = 2
 			s.best_combo = 4
-			s.spoiled = 185
-			main.career.money = 900.0
+			s.spoiled = 38.0
+			s.drinks_sold = 8
+			main.career.money = 300.0
 			if id == "corte0":
-				s.earned = 700
+				s.taco_sales = 390
+				s.served = 30
 				s.tips = 0
 				s.stars = 0
 			main._close_shift()
