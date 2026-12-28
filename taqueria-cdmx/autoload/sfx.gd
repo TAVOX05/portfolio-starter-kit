@@ -135,7 +135,7 @@ func party(on: bool) -> void:
 	tw.tween_property(_music, "volume_db", MUSIC_DB + _trim() + (8.0 if on else 0.0), 0.4)
 	tw.tween_property(_music, "pitch_scale", 1.07 if on else 1.0, 0.4)
 
-## Con la banda encima la rola se acelera tantito y se oye el gentío.
+## Con la banda encima la rola se acelera tantito y se oye el trajín: trastes y pasos, sin voces.
 func rush(on: bool) -> void:
 	_crowd = 0.75 if on else 0.0
 	create_tween().tween_property(_music, "pitch_scale", 1.05 if on else 1.0, 0.8)
@@ -164,7 +164,7 @@ func set_music(on: bool) -> void:
 	Ajustes.put("musica", "normal" if on else "no")
 
 var _heard := "normal"
-var _crowd := 0.0                ## qué tan fuerte se oye el gentío
+var _crowd := 0.0                ## qué tan fuerte se oye el trajín del puesto lleno
 
 func _on_settings() -> void:
 	if _heard != Ajustes.musica:

@@ -47,9 +47,9 @@ m = int(SR * .45); t = np.arange(m) / SR; save("coin", sum(a * np.sin(2 * np.pi 
 m = int(SR * .5); t = np.arange(m) / SR; save("bill", band(m, 2500, 9000) * (np.sin(2 * np.pi * 9 * t) ** 8 + .1) * np.exp(-t / .2), .35)
 m = int(SR * .4); t = np.arange(m) / SR; save("fail", (np.sign(np.sin(2 * np.pi * 116 * t)) * .3 + np.sin(2 * np.pi * 110 * t)) * np.exp(-t / .12), .5)
 m = int(SR * .7); t = np.arange(m) / SR; save("perfect", sum(np.sin(2 * np.pi * f * np.maximum(t - o, 0)) * np.exp(-np.maximum(t - o, 0) / .18) * (t > o) for f, o in ((784, 0), (988, .07), (1175, .14), (1568, .21))), .45)
-# Calle: rumor de motores, murmullo y cláxones lejanos, 16 s
+# Calle: rumor de motores y cláxones lejanos, 16 s. El rumor sube y baja despacio: al paso de las sílabas parece que alguien murmura.
 n = SR * 16; t = np.arange(n) / SR
-bed = band(n, 40, 260, -.6) * (1 + .3 * band(n, .05, .3)); hum = .20 * band(n, 280, 1100, -.4) * (1 + .5 * band(n, 1.5, 5))
+bed = band(n, 40, 260, -.6) * (1 + .3 * band(n, .05, .3)); hum = .14 * band(n, 280, 1100, -.4) * (1 + .2 * band(n, .05, .3))
 for o, f, d in ((2.1, 415, .22), (2.45, 415, .5), (9.3, 349, .9), (13.2, 494, .16), (13.45, 494, .16)):
     e = np.clip((t - o) / .02, 0, 1) * np.clip((o + d - t) / .05, 0, 1); bed += .10 * e * (np.sign(np.sin(2 * np.pi * f * t)) + np.sign(np.sin(2 * np.pi * f * 1.26 * t)))
 save("calle_loop", bed + hum, .5)
@@ -71,15 +71,25 @@ save("party", .28 * horn + 1.1 * drum, .6)
 # Plástico de la carne al vapor: truenitos secos y muy juntos, con dos jalones.
 m = int(SR * .5); t = np.arange(m) / SR; pull = np.exp(-((t - .09) / .05) ** 2) + .8 * np.exp(-((t - .27) / .08) ** 2)
 save("plastico", (crackle(m, 900, 2600, 9500, .003) + .35 * band(m, 2500, 9000)) * pull, .45)
-# La banda: gentío que se junta (voces revueltas, sin palabras) y el anuncio, chiflido de arriero con dos golpes de tambora.
-def voice(m, f0, vow, seed):        # una voz: pulso glotal filtrado por dos formantes, con su cantadito
-    r = np.random.default_rng(seed); t = np.arange(m) / SR; f = f0 * (1 + .10 * np.interp(t, np.linspace(0, m / SR, 9), r.uniform(-1, 1, 9))); ph = 2 * np.pi * np.cumsum(f) / SR; x = np.zeros(m)
-    for h in range(1, 26): g = sum(a * np.exp(-((f0 * h - c) / w) ** 2) for c, w, a in vow) + .02; x += g * np.sin(h * ph) / h ** .35
-    syl = np.clip(np.sin(2 * np.pi * r.uniform(2.6, 4.4) * t + r.uniform(0, 6)) + r.uniform(-.1, .5), 0, 1) ** .7; return x * syl
-n = SR * 8; crowd = np.zeros(n); r = np.random.default_rng(11); V = (((700, 130, 1), (1150, 170, .6)), ((480, 110, 1), (1900, 220, .4)), ((420, 100, 1), (850, 130, .6)), ((550, 120, 1), (950, 150, .5)))
-for k in range(30): m = int(SR * r.uniform(.7, 2.0)); x = voice(m, r.choice((110, 128, 145, 190, 215, 240)) * r.uniform(.94, 1.08), V[k % 4], 100 + k) * np.sin(np.pi * np.arange(m) / m) ** .5; i = r.integers(0, n); crowd[(i + np.arange(m)) % n] += x / x.std() * r.uniform(.4, 1)
-save("gente_loop", crowd / crowd.std() + .35 * band(n, 250, 1400, -.4), .5)
-m = int(SR * 1.5); t = np.arange(m) / SR; w = np.zeros(m)
-for o, d, a, b in ((.0, .30, 1500, 2700), (.36, .55, 2750, 1500)): k = np.clip((t - o) / d, 0, 1); f = a + (b - a) * k ** 1.4; g = np.clip((t - o) / .03, 0, 1) * np.clip((o + d - t) / .06, 0, 1); w += g * np.sin(2 * np.pi * np.cumsum(f) / SR)
-hit = sum(np.sin(2 * np.pi * (96 - 34 * np.minimum(np.maximum(t - o, 0) * 6, 1)) * np.maximum(t - o, 0)) * np.exp(-np.maximum(t - o, 0) / .14) * (t > o) for o in (.02, .20, .92, 1.08, 1.20))
-save("banda", .55 * w + .06 * band(m, 1500, 4000) * (np.abs(w) > .05) + 1.0 * hit, .6)
+# Puesto lleno: trastes, vasos, charolas, bolsitas y pasos. Sin voces a propósito: las sintéticas espantan. Tampoco lleva
+# compás, para no pelearse con la canción, ni notas agudas y largas, que se confunden con las de cobrar.
+n = SR * 12; busy = np.zeros(n); r = np.random.default_rng(11)
+def put(x, i, v): busy[(i + np.arange(len(x))) % n] += x * v
+def clack(parts, noise, lo, hi, sec=.22):       # un traste: sus tonos, que se apagan luego luego, y el golpecito
+    m = int(SR * sec); t = np.arange(m) / SR; x = sum(a * np.sin(2 * np.pi * f * t + a) * np.exp(-t / d) for f, a, d in parts)
+    return (x + noise * band(m, lo, hi) * np.exp(-t / .007)) * np.minimum(t / .001, 1)
+kinds = r.permutation([0] * 14 + [1] * 14 + [2] * 11 + [3] * 5)      # revueltos: un «shh» parejo parece respiración
+for k in range(44):
+    i = int((k + r.uniform(.1, .9)) * n / 44); q = r.uniform(.85, 1.18); v = r.uniform(.35, 1); kind = kinds[k]
+    if kind == 0:                               # plato que se encima en otro: dos toques
+        for o, w in ((0, 1), (r.uniform(.05, .10), .55)): put(clack(((880 * q, 1, .030), (1730 * q, .6, .020), (2890 * q, .3, .012)), .35, 900, 4500), i + int(SR * o), .8 * v * w)
+    elif kind == 1: put(clack(((410 * q, 1, .022), (1080 * q, .4, .012)), .5, 400, 2600), i, .9 * v)      # vaso en la barra
+    elif kind == 2: put(clack(((1450 * q, .7, .035), (2380 * q, .4, .022)), .25, 1500, 5000), i, .55 * v)  # cuchara en la salsa
+    else: m = int(SR * r.uniform(.12, .2)); put(crackle(m, 420, 2000, 6000, .004) * np.sin(np.pi * np.arange(m) / m) ** 2, i, .10 * v)   # servilletas
+for k in range(30): put(clack(((92 * r.uniform(.9, 1.1), 1, .035),), .22, 150, 900, .16), int((k + r.uniform(0, 1)) * n / 30), r.uniform(.25, .5))   # pasos
+save("gente_loop", busy, .5)
+# El aviso de la banda: tamborazo y trompetas para arriba, corto y alegre.
+m = int(SR * 1.35); t = np.arange(m) / SR
+horn = sum(np.clip((t - o) / .012, 0, 1) * np.clip((o + d - t) / .05, 0, 1) * sum(np.sin(2 * np.pi * f * h * t) / h ** 1.15 for h in range(1, 9) for f in ch) for o, d, ch in ((.12, .10, (392, 523)), (.26, .10, (523, 659)), (.40, .10, (659, 784)), (.54, .50, (784, 1047))))
+hit = sum(v * np.sin(2 * np.pi * (175 - 55 * np.minimum(np.maximum(t - o, 0) * 5, 1)) * np.maximum(t - o, 0)) * np.exp(-np.maximum(t - o, 0) / .08) * (t > o) for o, v in ((0, 1), (.12, .6), (.26, .6), (.40, .6), (.54, 1), (.68, .5), (.82, .8)))
+save("banda", .25 * horn + 1.0 * hit + .10 * band(m, 2500, 7000) * sum(np.exp(-np.maximum(t - o, 0) / .03) * (t > o) for o in (.26, .54, .82)), .6)
