@@ -43,6 +43,7 @@ GODOT=godot tests/run_balance.sh 20 12  # dificultad: tres bots, 20 carreras de 
 godot --path . --rendering-method mobile --resolution 1600x720 -s tests/capture.gd -- salida.png   # captura del puesto
 godot --path . --rendering-method mobile --resolution 1600x720 -s tests/budget.gd   # presupuesto gráfico de cada toma y del turno, con todo comprado
 godot --path . --rendering-method mobile --resolution 1600x720 -s tests/seen.gd     # que cada compra se vea en la pantalla de juego
+godot --headless --fixed-fps 60 --path . -s tests/gasto.gd                          # lo que gasta batería en cada pantalla; con pantalla cuenta los cuadros que se dibujan
 godot --headless --path . -s tests/tirones.gd                                       # cuánto se detiene la pantalla de carga; sin --headless incluye los shaders
 ```
 

@@ -12,6 +12,12 @@ var _step := 0
 var _time := 0.0
 var _frames := 0
 
+## Con la tienda abierta no se dibuja el puesto: ahí no hay nada que medir.
+func rest(on: bool) -> void:
+	set_process(not on)
+	_time = 0.0
+	_frames = 0
+
 func start_over() -> void:
 	_step = 0
 	_time = 0.0

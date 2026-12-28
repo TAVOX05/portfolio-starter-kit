@@ -21,6 +21,8 @@ var _over := Control.new()
 var _arrows := {}                      ## -1 y 1 -> botón
 var _slide: Tween
 var _t := 0.0
+var _tick := 0.0                       ## la flecha se mueve a 30 cuadros: igual se ve y la tienda descansa
+var _bar_at := Vector3.ZERO            ## lo que dice la barrita, para no volver a dibujar lo mismo
 
 func _init(edge: float, whole := true) -> void:
 	_edge = edge
@@ -106,6 +108,10 @@ func _arrow(side: int) -> Button:
 
 func _process(dt: float) -> void:
 	_t += dt
+	_tick -= dt
+	var beat := _tick <= 0.0
+	if beat:
+		_tick = maxf(_tick + 1.0 / 30.0, 0.0)
 	var top := (_scroll.size.y - CARD.y) * 0.5
 	for side: int in _arrows:
 		var b: Button = _arrows[side]
@@ -116,8 +122,12 @@ func _process(dt: float) -> void:
 			b.text = more
 			b.add_theme_font_size_override("font_size", Ui.fit(Ui.title_font, more, 25, ARROW.x - 18.0))
 		b.position = Vector2(maxf(4.0, _left - OUT) if side < 0 else _scroll.size.x - _edge + OUT - ARROW.x, top + 48.0)      # a la altura del dibujo: no tapa precios
-		b.queue_redraw()
-	_over.queue_redraw()
+		if beat and b.visible:
+			b.queue_redraw()
+	var bar := Vector3(at, _most(), _scroll.size.x)
+	if bar != _bar_at:
+		_bar_at = bar
+		_over.queue_redraw()
 
 func _draw_bar() -> void:
 	var most := _most()

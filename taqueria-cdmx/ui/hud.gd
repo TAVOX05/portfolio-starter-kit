@@ -127,7 +127,7 @@ func bind(p_shift: Shift, p_view: PuestoView, p_touch: TouchInput) -> void:
 		touch.customer_tapped.connect(_on_customer_tapped)
 		touch.delivered.connect(_on_delivered)
 		touch.hint.connect(show_hint)
-		touch.pressed.connect(_overlay.tapped)
+		touch.pressed.connect(func(at: Vector2, px: float) -> void: _overlay.tapped(at, px); _think = 0.0)
 
 ## Al cambiar de idioma en la pausa: lo demás se vuelve a escribir solo.
 func write() -> void:
@@ -140,11 +140,27 @@ func show_hint(text: String) -> void:
 func _process(dt: float) -> void:
 	if shift == null:
 		return
+	_think -= dt
+	if _think <= 0.0:
+		_think = 0.1
+		_look_ahead()
 	_hint_left -= dt
 	_hint.modulate.a = clampf(_hint_left * 2.0, 0.0, 1.0)
 	_place_side()
 	_place_bubbles(dt)
 	_guide()
+
+## Lo que sigue, la lista y cómo va cada plato: diez veces por segundo, y en cuanto tocas algo.
+func _look_ahead() -> void:
+	TacoQueue.hold(true)
+	_list.refresh(shift)
+	_overlay.look()
+	_steps = Coach.steps(shift)
+	TacoQueue.hold(false)
+	touch.favor.clear()
+	for st in _steps:
+		if st["at"] is Vector3:
+			touch.favor.append(view.screen(st["at"]))
 
 ## La lista va arriba a la derecha, que ahí solo se lee; la basura, a un paso del tronco.
 func _place_side() -> void:
@@ -153,7 +169,6 @@ func _place_side() -> void:
 		_skip.position = Vector2(x, size.y - 76.0)
 		x += _skip.size.x + 14.0
 	score.position = Vector2(x, size.y - score.size.y - 3.0)
-	_list.refresh(shift)
 	_list.position = Vector2(size.x - maxf(NextList.WIDTH, _list.size.x) - 22.0, 8.0)
 	var edge := view.screen(Layout.BLOCK + Vector3(Layout.BLOCK_R, 0, 0))
 	_trash.position = Vector2(minf(edge.x + 14.0, size.x - _trash.size.x - 26.0), maxf(minf(edge.y + 20.0, size.y - SAY_TOP - _trash.size.y), _list.position.y + _list.size.y + 16.0))
@@ -163,14 +178,6 @@ func _place_side() -> void:
 
 ## El letrero va junto al marcador de abajo, sin encimarse; el dedo, donde toca.
 func _guide() -> void:
-	_think -= get_process_delta_time()
-	if _think <= 0.0:
-		_think = 0.1
-		_steps = Coach.steps(shift)
-		touch.favor.clear()
-		for st in _steps:
-			if st["at"] is Vector3:
-				touch.favor.append(view.screen(st["at"]))
 	# Con la camioneta, la lluvia o el tanque encima solo hay una cosa que hacer: el compadre se calla.
 	var step: Dictionary = _steps[0].duplicate() if not _steps.is_empty() and not _event.visible else {}
 	if touch.is_dragging():

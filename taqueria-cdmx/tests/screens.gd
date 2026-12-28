@@ -1,6 +1,6 @@
 extends SceneTree
 ## Captura las pantallas del juego con estado preparado.
-##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,opciones,nivel_minimo..nivel_ultra,toma0..toma5,pausa,tutorial,tutorial2,dia,turno,cobro,combo,fiesta,evento,gas,corte,corte2,corte0,mejoras,equipo,equipo2,ropa,ropa2,banda,estreno_cartulina_1,visita,visita1,regreso,letrero]
+##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,opciones,nivel_minimo..nivel_ultra,toma0..toma5,pausa,tutorial,tutorial2,dia,turno,cobro,combo,fiesta,evento,gas,corte,corte2,corte0,mejoras,equipo,equipo2,rolas,rolas2,ropa,ropa2,banda,estreno_cartulina_1,visita,visita1,regreso,letrero]
 ## IDIOMA=en (nah, ja, zh) las saca en ese idioma. Con SOLO_UI=1 no dibuja el puesto: sale en segundos y alcanza para la tienda y los menús.
 var main: Node
 var _flat := OS.has_environment("SOLO_UI")
@@ -74,7 +74,7 @@ func _stage(id: String) -> void:
 			main.languages._picked_at = 1.0
 			main.languages._asked_at = 1.0
 		return
-	if id.begins_with("mejoras") or id in ["equipo", "equipo2", "rolas", "insumos"]:
+	if id.begins_with("mejoras") or id in ["equipo", "equipo2", "rolas", "rolas2", "insumos"]:
 		_clear()
 		main.hud.visible = false
 		main.career.day = 5
@@ -86,6 +86,13 @@ func _stage(id: String) -> void:
 		main.result.visible = false
 		main.shop.tab = id.trim_suffix("2") if not id.begins_with("mejoras") else "puesto"
 		main.shop.open(main.career)
+		if id == "rolas2":               # una sonando y dos ya oídas: para una alcanza, para la otra no
+			root.get_node("Sfx").taste("fuego_en_el_asfalto")
+			root.get_node("Sfx")._taste_left = 5.0
+			for song: String in ["sabor_del_comal", "fiesta_en_la_esquina"]:
+				main.shop._liked = song
+				main.shop._say_song(song)
+			main.shop._say_song("fuego_en_el_asfalto")
 		if id == "equipo2":              # a medio camino: flechas de los dos lados
 			main.shop._at = 700
 		return

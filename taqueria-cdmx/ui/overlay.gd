@@ -13,6 +13,7 @@ var shift: Shift:
 	set(s):
 		shift = s
 		rings.shift = s
+		_plates.clear()
 var rings := PuntoRings.new()
 var floor_y := 1.0e6              ## de aquí para abajo es del marcador
 var guide := {}                ## paso de Coach que se está señalando
@@ -22,6 +23,8 @@ var trash := Vector2.ZERO
 var carry := {}                ## lo que trae el dedo (TouchInput.carry)
 var _t := 0.0
 var _taps: Array = []          ## destellos de lo que agarró el dedo: [punto, tamaño, edad]
+var _plates: Array = []        ## por plato, su avance (TacoQueue.progress) y el color de su cliente
+var _busy := true              ## algo se mueve: se dibuja en cada cuadro
 
 func _init() -> void:
 	add_child(rings)
@@ -34,6 +37,18 @@ func _process(dt: float) -> void:
 	for t: Array in _taps:
 		t[2] += dt
 	_taps = _taps.filter(func(t: Array) -> bool: return t[2] < 0.28)
+	var was := _busy
+	_busy = not _taps.is_empty() or not carry.is_empty() or not guide.is_empty()
+	if _busy or was:
+		queue_redraw()
+
+## Cómo va cada plato. Lo pide Hud cuando repasa lo que sigue.
+func look() -> void:
+	_plates.clear()
+	for i in shift.kitchen.plates.size():
+		var who := shift.kitchen.plates[i].owner
+		var p := TacoQueue.progress(shift, i)
+		_plates.append([p, NextList.SEAT_COLOR[who.seat % NextList.SEAT_COLOR.size()] if not p.is_empty() else Color.WHITE])
 	queue_redraw()
 
 func _draw() -> void:
@@ -57,15 +72,14 @@ func _draw() -> void:
 ## Abajo de cada plato, cómo va su pedido: un tramo por taco, que se llena con la tortilla, la
 ## carne y la verdura, y un punto por cada salsa o refresco. Trae el color de su cliente.
 func _owners() -> void:
-	for i in shift.kitchen.plates.size():
-		var p := TacoQueue.progress(shift, i)
+	for i in _plates.size():
+		var p: Dictionary = _plates[i][0]
 		if p.is_empty():
 			continue
-		var c := shift.kitchen.plates[i].owner
 		var at := view.plate_pos(i) + Vector3(0, 0.01, 0.116)
 		var mid := view.screen(at)
 		var w := maxf(196.0, view.screen(at + Vector3(0.12, 0, 0)).x - view.screen(at - Vector3(0.12, 0, 0)).x)
-		_progress(Rect2(mid.x - w * 0.5, minf(mid.y - 13.0, floor_y - 28.0), w, 26), p, NextList.SEAT_COLOR[c.seat % NextList.SEAT_COLOR.size()])
+		_progress(Rect2(mid.x - w * 0.5, minf(mid.y - 13.0, floor_y - 28.0), w, 26), p, _plates[i][1])
 
 func _progress(r: Rect2, p: Dictionary, mine: Color) -> void:
 	var ready: bool = p["ready"]

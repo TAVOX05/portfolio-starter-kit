@@ -20,6 +20,7 @@ var _shouts: Array[Dictionary] = []
 var _glow := 0.0
 var _t := 0.0
 var _frame := Control.new()
+var _busy := [true, true]        ## hay algo volando; la orilla está prendida
 
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -91,8 +92,12 @@ func _process(dt: float) -> void:
 		_shouts[0]["t"] += dt
 		if _shouts[0]["t"] >= _shouts[0]["life"]:
 			_shouts.pop_front()
-	queue_redraw()
-	_frame.queue_redraw()
+	var was := _busy
+	_busy = [not (_coins.is_empty() and _texts.is_empty() and _bits.is_empty() and _shouts.is_empty()), _heat > 0.0 or _glow > 0.0]
+	if _busy[0] or was[0]:               # sin nada en el aire no hay nada que volver a dibujar
+		queue_redraw()
+	if _busy[1] or was[1]:
+		_frame.queue_redraw()
 
 func _draw_frame() -> void:
 	if _heat > 0.0:

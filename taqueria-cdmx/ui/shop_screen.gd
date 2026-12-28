@@ -30,18 +30,15 @@ var piece := "mandil"         ## qué se está escogiendo en la pestaña del taq
 var _trying := {}             ## pieza -> prenda que se está probando sin comprar
 var _mirror: DressingRoom
 var _gift := 0                ## lo que puso el compadre para la primera compra
+var _liked := ""              ## la canción de la que ya se oyó toda la muestra
 
 func _ready() -> void:
 	theme = Ui.theme()
-	add_theme_stylebox_override("panel", Ui.box(Color(0.045, 0.042, 0.047, 0.93), 0, EDGE, 18))
+	add_theme_stylebox_override("panel", Ui.box(Color(0.050, 0.047, 0.052), 0, EDGE, 18))      # tapa todo: el puesto de atrás ni se dibuja (Ahorro)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	visibility_changed.connect(_stop_preview)
+	hidden.connect(Sfx.stop_taste)       # la muestra se queda en la tienda
 	hidden.connect(_let_go)
-
-## La que andabas oyendo sin comprar se queda en la tienda.
-func _stop_preview() -> void:
-	if not visible and career != null and Sfx.song() not in career.playlist():
-		Sfx.next_song()
+	Sfx.taste_over.connect(_tasted)
 
 ## Si ya le alcanza y nunca ha comprado, se le enseña cómo. `gift` es lo que le completó el compadre.
 func open(p_career: Career, gift := 0) -> void:
@@ -136,6 +133,8 @@ func _exit_tree() -> void:
 		_mirror.queue_free()
 
 func _show_tab(id: String) -> void:
+	Sfx.stop_taste()
+	_liked = ""
 	tab = id
 	_at = _worn_at() if id == "taquero" else 0
 	_trying.clear()
@@ -364,16 +363,19 @@ func _discount() -> float:
 func _margin(meat: String) -> float:
 	return Order.price_of(meat) - Costs.full_taco(meat) * _discount()
 
-## Se puede oír antes de comprarla.
+## De la que no es tuya solo se oye una muestra; la tuya se pone completa.
 func _song_card(id: String) -> Control:
 	var song: Dictionary = Db.songs[id]
 	var mine := id in career.playlist()
 	var can := career.money >= float(song["precio"])
 	var disc := UpgradeIcon.new("cancion")
 	disc.tint = DISC.get(id, disc.tint)
-	var made := _paper(can or mine, disc, song["nombre"], "Suena en tu puesto." if mine else "Óyela antes de comprarla.")
+	var made := _paper(can or mine, disc, song["nombre"], "Suena en tu puesto." if mine else _pitch(id))
 	var v: VBoxContainer = made[1]
-	var hear := Ui.button("Suena ahora" if Sfx.song() == id and Sfx.music_on else "Escuchar", _hear.bind(id), 26, Ui.TINTA, Vector2(0, 54))
+	v.get_child(2).name = "frase_" + id
+	var hear := Ui.button(("Suena ahora" if Sfx.song() == id and Sfx.music_on else "Escuchar") if mine else _hear_word(id), _hear.bind(id) if mine else _taste.bind(id), 26, Ui.TINTA, Vector2(0, 54))
+	if not mine:
+		hear.draw.connect(_draw_taste.bind(hear, id))
 	hear.name = "oye_" + id
 	hear.mouse_filter = Control.MOUSE_FILTER_PASS
 	for k: String in ["font_color", "font_hover_color", "font_pressed_color"]:
@@ -391,6 +393,59 @@ func _hear(id: String) -> void:
 	Sfx.music(-9.0, id)
 	_at = _cards.at
 	rebuild()
+
+## Tocarla otra vez la calla.
+func _taste(id: String) -> void:
+	_liked = ""
+	if Sfx.tasting() == id:
+		Sfx.stop_taste()
+	else:
+		Sfx.taste(id)
+	_say_song(id)
+
+func _hear_word(id: String) -> String:
+	return "Sonando…" if Sfx.tasting() == id else "Oír muestra"
+
+## Con la muestra recién oída es cuando se antoja: ahí se dice cómo hacerla tuya.
+func _pitch(id: String) -> String:
+	if id != _liked:
+		return "Dale una probadita. Si la compras, suena completa."
+	var left := float(Db.songs[id]["precio"]) - career.money
+	return "¿Te gustó? Cómprala y suena completa en tu puesto." if left <= 0.0 else Idioma.t("¿Te gustó? Te faltan %s para que sea tuya.") % Ui.money(ceilf(left))
+
+## Cambia nada más esa tarjeta: rehacer la pantalla le quitaría el dedo a quien la está recorriendo.
+func _say_song(id: String) -> void:
+	var hear := _body.find_child("oye_" + id, true, false) as Button
+	if hear != null:
+		hear.text = Idioma.t(_hear_word(id))
+		(_body.find_child("frase_" + id, true, false) as Label).text = Idioma.t(_pitch(id))
+		hear.queue_redraw()
+
+func _tasted(id: String, done: bool) -> void:
+	if not visible or tab != "rolas" or id in career.playlist():
+		return
+	_liked = id if done else ""
+	_say_song(id)
+	var pay := _body.find_child("compra_" + id, true, false) as Button
+	if done and pay != null and not pay.disabled:
+		pay.pivot_offset = pay.size * 0.5
+		var tw := pay.create_tween().set_loops(3).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(pay, "scale", Vector2.ONE * 1.10, 0.22)
+		tw.tween_property(pay, "scale", Vector2.ONE, 0.26)
+
+## Una rayita que se va llenando: se ve que es un pedacito y cuánto falta.
+func _draw_taste(b: Button, id: String) -> void:
+	if Sfx.tasting() != id:
+		return
+	var r := Rect2(14, b.size.y - 11.0, b.size.x - 28.0, 5)
+	b.draw_rect(r, Color(1, 1, 1, 0.22))
+	b.draw_rect(Rect2(r.position, Vector2(r.size.x * Sfx.taste_share(), r.size.y)), Ui.FOSFO)
+
+func _process(_dt: float) -> void:
+	if visible and Sfx.tasting() != "":
+		var b := _body.find_child("oye_" + Sfx.tasting(), true, false) as Button
+		if b != null:
+			b.queue_redraw()
 
 func _buy_song(id: String) -> void:
 	if career.buy_song(id):

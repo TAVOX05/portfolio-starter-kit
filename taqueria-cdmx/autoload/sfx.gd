@@ -20,7 +20,20 @@ var _streams := {}
 var _pool: Array[AudioStreamPlayer] = []
 var _next := 0
 
+## La muestra de una canción que todavía no es tuya: `done`, se acabó sola.
+signal taste_over(id: String, done: bool)
+const TASTE := 12.0          ## segundos que dura; de ahí en adelante, comprada
+const TASTE_IN := 0.3
+const TASTE_OUT := 1.6
+var _taste := AudioStreamPlayer.new()
+var _taste_id := ""
+var _taste_left := 0.0
+var _slide: Tween                ## la que está moviendo el volumen de la bocina: una a la vez
+
 func _ready() -> void:
+	set_process(false)
+	_taste.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_taste)
 	Ajustes.changed.connect(_on_settings)
 	_heard = Ajustes.musica
 	_song = playlist.pick_random()
@@ -47,6 +60,7 @@ func _ready() -> void:
 ## Prende la bocina con `song` ("" deja la que ya suena). Al acabar una rola sigue la otra.
 func music(db := MUSIC_DB, song := "") -> void:
 	_music_db = db
+	stop_taste()
 	_music.pitch_scale = 1.0
 	if song != "" and song != _song:
 		_song = song
@@ -55,11 +69,65 @@ func music(db := MUSIC_DB, song := "") -> void:
 		_music.stop()
 		return
 	if _music.playing:
-		create_tween().tween_property(_music, "volume_db", db + _trim(), 0.8)
+		_loud(db + _trim(), 0.8)
 		return
+	_loud(0.0, 0.0)
 	_music.volume_db = db + _trim()
 	_music.stream = load("res://assets/music/%s.ogg" % _song)
 	_music.play()
+
+## Unos segundos de lo más pegajoso de una canción que no es tuya (`muestra` en data/canciones.json: en qué
+## segundo empieza). La tuya espera callada y luego sigue donde iba. Se oye aunque la música esté apagada:
+## alguien pidió oírla.
+func taste(id: String) -> void:
+	var was := _taste_id
+	_taste_id = id
+	_taste_left = TASTE
+	_taste.stream = load("res://assets/music/%s.ogg" % id)
+	_taste.volume_db = -80.0
+	_taste.play(maxf(0.0, float(Db.songs[id]["muestra"]) - TASTE_IN))
+	set_process(true)
+	if was != "":
+		taste_over.emit(was, false)
+	elif _music.playing:
+		_loud(-60.0, 0.35).tween_callback(_music.set_stream_paused.bind(true))
+
+func _loud(db: float, sec: float) -> Tween:
+	if _slide != null:
+		_slide.kill()
+	if sec <= 0.0:
+		return null
+	_slide = create_tween()
+	_slide.tween_property(_music, "volume_db", db, sec)
+	return _slide
+
+func stop_taste(done := false) -> void:
+	if _taste_id == "":
+		return
+	var id := _taste_id
+	_taste_id = ""
+	set_process(false)
+	_taste.stop()
+	_taste.stream = null
+	_music.stream_paused = false
+	if music_on:
+		_loud(_music_db + _trim(), 0.8)
+	taste_over.emit(id, done)
+
+## Cuál se está probando, y qué tanto lleva (0 a 1).
+func tasting() -> String:
+	return _taste_id
+
+func taste_share() -> float:
+	return clampf(1.0 - _taste_left / TASTE, 0.0, 1.0)
+
+func _process(dt: float) -> void:
+	_taste_left -= dt
+	if _taste_left <= 0.0:
+		stop_taste(true)
+		return
+	var k := minf(minf((TASTE - _taste_left) / TASTE_IN, _taste_left / TASTE_OUT), 1.0)
+	_taste.volume_db = linear_to_db(maxf(k, 0.0001)) - 9.0 + (_trim() if music_on else 0.0)
 
 ## La bocina a todo lo que da mientras dure la Fiesta.
 func party(on: bool) -> void:

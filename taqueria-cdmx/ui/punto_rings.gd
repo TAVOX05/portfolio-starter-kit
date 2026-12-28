@@ -20,8 +20,13 @@ func _init() -> void:
 		m.set_shader_parameter(["amarillo", "verde", "rojo"][i], Ui.PUNTO[i + 1])
 	material = m
 
+var _busy := true
+
 func _process(_dt: float) -> void:
-	queue_redraw()
+	var was := _busy
+	_busy = shift != null and not (shift.kitchen.comal.is_empty() and shift.kitchen.pieces.is_empty())
+	if _busy or was:
+		queue_redraw()
 
 func _draw() -> void:
 	if shift == null or view == null:

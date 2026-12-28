@@ -22,6 +22,7 @@ var running := false
 var _pause: PanelContainer
 var options := OptionsScreen.new()
 var pace := Ritmo.new()
+var saver: Ahorro
 var cinema: Cinema
 var estreno := Estreno.new()
 var languages := LanguageScreen.new()
@@ -154,6 +155,8 @@ func _warm_up(dt: float) -> void:
 				_heat = null
 				Surtido.let_go()
 				add_child(pace)          # hasta aquí: compilar shaders no cuenta como lentitud
+				saver = Ahorro.new(self)
+				add_child(saver)
 				curtain.gone.connect(_front().lend_logo.bind(false))
 				curtain.leave(_front().logo_rect())
 				_stage = Warm.DONE
@@ -388,6 +391,7 @@ func _notification(what: int) -> void:
 			else:
 				get_tree().quit()
 		NOTIFICATION_APPLICATION_PAUSED:
+			Sfx.stop_taste()
 			if running:
 				_set_paused(true)
 

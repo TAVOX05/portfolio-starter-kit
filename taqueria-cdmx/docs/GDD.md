@@ -365,7 +365,7 @@ De lo más caro, de pies a cabeza, son $29,000; todo el ropero, $47,640.
 | Sabor y herencia | $3,500 |
 | Odore Tomodachi | $5,000 |
 
-Las canciones se pueden oír en la tienda antes de comprarlas.
+**La muestra.** De una canción que no es tuya, «Oír muestra» pone solo 12 segundos (`Sfx.taste`), con entrada y salida suaves; la tuya espera callada y sigue donde iba. Una rayita en el botón enseña cuánto falta. Al terminar, la tarjeta dice «¿Te gustó? Cómprala y suena completa en tu puesto», y el precio late; si no te alcanza, dice cuánto te falta. Completa solo suena comprada. En qué segundo empieza cada muestra está en `data/canciones.json` (`muestra`); se escogió midiendo qué parte se repite más, suena más fuerte y entra con cambio de sección, así que conviene confirmarla de oído.
 
 **Que se note que hay más** (`ui/carousel.gd`). Las tarjetas se recorren de lado. La fila sigue hasta la orilla de la pantalla y siempre se asoma cortada la siguiente: en cada ancho de teléfono la separación se ajusta para que nunca quepan exactas. Una flecha dice cuántas faltan («5 más») y al tocarla avanza casi una pantalla; al llegar al final se quita y queda la de regreso. Una barrita abajo marca por dónde vas. Los días ya jugados también se asoman cuando son más de tres.
 
@@ -532,6 +532,25 @@ Medido en Godot 4.7.2 con el renderer Mobile a 1600x720, con todo comprado, la r
 
   30 y 60 cuadros salen en todos; 90 y 120, solo en teléfonos fuertes con pantalla que los dé. Mínimo dibuja 66 mil triángulos en el mismo turno en que Máximo dibuja 236 mil. Ultra usa unos 50 MB más de memoria por las sombras.
 - **Ritmo estable:** en «Automático», `scenes/ritmo.gd` baja la resolución interna a 85, 72 y 60 % si el cuadro no llega. Quien escoge un nivel a mano lo recibe tal cual. La interfaz sigue nítida.
+- **Batería.** Lo que se ve al jugar es lo mismo; lo que se quitó es trabajo que nadie veía:
+
+  | Medido con `tests/gasto.gd` | 0.15.0 | 0.15.1 |
+  |---|---|---|
+  | Procesador por cuadro, en el turno | 5.6 ms | 1.7 ms |
+  | Procesador por cuadro, en el inicio | 3.7 ms | 0.7 ms |
+  | Procesador por cuadro, en la tienda | 2.9 ms | 0.1 ms |
+  | Tirón al repasar la comida, 12 veces por segundo | 12.1 ms | 0.4 ms |
+  | Sombras rehechas de cada 60 cuadros, con todo comprado | 60 | 24 |
+  | Cuadros dibujados de cada 60, en pausa | 60 | 2 |
+  | Cuadros dibujados de cada 60, en la tienda | 60, con el puesto atrás | 2 a 30, sin el puesto |
+
+  1. La comida se arma por pedazos (un taco, un montón, una charola) y cada uno se rehace solo si cambió (`PuestoView._block`). `tests/follow.gd` compara la mesa contra una armada de cero durante todo un turno.
+  2. Las sombras se guardan mientras nada se mueva. Antes las repetía en cada cuadro lo que se anima solo (la carne que brinca, la manteca, el machete), así que ahora su sombra la echa un gemelo quieto que no se ve; el del trompo gira 12 veces por segundo.
+  3. Las pistas y la lista se repasan diez veces por segundo y en cuanto tocas algo, y el marcador se vuelve a escribir solo si dice otra cosa.
+  4. `scenes/ahorro.gd`: la tienda tapa todo, así que atrás ni se dibuja ni se mueve el puesto. En la pausa se dibuja cuando tocas la pantalla.
+  5. La pantalla se queda prendida mientras atiendes. En los menús, en la pausa o tras 90 s sin tocar nada, se apaga cuando diga el teléfono.
+
+  Son medidas en una computadora: sirven para comparar, no para saber cuántas horas dura la pila. Eso hay que medirlo en un teléfono. Quien quiera más, en Opciones están 30 cuadros por segundo y los niveles más ligeros.
 - **Carga sin pausas.** El hilo que dibuja nunca espera al disco ni a la tarjeta gráfica, en este orden:
   1. `surtido.gd` lee modelos, texturas, shaders y la ropa que trae puesta el taquero en otros hilos, de a 2 a 4 archivos, durante la entrada del rótulo.
   2. Los materiales se crean de a tres por cuadro (`MaterialLib.mix()`), y la calidad de gráficos se fija antes de armar: si cambia después, todo se compila otra vez.
@@ -589,8 +608,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=21
-version/name="0.15.0"
+version/code=22
+version/name="0.15.1"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="Tacos el Paisa"
 package/signed=true
@@ -653,11 +672,11 @@ taqueria-cdmx/
 ├── view/                       puesto_view, layout, swarm, material_lib, touch_input, person, equipo, cinema
 ├── ui/                         hud, score_bar, juice (monedas y letreros), loading_screen, rotulo, language_screen, title, cartulina, next_list, bubble, coach, overlay, punto_rings, lesson_card, options_screen, shop, carousel, buy_lesson, dressing_room, estreno, upgrade_icon, result
 ├── autoload/                   ajustes.gd (opciones guardadas), sfx.gd (mezcla diegética y música)
-├── scenes/                     boot.tscn (arranque), main.tscn, puesto.tscn, surtido.gd, fila.gd y precalienta.gd (carga sin pausas), ritmo.gd, calidad.gd
-├── shaders/                    14 .gdshader
+├── scenes/                     boot.tscn (arranque), main.tscn, puesto.tscn, surtido.gd, fila.gd y precalienta.gd (carga sin pausas), ritmo.gd, ahorro.gd (batería), calidad.gd
+├── shaders/                    15 .gdshader
 ├── assets/                     models, textures, ui, audio, music, fonts, icon, materiales.tscn (solo para el exportador)
 ├── tools/                      Generadores: Blender (puesto y gente), texturas, letreros, audio, materiales para el exportador
-└── tests/                      unit, idiomas, cabe, touch, zones, guide, menu, follow, people, boot, balance, budget, seen, tirones, capturas, check_apk.sh
+└── tests/                      unit, idiomas, cabe, touch, zones, guide, menu, follow, people, boot, balance, budget, gasto, seen, tirones, capturas, check_apk.sh
 ```
 
 ```text
@@ -878,6 +897,8 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 | **Mejoras escondidas.** Cabían cinco tarjetas exactas y nada decía que había más a la derecha | La siguiente se asoma, y una flecha dice cuántas faltan |
 | **Compras que no se veían.** La cartulina era un cartoncito oscuro en una orilla y el tanque quedaba atrás del mostrador | Cada nivel es una pieza que se reconoce, la cámara te la enseña al comprarla y una prueba cuenta cuánto cambia la pantalla |
 | **Música repetida.** Siempre abría la misma canción y las demás casi no salían | Baraja: suenan todas antes de repetir |
+| **Canción regalada.** En la tienda se oía completa sin comprarla, y entonces para qué comprarla | Muestra de 12 segundos y, al terminar, la invitación a comprarla |
+| **Batería.** El puesto se rearmaba 12 veces por segundo y se dibujaba completo hasta detrás de la tienda y en la pausa | Solo se rehace y se dibuja lo que cambia |
 | **Todo desde el principio.** El puesto salía completo el día 1 y crecer no se notaba | Empieza con dos charolas; cada compra aparece en el mostrador |
 | **Genérico.** El inicio era una lista de botones sobre fondo oscuro y los clientes no tenían cara | Tomas del puesto vivo con gente de verdad, rótulo pintado y cartulinas colgadas |
 

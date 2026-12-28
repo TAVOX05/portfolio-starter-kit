@@ -50,6 +50,8 @@ var _string_light: OmniLight3D        ## lo que alumbran los foquitos a la gente
 var _glass := {}
 var _pina_mesh: Mesh
 var _shine := true                     ## vapor y resplandor, según la calidad
+var _memo := {}                        ## pedazo de la mesa -> [firma, número, {enjambre: lo que puso}]
+var _made := 0
 
 func _ready() -> void:
 	for file: String in ["puesto", "comida", "calle"]:
@@ -170,9 +172,26 @@ func _place_props() -> void:
 	_old_machete = _mesh("Machete")
 	(_nodes["Machete"] as Node3D).position = Layout.BLOCK + Vector3(-0.02, 0.128, 0.19)
 	(_nodes["Lona"] as Node3D).visible = true
-	for id: String in ["Trompo", "QuemadorTrompo", "Lona", "Plastico", "Fachada", "Asfalto", "Banqueta", "Cortinas", "PosteCables", "Ventanas"]:
-		if id not in ["Trompo"]:
-			(_nodes[id] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for id: String in ["QuemadorTrompo", "Lona", "Plastico", "Fachada", "Asfalto", "Banqueta", "Cortinas", "PosteCables", "Ventanas", "Manteca"]:
+		(_nodes[id] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for id: String in ["Trompo", "Pina", "Machete"]:
+		_nodes["sombra_" + id] = _shadow_twin(_nodes[id], id != "Machete")
+
+## Mientras nada se mueva, el motor deja las sombras como estaban; pero si algo gira o se anima solo las repite
+## todas en cada cuadro. Por eso la sombra de lo que gira la echa un gemelo que no se ve: `loose`, el gemelo se
+## queda donde está y _refresh() lo va alcanzando, que en la sombra no se nota.
+func _shadow_twin(of: MeshInstance3D, loose: bool) -> MeshInstance3D:
+	var t := MeshInstance3D.new()
+	t.mesh = of.mesh
+	for i in of.mesh.get_surface_count():
+		t.set_surface_override_material(i, of.get_active_material(i))
+	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	t.top_level = loose
+	of.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	of.add_child(t)
+	if loose:
+		t.global_transform = of.global_transform
+	return t
 
 ## Los trastes chicos de la mesa quedan detrás de la gente en las tomas de la calle: ahí ni se dibujan.
 func _hide_small_from_street() -> void:
@@ -250,6 +269,7 @@ func _place_machete(level: int) -> void:
 	if m.mesh != mesh:
 		m.mesh = mesh
 		m.material_override = MaterialLib.get_mat("M_equipo") if level > 0 else null
+		(_nodes["sombra_Machete"] as MeshInstance3D).mesh = mesh
 
 ## El motor toma el reflejo de la calle una sola vez. Se repite cuando ya salió todo: si no, el acero y el
 ## plástico de la vaporera reflejan una calle vacía. Moverlo un pelito es la forma de pedírselo.
@@ -295,7 +315,7 @@ func _own_place(on: bool) -> void:
 ## `posing`: derecho, luciendo lo que trae puesto; si no, picando.
 func show_crew(on: bool, posing := false) -> void:
 	_cine = on
-	(_s["Tripa"] as Swarm).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	(_s["Tripa"] as Swarm).shade(not on)
 	for p in get_children():             # la sombra de la clientela solo se nota desde la calle
 		if p is Person and p != _helper:
 			p.shade(on and not posing)
@@ -456,6 +476,8 @@ func _refresh(k: Kitchen) -> void:
 	fat.set_shader_parameter("calor", k.heat)
 	(MaterialLib.get_mat("M_carne") as ShaderMaterial).set_shader_parameter("burbujeo", k.heat)
 	(MaterialLib.get_mat("M_radiante") as StandardMaterial3D).emission_energy_multiplier = (0.9 if k.trompo.low_flame else 3.2) if k.gas_on else 0.02
+	for id: String in ["Trompo", "Pina"]:
+		(_nodes["sombra_" + id] as Node3D).global_transform = (_nodes[id] as Node3D).global_transform
 	for id: String in _s:
 		(_s[id] as Swarm).begin()
 	_trays()
@@ -482,6 +504,24 @@ func _refresh(k: Kitchen) -> void:
 	road.set_shader_parameter("humedad", humidity)
 	road.set_shader_parameter("lluvia", 1.0 if wet else 0.0)
 
+## Un pedazo de la mesa: se arma solo cuando cambia su firma; si no, se repite el que ya estaba. Antes se
+## armaban todos doce veces por segundo, y era lo que más gastaba el procesador.
+func _block(id: String, sig: Array, build: Callable) -> void:
+	var now := hash(sig)
+	var m: Array = _memo.get(id, [])
+	if m.is_empty() or m[0] != now:
+		build.call()
+		var parts := {}
+		for s: String in _s:
+			var part := (_s[s] as Swarm).take()
+			if not part.is_empty():
+				parts[s] = part
+		_made += 1
+		m = [now, _made, parts]
+		_memo[id] = m
+	for s: String in m[2]:
+		(_s[s] as Swarm).add(m[2][s], m[1])
+
 static func _h(n: int) -> float:
 	return fposmod(sin(float(n) * 127.1) * 43758.5453, 1.0)
 
@@ -504,22 +544,28 @@ func _trays() -> void:
 	for m: String in Layout.TRAYS:
 		if not _sells(m):
 			continue
-		var per: int = {"suadero": 4, "longaniza": 1, "tripa": 3}[m]
-		for i in 11 * per:
-			var s := i + hash(m) % 900
-			var o: Vector3 = Layout.TRAYS[m] + Vector3((_h(s) - 0.5) * 0.125, 0.012 + 0.006 * (i / 7), (_h(s + 1) - 0.5) * 0.19)
-			(_s[m.capitalize()] as Swarm).put(_rot(s, 0.7), o, _state(m, 0.06, 0.25, s))
+		_block("charola_" + m, [], _tray.bind(m))
+
+func _tray(m: String) -> void:
+	var per: int = {"suadero": 4, "longaniza": 1, "tripa": 3}[m]
+	for i in 11 * per:
+		var s := i + hash(m) % 900
+		var o: Vector3 = Layout.TRAYS[m] + Vector3((_h(s) - 0.5) * 0.125, 0.012 + 0.006 * (i / 7), (_h(s + 1) - 0.5) * 0.19)
+		(_s[m.capitalize()] as Swarm).put(_rot(s, 0.7), o, _state(m, 0.06, 0.25, s))
 
 func _pot(k: Kitchen, fat: ShaderMaterial) -> void:
 	var rings: Array[Vector4] = []
-	for p in k.pieces:
+	for i in k.pieces.size():
+		var p := k.pieces[i]
 		var at := Layout.pot_slot(p.slot)
 		if p == held:
 			at = held_pos
 		else:
 			var l := at - Layout.POT
 			rings.append(Vector4(l.x, l.z, 0.05 + 0.012 * p.portions, 1.0))
-		_chunks(p.meat, at, p.portions, CookModel.shader_doneness(p.meat, p.cook), 1.0, p.get_instance_id() % 9973, 0.038 + 0.008 * p.portions)
+		var done := snappedf(CookModel.shader_doneness(p.meat, p.cook), 0.01)      # de a uno por ciento: no se nota y ahorra
+		var one := [p.meat, at, p.portions, done, 1.0, p.get_instance_id() % 9973, 0.038 + 0.008 * p.portions]
+		_block("tanda%d" % i, one, _chunks.bindv(one))
 	while rings.size() < 9:
 		rings.append(Vector4.ZERO)
 	fat.set_shader_parameter("tandas", rings)
@@ -573,25 +619,31 @@ func _piles(k: Kitchen) -> void:
 		if p.is_empty():
 			continue
 		var prog := 1.0 if p.is_chopped(k.chop_bonus()) else float(p.hits) / maxf(1.0, p.required_hits(k.chop_bonus()))
-		_bits(p.kind(), p.state, Layout.BLOCK + Layout.PILES[i], int(minf(p.left, 6.0) * lerpf(11.0, BITS * 0.8, prog)), lerpf(2.4, 1.0, prog), 0.036 + 0.0062 * mini(p.left, 6), 100 + i * 700, p.suadero_ratio())
+		var one := [p.kind(), p.state, Layout.BLOCK + Layout.PILES[i], int(minf(p.left, 6.0) * lerpf(11.0, BITS * 0.8, prog)), lerpf(2.4, 1.0, prog), 0.036 + 0.0062 * mini(p.left, 6), 100 + i * 700, p.suadero_ratio()]
+		_block("monton%d" % i, one + [detail], _bits.bindv(one))
 
 func _tortillas(k: Kitchen) -> void:
-	var sw := _s["Tortilla"] as Swarm
-	for i in 18:
-		sw.put(Basis(Vector3.UP, i * 1.7), Layout.STACK + Vector3((_h(i) - 0.5) * 0.008, 0.004 + i * 0.0036, (_h(i + 40) - 0.5) * 0.008), Color(0.05, 0.0, 0, _h(i)))
+	_block("tortillas", [], _stack)
 	for i in k.comal.size():
 		var t := k.comal[i]
 		# Pálida hasta que calienta, se infla y se pinta en lo verde, y en lo rojo ya se va tostando.
 		var g := Punto.green(k.tortilla_window())
 		var hot := 0.16 * clampf(t.t / Kitchen.TORTILLA_WARM, 0.0, 1.0) + 0.30 * smoothstep(Kitchen.TORTILLA_WARM, g.x, t.t) + 0.28 * smoothstep(g.y - 0.5, k.tortilla_burn, t.t) + (0.35 if k.is_burnt(t) else 0.0)
-		for j in 2 if t.copia else 1:
-			sw.put(Basis(Vector3.UP, i + j * 0.6), Layout.comal_slot(i) + Vector3(0.006 * j, 0.003 * j, 0), Color(hot, 0.0, 0, _h(i * 7 + j)))
+		var one := [i, 2 if t.copia else 1, snappedf(hot, 0.01)]
+		_block("comal%d" % i, one, _on_comal.bindv(one))
+
+func _stack() -> void:
+	for i in 18:
+		(_s["Tortilla"] as Swarm).put(Basis(Vector3.UP, i * 1.7), Layout.STACK + Vector3((_h(i) - 0.5) * 0.008, 0.004 + i * 0.0036, (_h(i + 40) - 0.5) * 0.008), Color(0.05, 0.0, 0, _h(i)))
+
+func _on_comal(i: int, layers: int, hot: float) -> void:
+	for j in layers:
+		(_s["Tortilla"] as Swarm).put(Basis(Vector3.UP, i + j * 0.6), Layout.comal_slot(i) + Vector3(0.006 * j, 0.003 * j, 0), Color(hot, 0.0, 0, _h(i * 7 + j)))
 
 func plate_pos(i: int) -> Vector3:
 	return drag_plate_pos if i == drag_plate else Layout.PLATES[i]
 
 func _plates(k: Kitchen) -> void:
-	var sw := _s["Tortilla"] as Swarm
 	for pi in k.plates.size():
 		var off := plate_pos(pi) - (Layout.PLATES[pi] as Vector3)
 		(_nodes["plate%d" % pi] as Node3D).position = plate_pos(pi)
@@ -599,18 +651,23 @@ func _plates(k: Kitchen) -> void:
 		for i in k.plates[pi].tacos.size():
 			var t := k.plates[pi].tacos[i]
 			var at := Layout.taco_slot(pi, i) + off
-			var yaw := Basis(Vector3.UP, (_h(pi * 9 + i) - 0.5) * 0.35)
-			for j in 2 if t.tortilla == "con_copia" else 1:
-				sw.put(yaw * Basis(Vector3.UP, 0.12 * j), at + Vector3(0.005 * j, 0.0025 * (1 - j), 0.004 * j), Color(0.5, 1.0, 0, _h(pi * 31 + i)))
-			if not t.is_filled():
-				continue
-			var s := pi * 5000 + i * 211 + 17
-			_line_bits(t, at + Vector3(0, 0.006, 0), yaw, s)
-			_sprinkle(t, at + Vector3(0, 0.017, 0), yaw, s)
-		for e in k.plates[pi].extras:
-			if e == "limon":
-				for q in 2:
-					(_s["Limon"] as Swarm).put(_rot(q + pi, 0.6), plate_pos(pi) + Vector3(0.135, 0.030, -0.02 + 0.04 * q))
+			_block("taco%d_%d" % [pi, i], [at, t.tortilla, t.meat, t.state, t.suadero_ratio, t.toppings, detail], _taco.bind(t, at, pi, i))
+		if "limon" in k.plates[pi].extras:
+			_block("limon%d" % pi, [plate_pos(pi)], _lemon.bind(pi))
+
+func _taco(t: Taco, at: Vector3, pi: int, i: int) -> void:
+	var yaw := Basis(Vector3.UP, (_h(pi * 9 + i) - 0.5) * 0.35)
+	for j in 2 if t.tortilla == "con_copia" else 1:
+		(_s["Tortilla"] as Swarm).put(yaw * Basis(Vector3.UP, 0.12 * j), at + Vector3(0.005 * j, 0.0025 * (1 - j), 0.004 * j), Color(0.5, 1.0, 0, _h(pi * 31 + i)))
+	if not t.is_filled():
+		return
+	var s := pi * 5000 + i * 211 + 17
+	_line_bits(t, at + Vector3(0, 0.006, 0), yaw, s)
+	_sprinkle(t, at + Vector3(0, 0.017, 0), yaw, s)
+
+func _lemon(pi: int) -> void:
+	for q in 2:
+		(_s["Limon"] as Swarm).put(_rot(q + pi, 0.6), plate_pos(pi) + Vector3(0.135, 0.030, -0.02 + 0.04 * q))
 
 ## Alto del montoncito de carne en ese punto de la tortilla.
 static func _mound(x: float, z: float) -> float:
@@ -648,16 +705,19 @@ func _sprinkle(t: Taco, at: Vector3, yaw: Basis, s: int) -> void:
 func _bottles(k: Kitchen) -> void:
 	for pi in 3:
 		var b := _nodes["bottle%d" % pi] as MeshInstance3D
-		b.visible = false
-		if pi >= k.plates.size():
-			continue
-		for x in k.plates[pi].extras:
+		var full := false                # se decide antes de tocarla: prenderla y apagarla repite todas las sombras
+		for x: String in k.plates[pi].extras if pi < k.plates.size() else []:
 			if x in Db.DRINKS:
-				b.visible = true
+				full = true
 				b.material_override = _glass[x]
 				b.position = plate_pos(pi) + Vector3(0.150, 0.004, 0.085)
+		b.visible = full
 
 func _bowls() -> void:
+	_block("trastes", [detail, _sells("pastor")], _fill_bowls)
+	_steam_tray()
+
+func _fill_bowls() -> void:
 	for top: String in ["cebolla", "cilantro"]:
 		var sw := _s[top.capitalize()] as Swarm
 		for i in int(230 * detail):
@@ -668,13 +728,16 @@ func _bowls() -> void:
 		if _sells("pastor"):
 			(_s["PinaRebanada"] as Swarm).put(_rot(i, 1.2), (Layout.BOWLS["pina"] as Vector3) + Vector3((_h(i) - 0.5) * 0.07, 0.045 + 0.003 * i, (_h(i + 4) - 0.5) * 0.07))
 		(_s["Limon"] as Swarm).put(_rot(i + 30, 2.6), (Layout.EXTRAS["limon"] as Vector3) + Vector3((_h(i + 8) - 0.5) * 0.085, 0.040 + 0.004 * i, (_h(i + 3) - 0.5) * 0.085))
-	_steam_tray()
 
 ## Cabeza a la izquierda y lengua a la derecha, en pedazos grandes: siempre se ven, tapados o no.
 func _steam_tray() -> void:
 	var both: bool = "lengua" in shift.level["carnes"]
 	if not (both or "cabeza" in shift.level["carnes"]):
 		return
+	_block("vaporera", [both], _steamed.bind(both))
+	_block("sobre_plastico", [_peel], _on_lid)
+
+func _steamed(both: bool) -> void:
 	var at := Layout.STEAMER + Vector3(0, 0.052, 0)
 	# Cama, relleno y copete: pedazos macizos encimados hasta tapar el fondo de la charola.
 	for i in 46:
@@ -700,7 +763,9 @@ func _steam_tray() -> void:
 		for i in 6:
 			var lean := Basis(Vector3.UP, 0.5 * (_h(i + 60) - 0.5) - 0.15) * Basis(Vector3.RIGHT, 0.85 + 0.35 * (_h(i + 61) - 0.5))
 			(_s["Lengua"] as Swarm).put(lean.scaled(Vector3.ONE * (1.02 + 0.18 * _h(i + 62))), at + Vector3(0.056 + 0.012 * (_h(i + 67) - 0.5), 0.034 + 0.006 * _h(i + 63), 0.004 + 0.023 * i), _state("lengua", 0.46 + 0.10 * _h(i + 64), 0.4, i + 41))
-	# Sobre el plástico se calientan unas tortillas; al destapar se van con él.
+
+## Sobre el plástico se calientan unas tortillas; al destapar se van con él.
+func _on_lid() -> void:
 	for i in 3:
 		var flat := Layout.STEAMER + Vector3([-0.055, 0.075, 0.035][i], 0.127 + 0.002 * i, [-0.055, -0.085, 0.010][i])
 		var away := Layout.LID_OPEN + Vector3(-0.02 + 0.02 * i, 0.030 + 0.005 * i, 0.0)

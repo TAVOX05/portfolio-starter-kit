@@ -6,13 +6,33 @@ extends RefCounted
 
 const FAMILY := ["suadero", "longaniza"]     ## lo que se revuelve para el campechano
 
+## Las pistas, la lista y el avance de los platos preguntan lo mismo decenas de veces seguidas. Mientras se
+## arman nada cambia: entre hold(true) y hold(false) cada respuesta se calcula una vez. Quien mueva algo
+## de la cocina no debe estar entre los dos.
+static var _held := {}
+static var _holding := 0
+
+static func hold(on: bool) -> void:
+	_holding += 1 if on else -1
+	if _holding <= int(on):              # recién empieza o ya acabó
+		_held.clear()
+
 static func waiting(s: Shift) -> Array[Customer]:
-	return s.customers.filter(func(c: Customer) -> bool: return c.phase == Customer.Phase.WAITING)
+	if _holding and _held.has("line"):
+		return _held["line"]
+	var line: Array[Customer] = s.customers.filter(func(c: Customer) -> bool: return c.phase == Customer.Phase.WAITING)
+	if _holding:
+		_held["line"] = line
+	return line
 
 # --- Un plato por cliente ------------------------------------------------------
 
 ## Conserva el dueño de cada plato mientras siga esperando; el libre es del que sigue.
 static func assign(s: Shift) -> void:
+	if _holding:
+		if _held.has("assigned"):
+			return
+		_held["assigned"] = true
 	var plates := s.kitchen.plates
 	var line := waiting(s)
 	for pl in plates:
@@ -72,9 +92,14 @@ static func _best(pool: Array, u: Order.Item) -> int:
 
 ## Lo que todavía no tiene carne en el plato de este cliente.
 static func unserved(s: Shift, c: Customer) -> Array[Order.Item]:
+	if _holding and _held.has(c):
+		return _held[c]
 	var pi := plate_of(s, c)
 	var done: Array = [] if pi < 0 else matched(c, s.kitchen.plates[pi]).values()
-	return c.order.pending.filter(func(u: Order.Item) -> bool: return u not in done)
+	var left: Array[Order.Item] = c.order.pending.filter(func(u: Order.Item) -> bool: return u not in done)
+	if _holding and _held.has("assigned"):
+		_held[c] = left
+	return left
 
 static func extras_left(s: Shift, c: Customer) -> Array[String]:
 	var pi := plate_of(s, c)
@@ -134,6 +159,8 @@ static func build(s: Shift, limit := 5) -> Array[Dictionary]:
 ## Encargos sin servir en orden de llegada: {meat, state, n}. En cada pedido el campechano
 ## va al último, para no revolver la carne que se pidió sola.
 static func jobs(s: Shift, customers := 99) -> Array[Dictionary]:
+	if _holding and _held.has(customers):
+		return _held[customers]
 	assign(s)
 	var out: Array[Dictionary] = []
 	for c in waiting(s).slice(0, customers):
@@ -146,6 +173,8 @@ static func jobs(s: Shift, customers := 99) -> Array[Dictionary]:
 		var list := mine.values()
 		out.append_array(list.filter(func(j: Dictionary) -> bool: return j["meat"] != "campechano"))
 		out.append_array(list.filter(func(j: Dictionary) -> bool: return j["meat"] == "campechano"))
+	if _holding:
+		_held[customers] = out
 	return out
 
 ## Raciones servibles de esa carne sobre el tronco.

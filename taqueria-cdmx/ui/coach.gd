@@ -24,6 +24,12 @@ static func step(s: Shift) -> Dictionary:
 	return all[0] if not all.is_empty() else {}
 
 static func steps(s: Shift, limit := 3) -> Array[Dictionary]:
+	TacoQueue.hold(true)
+	var out := _steps(s, limit)
+	TacoQueue.hold(false)
+	return out
+
+static func _steps(s: Shift, limit: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if not is_on(s) or s.event != "" or s.busy > 0.0 or not s.kitchen.gas_on:
 		return out

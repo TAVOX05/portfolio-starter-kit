@@ -17,6 +17,7 @@ var _combo_pop := 0.0
 var _star_pop := [0.0, 0.0, 0.0]
 var _fame_pop := 0.0          ## positivo si subió, negativo si bajó
 var _t := 0.0
+var _sig := 0
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -25,6 +26,7 @@ func bind(s: Shift) -> void:
 	shift = s
 	shown = 0.0
 	flying = 0
+	_sig = 0
 	size = DIM_LESSON if s is Practice else DIM
 	custom_minimum_size = size
 
@@ -59,7 +61,16 @@ func _process(dt: float) -> void:
 	_fame_pop = move_toward(_fame_pop, 0.0, dt * 1.2)
 	for i in 3:
 		_star_pop[i] = move_toward(_star_pop[i], 0.0, dt * 1.6)
-	queue_redraw()
+	var party := shift.is_party()
+	var now := hash([shown, _pop, _hurt, _combo_pop, _fame_pop, _star_pop, shift.tips, shift.earned, shift.spent(), shift.stars, shift.party, shift.streak, shift.fame,
+		ceili(shift.time_left()), shift.is_open(), _blinks(), int(_t * 8.0) if party else 0, shift.party_left if party else 0.0, Idioma.now])
+	if now != _sig:                      # casi todo el tiempo dice lo mismo: no hace falta volver a escribirlo
+		_sig = now
+		queue_redraw()
+
+## Los últimos segundos parpadean en rojo.
+func _blinks() -> bool:
+	return ceili(shift.time_left()) <= 15 and shift.is_open() and fmod(_t, 0.6) < 0.3
 
 func _draw() -> void:
 	if shift == null:
@@ -77,8 +88,7 @@ func _draw() -> void:
 	_draw_combo(Vector2(464 if not lesson else 384, 38))
 	if not lesson:
 		var left := ceili(shift.time_left())
-		var hurry := left <= 15 and shift.is_open() and fmod(_t, 0.6) < 0.3
-		_text("%d:%02d" % [left / 60, left % 60] if shift.is_open() else "Cierre", Vector2(518, 37), 34 if shift.is_open() else 28, Ui.ROJO if hurry else Ui.PAPEL, 1.0, 84.0)
+		_text("%d:%02d" % [left / 60, left % 60] if shift.is_open() else "Cierre", Vector2(518, 37), 34 if shift.is_open() else 28, Ui.ROJO if _blinks() else Ui.PAPEL, 1.0, 84.0)
 		_text(Idioma.t("Día %d") % int(shift.level["dia"]), Vector2(519, 62), 21, Color(Ui.PAPEL, 0.75), 1.0, 82.0)
 		_draw_fame(Vector2(636, 31))
 

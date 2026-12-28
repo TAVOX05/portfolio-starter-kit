@@ -1,9 +1,9 @@
 {
   "el_sazon_de_la_esquina": {"nombre": "El sazón de la esquina", "precio": 0},
   "noche_en_san_felipe":    {"nombre": "Noche en San Felipe",    "precio": 0},
-  "fiesta_en_la_esquina":   {"nombre": "Fiesta en la esquina",   "precio": 300},
-  "sabor_del_comal":        {"nombre": "Sabor del comal",        "precio": 900},
-  "fuego_en_el_asfalto":    {"nombre": "Fuego en el asfalto",    "precio": 2000},
-  "sabor_y_herencia":       {"nombre": "Sabor y herencia",       "precio": 3500},
-  "odore_tomodachi":        {"nombre": "Odore Tomodachi",        "precio": 5000}
+  "fiesta_en_la_esquina":   {"nombre": "Fiesta en la esquina",   "precio": 300,  "muestra": 151.2},
+  "sabor_del_comal":        {"nombre": "Sabor del comal",        "precio": 900,  "muestra": 144.1},
+  "fuego_en_el_asfalto":    {"nombre": "Fuego en el asfalto",    "precio": 2000, "muestra": 36.8},
+  "sabor_y_herencia":       {"nombre": "Sabor y herencia",       "precio": 3500, "muestra": 133.2},
+  "odore_tomodachi":        {"nombre": "Odore Tomodachi",        "precio": 5000, "muestra": 115.6}
 }

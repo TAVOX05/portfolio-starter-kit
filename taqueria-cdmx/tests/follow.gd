@@ -7,6 +7,7 @@ var PAUSE := float(OS.get_environment("CALMA")) if OS.has_environment("CALMA") e
 var _still := 0.0
 var _worst := 0.0
 var _worst_text := ""
+var _frame := 0
 var _day := int(OS.get_environment("DIA")) if OS.has_environment("DIA") else 1
 
 func _process(dt: float) -> bool:
@@ -28,7 +29,10 @@ func _process(dt: float) -> bool:
 		quit(1 if stuck else 0)
 		return true
 	_t += dt
+	_frame += 1
 	var bad := sign_trouble()
+	if _frame % 53 == 0 and bad == "":
+		bad = stale()
 	if bad != "":
 		print("FALLA: ", bad)
 		quit(1)
@@ -72,6 +76,25 @@ func _process(dt: float) -> bool:
 		"drag":
 			drag([at, o._at(o.guide["to"])], 0.05)
 	return false
+
+## La mesa se arma por pedazos que solo se rehacen si cambian: lo que se ve tiene que ser igual que armándola
+## toda de nuevo.
+func stale() -> String:
+	var v: Node3D = main.view
+	var was := {}
+	for pass_n in 2:
+		if pass_n == 1:
+			v._memo.clear()
+		v._refresh(main.shift.kitchen)
+		for id: String in v._s:
+			var all := PackedFloat32Array()
+			for part: PackedFloat32Array in v._s[id]._parts:
+				all.append_array(part)
+			if pass_n == 0:
+				was[id] = all
+			elif was[id] != all:
+				return "en la mesa quedó algo viejo: %s" % id
+	return ""
 
 func _state(s: Shift) -> String:
 	var k := s.kitchen

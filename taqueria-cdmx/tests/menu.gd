@@ -6,10 +6,11 @@ var _had := 0.0
 var _clock_at := 0.0
 var _turns := 0
 var _was := 0
+var _song := ""
 
 func _process(dt: float) -> bool:
 	_t += dt
-	if _t > 110.0:
+	if _t > 130.0:
 		return _bad("se atoró en el paso %d" % _step)
 	if not _q.is_empty():
 		_wait += dt
@@ -82,6 +83,8 @@ func _process(dt: float) -> bool:
 		6:
 			if not paused or not main._pause.visible:
 				return _bad("el botón no pausa")
+			if not OS.low_processor_usage_mode or main.saver.awake or not RenderingServer.render_loop_enabled:
+				return _bad("en la pausa no se cuida la pila, o se congeló antes de salir el letrero")
 			_clock_at = main.shift.time
 			_step = 7
 		7:
@@ -107,6 +110,8 @@ func _process(dt: float) -> bool:
 		9:
 			if paused or main.shift.time <= _clock_at:
 				return _bad("no se reanuda")
+			if OS.low_processor_usage_mode or not RenderingServer.render_loop_enabled or not main.saver.awake or root.disable_3d:
+				return _bad("se quedó ahorrando pila en pleno turno")
 			main.shift.start_event("gas")
 			_clock_at = main.shift.time
 			_step = 20
@@ -220,6 +225,8 @@ func _process(dt: float) -> bool:
 		12:                      # quien ya jugó llega a las mejoras y puede repetir un día
 			if not main.shop.visible:
 				return _bad("no salen las mejoras")
+			if not OS.low_processor_usage_mode or not root.disable_3d or main.view.can_process() or main.saver.awake:
+				return _bad("detrás de la tienda se sigue dibujando el puesto")
 			main.career.money = 350.0
 			press("Equipo")
 			_step = 120
@@ -271,23 +278,42 @@ func _process(dt: float) -> bool:
 			if (c._arrows[1] as Button).visible:
 				return _bad("sale la flecha cuando ya se ven todas")
 			_step = 130
-		130:                     # una canción se oye sin comprarla, pero no se queda
+		130:                     # de la que no es tuya se oye un pedacito, y la tuya espera callada
+			_song = sfx.song()
 			tap((main.shop.find_child("oye_sabor_del_comal", true, false) as Control).get_global_rect().get_center())
+			_clock_at = _t
 			_step = 131
 		131:
-			if sfx.song() != "sabor_del_comal" or main.career.money != 350.0 or "sabor_del_comal" in sfx.playlist:
-				return _bad("no se puede oír antes de comprar")
-			if not press("$300"):
-				return _bad("no se vende la canción")
+			if sfx.tasting() == "sabor_del_comal":
+				if not sfx._taste.playing or not sfx._music.stream_paused or sfx.song() != _song or main.career.money != 350.0 or "sabor_del_comal" in sfx.playlist:
+					return _bad("la muestra no suena sola, o se volvió tuya")
+				if _t - _clock_at > sfx.TASTE + 1.5:
+					return _bad("la muestra no se acaba: pone toda la canción")
+				return false
+			if _t - _clock_at < sfx.TASTE - 1.0:
+				return _bad("la muestra se cortó antes de tiempo")
+			if sfx._taste.playing or not sfx._music.playing or sfx.song() != _song:
+				return _bad("después de la muestra no regresa tu canción")
+			if (main.shop.find_child("frase_sabor_del_comal", true, false) as Label).text != "¿Te gustó? Te faltan $550 para que sea tuya.":
+				return _bad("al acabar la muestra no se antoja comprarla")
+			tap((main.shop.find_child("oye_fiesta_en_la_esquina", true, false) as Control).get_global_rect().get_center())
 			_step = 132
-		132:
-			if main.career.money != 50.0 or sfx.playlist.size() != 3 or sfx.song() != "fiesta_en_la_esquina":
-				return _bad("la canción no se compró bien")
-			tap((main.shop.find_child("oye_sabor_del_comal", true, false) as Control).get_global_rect().get_center())
+		132:                     # comprarla a media muestra: ahora sí, completa
+			if sfx.tasting() != "fiesta_en_la_esquina" or not press("$300"):
+				return _bad("no se vende la canción")
 			_step = 133
 		133:
-			if not press("Insumos") or sfx.song() != "sabor_del_comal":
+			if main.career.money != 50.0 or sfx.playlist.size() != 3 or sfx.song() != "fiesta_en_la_esquina" or sfx.tasting() != "" or not sfx._music.playing:
+				return _bad("la canción no se compró bien")
+			tap((main.shop.find_child("oye_sabor_del_comal", true, false) as Control).get_global_rect().get_center())
+			_step = 135
+		135:
+			if sfx.tasting() != "sabor_del_comal" or not press("Insumos"):
 				return _bad("no abre la tabla de insumos")
+			_step = 136
+		136:
+			if sfx.tasting() != "" or not sfx._music.playing or sfx.song() != "fiesta_en_la_esquina":
+				return _bad("la muestra se quedó sonando fuera de las canciones")
 			_step = 134
 		134:
 			if main.shop.find_children("*", "GridContainer", true, false).size() != 2:
@@ -302,6 +328,8 @@ func _process(dt: float) -> bool:
 			_step = 141
 		141:
 			var cam: Camera3D = main.view.get_viewport().get_camera_3d()
+			if root.disable_3d or OS.low_processor_usage_mode or not main.view.can_process():
+				return _bad("lo comprado se enseña sin puesto")
 			if main.shop.visible or not main.estreno.visible or cam != main.estreno._cam or main.view._gear._now.get("cartulina", 0) != 1:
 				return _bad("no se ve en el puesto lo que se acaba de comprar")
 			if main.estreno._t < 1.0:
