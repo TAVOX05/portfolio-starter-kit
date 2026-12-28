@@ -136,7 +136,7 @@ func _draw_shout(s: Dictionary) -> void:
 	var at := Vector2(size.x * 0.5, size.y * 0.42)
 	_word(s["text"], at, s["size"], Color(s["color"], a), pop, deg_to_rad(-4.0))
 	if s["sub"] != "":
-		_word(s["sub"], at + Vector2(0, s["size"] * 0.62), 36, Color(Ui.PAPEL, a * clampf(k * 6.0, 0.0, 1.0)), 1.0, deg_to_rad(-4.0))
+		_word(s["sub"], at + Vector2(0, s["size"] * 0.62), Ui.fit(Ui.title_font, s["sub"], 36, size.x * 0.86), Color(Ui.PAPEL, a * clampf(k * 6.0, 0.0, 1.0)), 1.0, deg_to_rad(-4.0))
 
 ## Palabra centrada en `at`, con contorno de plumón.
 func _word(text: String, at: Vector2, size_px: int, color: Color, pop := 1.0, tilt := 0.0) -> void:

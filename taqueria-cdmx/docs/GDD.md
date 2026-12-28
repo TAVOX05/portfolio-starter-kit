@@ -181,6 +181,7 @@ Antes del amarillo está crudo y después del rojo ya no sirve. En segundos con 
 | Tortilla, día 6 | 2.2 | 3.6 | 7 | 8.5 |
 
 - **Lo que vale.** Cada taco lleva mitad del punto de la carne y mitad del de la tortilla; el pedido es el promedio de sus tacos. Pastor, cabeza y lengua no llevan aro en la carne: ahí cuenta la tortilla. El amarillo y el rojo no son un error: no tiran el combo, solo dejan menos.
+- **El punto perfecto.** Desde la etapa 3 hay una franja clara, más gorda, a la mitad de lo verde. Sacarla ahí dice «¡Perfecto!» y si al menos medio pedido salió así la propina sube 50 % más, fuera del tope. Fallarle no castiga: sigue siendo verde. La franja se va haciendo chica de una etapa a otra. La Fiesta y el Chalán dejan la comida justo ahí.
 - **Se ve y se oye.** Al sacarla sale «¡En su punto!», «Medio cruda» o «Ya se pasaba» en su color, y el cliente lo comenta. La tortilla se infla en lo verde. La manteca truena agudo en verde y suena áspera en rojo. Cada color lleva su seña para quien no los distingue.
 - **Quién lo cuida solo.** En la Fiesta y con el Chalán la comida se detiene en verde.
 - **El aro no se apaga con los días**, porque de él sale la propina. Es un solo rectángulo por comida con `shaders/punto.gdshader`, y todos salen en una llamada de dibujo.
@@ -207,9 +208,32 @@ Además, la gente llega hasta 25 % más seguido con la fama al tope. En el turno
 | 4 Viernes de quincena | Noche | 160 s | | 8 s | Al 70 % | 17 s | +60 % | 5 | $280, $700 y $1,150 |
 | 5 Domingo de crudos | Mañana | 170 s | | 7 s | Al 50 % | 17 s | +65 % | 5 | $300, $750 y $1,300 |
 | 6 Salida del antro | Madrugada | 180 s | | 6 s | Al 35 % | 17 s | +85 % | 6 | $400, $950 y $1,800 |
-| 7 en adelante | Rota | 180 s | | 6 s | Al 35 % | Baja 0.25 s por día, hasta 10.5 s | +85 % | 6 | Suben 2 % por día, hasta 60 % |
+| 7 en adelante | Rota | 180 s | | 6 s | Al 35 % | Baja 0.25 s por día, hasta 10.5 s | +85 % | 6 | Las de su etapa, ver «El camino» |
 
 Una tortilla aguanta en el comal de 11 s el día 1 a 8.5 s del sexto en adelante. Las demás carnes no llegan por día: aparecen cuando compras su estación. Entre más vendes, más gente se para. Todo está en `data/levels.json`.
+
+### El camino
+
+Son **60 días en diez etapas y una noche final** (`data/etapas.json`). Cada etapa abre con candado: hay que haber comprado su accesorio y juntado sus estrellas. Cuando se abre trae su reto, que se anuncia al empezar el día, y las metas suben poco a poco de una etapa a la otra.
+
+| Etapa | Días | Se abre con | Estrellas | Reto | Tercera estrella |
+|---|---|---|---|---|---|
+| 1 Puesto de banqueta | 1 a 6 | | | Aprender | $380 a $1,800 |
+| 2 Huele a pastor | 7 a 12 | Trompo | 8 | Esperan menos (paciencia al 94 %) | $1,850 |
+| 3 Crece la barra | 13 a 18 | Barra más larga | 16 | Aparece la franja del punto perfecto: 46 % de lo verde | $2,150 |
+| 4 Tripa bien dorada | 19 a 24 | Charola de tripa | 24 | Los aros corren 6 % más; paciencia al 90 % | $2,400 |
+| 5 Domingo de cabeza | 25 a 30 | Vaporera | 32 | La franja baja a 38 % | $2,650 |
+| 6 La fina: lengua | 31 a 36 | Lengua | 40 | La banda cae una vez más, hasta tres; paciencia al 86 % | $2,900 |
+| 7 Cazo de doble bola | 37 a 42 | Doble bola 1, letreros 3 | 48 | Aros 12 % más; paciencia al 80 % | $3,150 |
+| 8 Ya somos dos | 43 a 48 | Chalán 1, bote 3 | 56 | La franja baja a 30 % | $3,600 |
+| 9 Local en la esquina | 49 a 54 | Local propio, bocina 3 | 64 | Aros 18 % más; paciencia al 74 % | $4,100 |
+| 10 Rumbo a la leyenda | 55 a 59 | Doble bola 2, letreros 4, marchante 4 | 72 | Franja de 26 %, aros 22 % más, paciencia al 70 % | $4,500 |
+| La gran noche | 60 | Las 37 compras | 81 | Todo junto | $4,800 |
+
+- **El candado siempre dice cómo se abre.** La tienda se abre en lo que falta. El día cerrado sale con candado, al lado dice qué pide, y el botón grande hace lo que sigue: «Comprar $900» si ya alcanza, o «Repetir día 6» para juntar dinero, o el primer día sin sus tres estrellas si lo que falta son estrellas. La pestaña «Camino» enseña las once tarjetas con lo que ya se cumplió palomeado.
+- **Nadie se queda atorado.** Repetir un día siempre deja dinero, y volver a uno fácil con mejor equipo da las estrellas que faltaban. Ninguna compra que pide una etapa cuesta más estrellas que la etapa misma; lo revisa `tests/unit.gd`.
+- **El final.** Con las 37 compras se abre la gran noche. Al sacarle una estrella se ve el puesto completo con su gente y confeti, lo que juntaste, y «Seguir vendiendo»: los días siguen, ya sin candados.
+- **Partidas de antes.** El día en el que iban y los anteriores no se cierran; el candado les toca desde el siguiente.
 
 ### La banda
 
@@ -301,7 +325,7 @@ Todo sale junto en el corte como «Lo que regaste». Un turno puede cerrar en ro
 
 ### Progresión
 
-Se empieza en $0 con suadero, longaniza, dos platos, tres lugares y dos canciones. Todo lo demás se compra con la ganancia y **aparece en el puesto**: el mostrador empieza casi vacío y se va llenando. Un turno sin estrella no abre el día siguiente, pero lo ganado se queda.
+Se empieza en $0 con suadero, longaniza, dos platos, tres lugares y dos canciones. Todo lo demás se compra con la ganancia y **aparece en el puesto**: el mostrador empieza casi vacío y se va llenando. Un turno sin estrella no abre el día siguiente, pero lo ganado se queda. Cada seis días hay un candado que pide comprar lo principal y juntar estrellas («El camino»).
 
 La idea es que haya juego para rato. Son **37 compras** para el puesto, 21 prendas para el taquero y cinco canciones: el equipo se compra por niveles y cada nivel cuesta más. Las compras grandes piden, además de dinero, **estrellas juntadas**. Repetir un día fácil da dinero pero no estrellas nuevas, así que para crecer hay que abrir días.
 
@@ -318,15 +342,15 @@ La idea es que haya juego para rato. Son **37 compras** para el puesto, 21 prend
 | Equipo | Precio de cada nivel | Estrellas | Efecto en cada nivel |
 |---|---|---|---|
 | Machete de acero al carbón | $300, $1,600 | 1, 10 | Uno y dos golpes menos por montón |
-| Letreros para el puesto | $600, $1,900, $4,200, $7,000, $10,000 | 4, 14, 30, 55, 75 | La gente llega 5, 10, 15, 18 y 21 % más seguido |
-| Marchante en la Central | $750, $2,400, $5,000, $7,500, $11,000 | 5, 16, 33, 58, 80 | Insumos 5, 10, 15, 18 y 20 % más baratos |
-| Bote con calcomanías | $1,100, $2,800, $5,500, $8,000, $12,000 | 7, 20, 37, 62, 88 | 15, 30, 50, 60 y 70 % más de propina |
-| Bocina de sonidero | $1,400, $3,000, $5,000, $7,500, $11,000 | 9, 22, 40, 66, 95 | La Fiesta dura 2, 4, 6, 7 y 8 segundos más |
+| Letreros para el puesto | $600, $1,900, $4,200, $6,500, $8,500 | 4, 14, 28, 44, 62 | La gente llega 5, 10, 15, 18 y 21 % más seguido |
+| Marchante en la Central | $750, $2,400, $5,000, $7,000, $9,000 | 5, 16, 31, 48, 66 | Insumos 5, 10, 15, 18 y 20 % más baratos |
+| Bote con calcomanías | $1,100, $2,800, $5,500, $7,500, $9,500 | 7, 20, 35, 52, 70 | 15, 30, 50, 60 y 70 % más de propina |
+| Bocina de sonidero | $1,400, $3,000, $5,000, $7,000, $9,000 | 9, 22, 38, 56, 74 | La Fiesta dura 2, 4, 6, 7 y 8 segundos más |
 | Tanque de respaldo | $1,700, $3,300 | 11, 24 | 50 y 100 % más de tiempo para cambiar el gas |
 | Permiso en regla | $3,600 | 17 | La camioneta pasa, saluda y te deja tu bono |
 | Focos LED con batería | $4,400 | 27 | El apagón ya no te deja a oscuras |
 | Doble bola | $4,500, $7,500 | 29, 42 | Caben 7 y 9 tandas, y la manteca se enfría menos |
-| Contratar al Chalán | $6,000, $9,000 | 32, 48 | Calienta las tortillas y las deja en su punto; después también sirve los refrescos |
+| Contratar al Chalán | $6,000, $8,000 | 32, 48 | Calienta las tortillas y las deja en su punto; después también sirve los refrescos |
 
 **Lo que se compra se ve.** Cada nivel pone algo que se reconoce desde la vista de juego, y la tarjeta lo dice:
 
@@ -383,12 +407,14 @@ Tres jugadores artificiales usan las mismas acciones que los dedos. 12 carreras 
 
 El aprendiz se quedó sin estrella en 1 de 144 turnos. Quien sigue los puntos con toda calma, un toque por segundo y sin hielera, saca $155 el día 1 y su primera estrella.
 
-**Cuánto dura.** Carreras de 125 turnos, dos por jugador (`tests/balance.gd -- 1 125 maestro`, y dice en qué turno cae cada compra):
+**Cuánto dura.** Dos carreras de 115 turnos por jugador (`tests/balance.gd -- 1 115 maestro`; dice en qué turno cae cada compra, cuántos se jugaron con candado y cuándo llega el final):
 
-| Jugador | Una compra cada | Trompo | Barra larga | Vaporera | Chalán | Todo comprado |
+| Jugador | Trompo | Barra larga | Vaporera | Chalán | Turnos con candado | Final con el puesto completo |
 |---|---|---|---|---|---|---|
-| Maestro | 1 a 2 días al principio, 3 o 4 después | Día 4 o 5 | Día 12 o 13 | Día 24 o 25 | Día 46 o 47 | Día 81 |
-| Aprendiz | 1 a 3 días al principio, 5 a 8 después | Turno 6 | Turno 16 o 17 | Turno 38 a 40 | Turno 81 u 82 | Pasa de 125 turnos, con 32 de 37 |
+| Maestro | Turno 4 | Turno 10 | Turno 23 | Turno 43 | 7 u 8 | **Turno 68** |
+| Aprendiz | Turno 4 o 5 | Turno 11 | Turno 23 a 30 | Turno 70 | 50 | **Turno 110 u 111** |
+
+Ninguno se quedó atorado. El maestro cierra cada turno tardío con dos o tres estrellas y el aprendiz con una o dos.
 
 Los robots no compran ropa: el ropero completo son otros 13 a 15 días de un maestro.
 
@@ -512,9 +538,9 @@ Curva de rugosidad: 0.22 en la manteca, 0.35 al dorar, 0.85 en carbón.
 
 | Concepto | Límite | Medido |
 |---|---|---|
-| Draw calls por cuadro | 120 | **107** en la toma más cargada, 111 en el turno, 116 con la banda encima, 117 con gente llegando y yéndose, 111 al fin del día |
-| Triángulos por cuadro, con pasadas de sombra | 300 000 | **290 273** en la toma más cargada, 281 535 con gente llegando y yéndose, 286 551 al fin del día |
-| Memoria de texturas | 120 MB | **114 MB** al fin del día, 110 MB en el turno |
+| Draw calls por cuadro | 120 | **107** en la toma más cargada, 111 en el turno, 117 con la banda encima, 117 con gente llegando y yéndose, 111 al fin del día |
+| Triángulos por cuadro, con pasadas de sombra | 300 000 | **291 165** en la toma más cargada, 290 175 con gente llegando y yéndose, 280 515 al fin del día |
+| Memoria de texturas | 120 MB | **117 MB** al fin del día, 112 MB en el turno |
 | Memoria de video total | 200 MB | **124.3 MB** (medido en la 0.5) |
 | Cuadros por segundo | 60 | **Sin medir en teléfono** |
 
@@ -610,8 +636,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=25
-version/name="0.16.0"
+version/code=26
+version/name="0.17.0"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="Tacos el Paisa"
 package/signed=true
@@ -672,7 +698,7 @@ taqueria-cdmx/
 │   ├── customer.gd             Paciencia y memoria
 │   └── career.gd               Dinero, fama, estrellas, récords, lo que ya tiene el puesto, ropa, canciones, guardado
 ├── view/                       puesto_view, layout, swarm, material_lib, touch_input, person, equipo, cinema
-├── ui/                         hud, score_bar, juice (monedas y letreros), loading_screen, rotulo, language_screen, title, cartulina, next_list, bubble, coach, overlay, punto_rings, lesson_card, options_screen, shop, carousel, buy_lesson, dressing_room, estreno, upgrade_icon, result
+├── ui/                         hud, score_bar, juice (monedas y letreros), loading_screen, rotulo, language_screen, title, ending, cartulina, next_list, bubble, coach, overlay, punto_rings, lesson_card, options_screen, shop, carousel, buy_lesson, dressing_room, estreno, upgrade_icon, result
 ├── autoload/                   ajustes.gd (opciones guardadas), sfx.gd (mezcla diegética y música)
 ├── scenes/                     boot.tscn (arranque), main.tscn, puesto.tscn, surtido.gd, fila.gd y precalienta.gd (carga sin pausas), ritmo.gd, ahorro.gd (batería), calidad.gd
 ├── shaders/                    15 .gdshader
@@ -905,6 +931,7 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 | **Batería.** El puesto se rearmaba 12 veces por segundo y se dibujaba completo hasta detrás de la tienda y en la pausa | Solo se rehace y se dibuja lo que cambia |
 | **Voces que espantaban.** Al juntarse la gente sonaban voces sintéticas, el aviso era un chiflido que resbalaba y la calle murmuraba | Murmullo de una taquería llena, tambora y trompeta; la calle es solo tráfico |
 | **Todo desde el principio.** El puesto salía completo el día 1 y crecer no se notaba | Empieza con dos charolas; cada compra aparece en el mostrador |
+| **Sin meta.** Se abrían días para siempre, casi iguales, y comprar era opcional | Diez etapas con candado, cada una con su accesorio, sus estrellas y su reto, y un final con el puesto completo |
 | **Genérico.** El inicio era una lista de botones sobre fondo oscuro y los clientes no tenían cara | Tomas del puesto vivo con gente de verdad, rótulo pintado y cartulinas colgadas |
 
 ## 6. Hoja de Ruta hacia el APK (Vertical Slice)

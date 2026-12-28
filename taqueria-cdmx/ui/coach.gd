@@ -62,7 +62,7 @@ static func _hot(s: Shift) -> Array:
 	for i in k.comal.size():               # antes que nada: se está pasando y alguien la pidió
 		var t := k.comal[i]
 		var g := Punto.green(k.tortilla_window())
-		if not k.is_burnt(t) and t.t > lerpf(g.x, g.y, 0.4) and TacoQueue.plate_for_tortilla(s, t.copia) >= 0:
+		if not k.is_burnt(t) and t.t > (k.ripe_from(k.tortilla_window()) if k.perfect > 0.0 else lerpf(g.x, g.y, 0.4)) and TacoQueue.plate_for_tortilla(s, t.copia) >= 0:
 			out.push_front(_p("¡Tortilla en su punto! Tócala y pasa al plato." if t.t < g.y else "¡La tortilla se está pasando! Tócala ya.", "tap", Layout.comal_slot(i)))
 			break
 	var goal := TacoQueue.tripa_goal(s)
@@ -70,7 +70,7 @@ static func _hot(s: Shift) -> Array:
 		var at := Layout.pot_slot(p.slot)
 		if p.is_ruined():
 			out.append(_p("Esa ya se pasó. Tócala para tirarla.", "tap", at))
-		elif p.is_ready(goal) and TacoQueue.pile_for(s, p.meat, p.phase()) >= 0:
+		elif p.is_ready(goal) and p.cook >= k.ripe_from(p.window(goal)) and TacoQueue.pile_for(s, p.meat, p.phase()) >= 0:
 			if p.punto() == Punto.ROJO:
 				out.push_front(_p("¡Se está pasando! Toca la carne ya.", "tap", at))
 				continue
@@ -142,7 +142,7 @@ static func _start(s: Shift) -> Array:
 	var tortilla := []
 	for i in k.comal.size():
 		var t := k.comal[i]
-		if k.tortilla_punto(t) in [Punto.VERDE, Punto.ROJO] and TacoQueue.plate_for_tortilla(s, t.copia) >= 0:
+		if k.tortilla_punto(t) in [Punto.VERDE, Punto.ROJO] and t.t >= k.ripe_from(k.tortilla_window()) and TacoQueue.plate_for_tortilla(s, t.copia) >= 0:
 			out.append(_p("¡En su punto! Toca una tortilla y pasan al plato.", "tap", Layout.comal_slot(i)))
 	var lacking := TacoQueue.tortillas_short(s)
 	if not lacking.is_empty() and k.comal.size() < Kitchen.COMAL_SLOTS:
@@ -194,6 +194,8 @@ static func _wait(s: Shift) -> Array[Dictionary]:
 		var w := p.window(TacoQueue.tripa_goal(s))
 		if Punto.of(p.cook, w) == Punto.AMARILLO:
 			text = "Amarillo: medio cruda. Ya merito se pone verde."
+		elif k.perfect > 0.0:
+			text = "Espera la franja brillante: ahí queda perfecta."
 		elif p.meat == "tripa":
 			text = "Tripa suave: sácala en cuanto se ponga verde." if w.x < 10.0 else "Bien dorada: espera a que truene agudo, en verde."
 		return [_p(text, "wait", Layout.pot_slot(p.slot))]

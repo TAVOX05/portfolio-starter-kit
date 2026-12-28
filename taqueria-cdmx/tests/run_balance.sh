@@ -5,4 +5,4 @@ G=${GODOT:-godot}; T=$(mktemp -d)
 for k in ${BOTS:-machacador aprendiz maestro}; do
   "$G" --headless --path . -s tests/balance.gd -- "${1:-20}" "${2:-10}" $k >"$T/$k" 2>&1 &
 done; wait
-grep -hE "==|turno|compras|ERROR|SCRIPT" "$T"/* | grep -v "still in use"
+grep -hE "==|turno|compras|final|ERROR|SCRIPT" "$T"/* | grep -v "still in use"

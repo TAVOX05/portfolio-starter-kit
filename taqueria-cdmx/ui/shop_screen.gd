@@ -1,7 +1,8 @@
 class_name ShopScreen
 extends PanelContainer
 ## Entre turnos: en qué gastar la ganancia y qué día abrir. Un día ya pasado se puede repetir
-## para sacarle sus tres estrellas. Cinco pestañas: lo que agranda el puesto, el equipo, la ropa
+## para sacarle sus tres estrellas. Seis pestañas: el camino con sus etapas (cada una pide un accesorio
+## y estrellas para abrirse), lo que agranda el puesto, el equipo, la ropa
 ## del taquero, las canciones y a cómo salen los insumos.
 
 signal opened(day: int)
@@ -12,7 +13,7 @@ signal dressed                ## cambió la ropa del taquero
 signal tour                   ## quiere ver su puesto
 
 const EDGE := 96              ## margen a los lados: lo que se toca no va en la orilla
-const TABS := [["puesto", "Puesto"], ["equipo", "Equipo"], ["taquero", "Taquero"], ["rolas", "Rolas"], ["insumos", "Insumos"]]
+const TABS := [["camino", "Camino"], ["puesto", "Puesto"], ["equipo", "Equipo"], ["taquero", "Taquero"], ["rolas", "Rolas"], ["insumos", "Insumos"]]
 const PIECES := {"mandil": "Mandil", "camisa": "Camisa", "pantalon": "Pantalón", "cabeza": "Sombrero"}
 const DISC := {"fiesta_en_la_esquina": Color("ff5fa2"), "sabor_del_comal": Color("f0a030"), "fuego_en_el_asfalto": Color("e23b2a"), "noche_en_san_felipe": Color("5a78e0"), "el_sazon_de_la_esquina": Color("6fbf45"),
 	"sabor_y_herencia": Color("b56be0"), "odore_tomodachi": Color("3fd0c9")}
@@ -25,6 +26,7 @@ var _cards: Carousel
 var _days: ScrollContainer
 var _at := 0                  ## por dónde iba el carrusel antes de rehacer la pantalla
 var _open_button: Button
+var _focus := ""              ## la tarjeta a la que hay que llevar el carrusel
 var _teach: BuyLesson         ## la lección de compra, mientras dura
 var piece := "mandil"         ## qué se está escogiendo en la pestaña del taquero
 var _trying := {}             ## pieza -> prenda que se está probando sin comprar
@@ -48,6 +50,9 @@ func open(p_career: Career, gift := 0) -> void:
 	_gift = gift
 	_trying.clear()
 	visible = true
+	_focus = ""
+	if not career.missing().is_empty():       # hay candado: lo primero es ver qué falta
+		_seek()
 	if _teach != null:
 		_teach.queue_free()
 		_teach = null
@@ -89,6 +94,10 @@ func _guide() -> void:
 		_teach.say(_open_button, head, "¡Ya es tuya!", "Los refrescos ya salen en tu barra. Gana estrellas: abren el día que sigue y compras más grandes.")
 
 func _show_places() -> void:
+	var card := _body.find_child(_focus, true, false) as Control if _focus != "" else null
+	if card != null:
+		_at = maxi(0, int(card.position.x) - 40)
+	_focus = ""
 	_cards.at = _at
 	_days.scroll_horizontal = 100000 if day == career.day else maxi(0, (day - 2) * 122)
 
@@ -96,7 +105,7 @@ func _top() -> Control:
 	var h := Ui.hbox(14)
 	h.add_child(Ui.button("Inicio", func() -> void: back.emit(), 26, Ui.PAPEL, Vector2(120, 60)))
 	var names := " ".join(TABS.map(func(t: Array) -> String: return Idioma.t(t[1])))
-	var px := Ui.fit(Ui.title_font, names, 30, 540.0)
+	var px := Ui.fit(Ui.title_font, names, 30, 485.0)
 	for t: Array in TABS:
 		var b := Ui.button(t[1], _show_tab.bind(t[0]), px, Ui.FOSFO if t[0] == tab else Color(0.30, 0.28, 0.27), Vector2(0, 60))
 		b.name = "tab_" + String(t[0])
@@ -137,8 +146,108 @@ func _show_tab(id: String) -> void:
 	_liked = ""
 	tab = id
 	_at = _worn_at() if id == "taquero" else 0
+	if id == "camino":
+		_focus = "etapa_%d" % _stage_now()
 	_trying.clear()
 	rebuild()
+
+# --- El camino ------------------------------------------------------------------
+
+## La etapa en la que va, o la que está cerrada enfrente de él.
+func _stage_now() -> int:
+	return Db.stage_of(career.day)
+
+## Lleva a lo que falta: a la tarjeta si ya le alcanza, y si no, al camino.
+func _seek() -> void:
+	var id := career.gate_buy()
+	if id != "" and career.can_buy(id):
+		tab = Db.upgrades[id]["tipo"]
+		_focus = "tarjeta_" + id
+	else:
+		tab = "camino"
+		_focus = "etapa_%d" % _stage_now()
+
+## Qué día abre esta compra, si es de las que pide la etapa que sigue; 0 si no.
+func _opens(id: String) -> int:
+	var s := career.next_stage()
+	return int(s["dia"]) if not s.is_empty() and id in career.missing(int(s["dia"])).get("compras", []) else 0
+
+func _ribbon(icon: Control, text: String) -> void:
+	var c := Control.new()
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var px := Ui.fit(Ui.title_font, text, 24, 200.0)
+	var w := Ui.title_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	c.draw.connect(func() -> void:
+		c.draw_style_box(Ui.box(Ui.ROSA, 8, 0, 0), Rect2((c.size.x - w) * 0.5 - 14, -4, w + 28, 34))
+		c.draw_string(Ui.title_font, Vector2((c.size.x - w) * 0.5, 13 + px * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Ui.TINTA))
+	icon.add_child(c)
+
+## Una etapa: qué días son, qué reto trae, qué pide para abrirse y cómo te fue.
+func _stage_card(i: int) -> Control:
+	var s: Dictionary = Db.stages[i]
+	var from := int(s["dia"])
+	var to := int(Db.stages[i + 1]["dia"]) - 1 if i + 1 < Db.stages.size() else from
+	var here := i == _stage_now()
+	var shut := from >= career.day and not career.missing(from).is_empty()
+	var asks := Career.needs(s)
+	var all := s["pide"] is String
+	var icon := UpgradeIcon.new("taqueria_nocturna" if all else ("cartulina" if asks.is_empty() else String(asks.keys()[0])), 1.0)
+	var made := _paper(here or from < career.day, icon, s["nombre"], s["reto"])
+	var v: VBoxContainer = made[1]
+	(made[0] as Control).name = "etapa_%d" % i
+	var when := _ink(Idioma.t("Días %d al %d") % [from, to] if to > from else Idioma.t("Día %d: el final") % from, 24, Color("b0246b"), true)
+	v.add_child(when)
+	v.move_child(when, 1)
+	if from <= career.day and not shut:
+		var got: int = range(from, to + 1).reduce(func(a: int, d: int) -> int: return a + career.stars_of(d), 0)
+		v.add_child(_star_line("%d / %d" % [got, 3 * (to - from + 1)], Ui.TINTA))
+		v.add_child(_ink("Vas aquí" if here else "Ya la pasaste", 30, Color("2f7a2a"), true))
+		return made[0]
+	if all:
+		var left := Career.all_buys() - career.upgrades.size()
+		v.add_child(_check(Idioma.t("El puesto completo") + ("" if left <= 0 else " (%d / %d)" % [career.upgrades.size(), Career.all_buys()]), left <= 0))
+	else:
+		for id: String in asks:
+			var level := int(asks[id])
+			v.add_child(_check(Idioma.t(Db.upgrades[id]["nombre"]) + ("" if Career.max_level(id) == 1 else Idioma.t(" nivel %d") % level), career.level_of(id) >= level))
+	var short := career.total_stars() < int(s["estrellas"])
+	v.add_child(_star_line(Idioma.t("Pide %d (llevas %d)") % [int(s["estrellas"]), career.total_stars()], Color("9c2f1c") if short else Color("2f7a2a")))
+	return made[0]
+
+func _star_line(text: String, color: Color) -> Control:
+	var h := Ui.hbox(4)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var icon := Control.new()
+	icon.custom_minimum_size = Vector2(30, 30)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.draw.connect(func() -> void: Juice.draw_star(icon, Vector2(15, 16), 13, true))
+	h.add_child(icon)
+	h.add_child(_ink(text, 23, color, true))
+	return h
+
+## Un renglón de lo que pide: palomeado si ya lo tienes, con su cuadrito vacío si no.
+func _check(text: String, done: bool) -> Control:
+	var h := Ui.hbox(8)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := Control.new()
+	box.custom_minimum_size = Vector2(22, 24)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.draw.connect(func() -> void:
+		box.draw_rect(Rect2(1, 3, 19, 19), Ui.TINTA, false, 2.5)
+		if done:
+			box.draw_polyline(PackedVector2Array([Vector2(3, 11), Vector2(10, 18), Vector2(23, 0)]), Color("2f7a2a"), 5.0, true))
+	h.add_child(box)
+	var l := _ink(text, 21, Color("2f7a2a") if done else Color("9c2f1c"))
+	if Ui.fit(Ui.text_font, text, 21, 208.0) < 21:      # en dos renglones antes que en letra chiquita
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(196, 0)
+		l.add_theme_constant_override("line_spacing", -5)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	h.add_child(l)
+	return h
 
 func _purse(paint: Callable) -> Control:
 	var c := Control.new()
@@ -154,6 +263,9 @@ func _goods() -> Control:
 	_cards = Carousel.new(EDGE)
 	var row := _cards.row
 	match tab:
+		"camino":
+			for i in Db.stages.size():
+				row.add_child(_stage_card(i))
 		"insumos":
 			row.add_child(_tacos_table())
 			row.add_child(_supplies_table())
@@ -311,6 +423,10 @@ func _card(id: String) -> Control:
 	var can := career.can_buy(id)
 	var made := _paper(can or mine, UpgradeIcon.new(id), u["nombre"], u["desc"][mini(career.level_of(id), Career.max_level(id) - 1)])
 	var v: VBoxContainer = made[1]
+	(made[0] as Control).name = "tarjeta_" + id
+	var opens := _opens(id)
+	if opens > 0:
+		_ribbon(v.get_child(0), Idioma.t("Abre el día %d") % opens)
 	if Career.max_level(id) > 1:
 		v.add_child(_levels(id))
 		v.move_child(v.get_child(-1), 2)
@@ -346,16 +462,7 @@ func _levels(id: String) -> Control:
 
 ## Lo grande pide estrellas además de dinero.
 func _star_price(n: int) -> Control:
-	var h := Ui.hbox(4)
-	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var icon := Control.new()
-	icon.custom_minimum_size = Vector2(30, 30)
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon.draw.connect(func() -> void: Juice.draw_star(icon, Vector2(15, 16), 13, true))
-	h.add_child(icon)
-	h.add_child(_ink(Idioma.t("Pide %d (llevas %d)") % [n, career.total_stars()], 23, Color("9c2f1c"), true))
-	return h
+	return _star_line(Idioma.t("Pide %d (llevas %d)") % [n, career.total_stars()], Color("9c2f1c"))
 
 func _discount() -> float:
 	return float(career.effects().get("insumos", 1.0))
@@ -549,15 +656,56 @@ func _bottom() -> Control:
 	for d in range(1, career.day + 1):
 		row.add_child(_day_button(d))
 	h.add_child(_days)
-	h.add_child(_about())
+	var shut := day == career.day and not career.missing().is_empty()
+	h.add_child(_what_lacks() if shut else _about())
 	var look := Idioma.t("Ver mi\npuesto")
 	var see := Ui.button(look, func() -> void: _at = _cards.at; tour.emit(), Ui.fit_words(Ui.title_font, look, 28, 140.0, "\n"), Ui.PAPEL, Vector2(132, 104))
 	see.name = "ver_puesto"
 	h.add_child(see)
 	var go := Idioma.t("Abrir día %d") % day
-	_open_button = Ui.button(go, func() -> void: opened.emit(day), Ui.fit(Ui.title_font, go, 46, 278.0), Ui.FOSFO, Vector2(310, 104))
+	var act := func() -> void: opened.emit(day)
+	if shut:
+		var again := _day_to_repeat()
+		var buy := career.gate_buy()
+		if buy != "" and career.can_buy(buy):
+			go = Idioma.t("Comprar") + " " + Ui.money(career.price(buy))
+			act = func() -> void: tab = Db.upgrades[buy]["tipo"]; _focus = "tarjeta_" + buy; _buy(buy)
+		else:
+			go = Idioma.t("Repetir día %d") % again
+			act = func() -> void: opened.emit(again)
+	_open_button = Ui.button(go, act, Ui.fit(Ui.title_font, go, 46, 278.0), Ui.NARANJA if shut else Ui.FOSFO, Vector2(310, 104))
 	h.add_child(_open_button)
 	return h
+
+## Sin estrellas suficientes: el primero que no tiene las tres, que ahora con mejor equipo ya se deja.
+## Si lo que falta es dinero: el más reciente, que es el que más deja.
+func _day_to_repeat() -> int:
+	if int(career.missing().get("estrellas", 0)) > 0:
+		for d in range(1, career.day):
+			if career.stars_of(d) < 3:
+				return d
+	return maxi(1, career.day - 1)
+
+## El día que sigue está cerrado: qué hace falta para abrirlo.
+func _what_lacks() -> Control:
+	var m := career.missing()
+	var v := Ui.vbox(-2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.name = "falta"
+	v.add_child(Ui.label(Idioma.t("El día %d pide:") % career.day, 34, Ui.NARANJA, true))
+	var buys: Array = m["compras"]
+	if not buys.is_empty():
+		var id := career.gate_buy()
+		if id == "":
+			id = buys[0]
+		var text := Idioma.t(Db.upgrades[id]["nombre"]) + (Idioma.t(" y %d compras más") % (buys.size() - 1) if buys.size() > 1 else "")
+		if career.money < career.price(id):
+			text += "  ·  " + Idioma.t("te faltan %s") % Ui.money(ceilf(career.price(id) - career.money))
+		v.add_child(Ui.label(text, Ui.fit(Ui.text_font, text, 25, 450.0), Ui.PAPEL))
+	if int(m["estrellas"]) > 0:
+		var say := Idioma.t("%d estrellas: llevas %d. Repite un día para juntar.") % [int(m["estrellas"]), career.total_stars()]
+		v.add_child(Ui.label(say, Ui.fit(Ui.text_font, say, 25, 450.0), Juice.GOLD))
+	return v
 
 func _day_button(d: int) -> Button:
 	var b := Ui.button("%d\n" % d, func() -> void: day = d; _at = _cards.at; rebuild(), 38, Ui.NARANJA if d == day else Color(0.30, 0.28, 0.27), Vector2(112, 104))
@@ -565,6 +713,14 @@ func _day_button(d: int) -> Button:
 	if d != day:
 		for k: String in ["font_color", "font_hover_color"]:
 			b.add_theme_color_override(k, Ui.PAPEL)
+	if d == career.day and not career.missing().is_empty():
+		b.text = ""
+		b.draw.connect(func() -> void:       # el candado
+			var ink := Ui.TINTA if d == day else Ui.PAPEL
+			b.draw_arc(Vector2(56, 42), 15, PI, TAU, 16, ink, 7.0, true)
+			b.draw_style_box(Ui.box(ink, 6, 0, 0), Rect2(34, 42, 44, 36))
+			b.draw_circle(Vector2(56, 60), 6.0, Ui.NARANJA if d == day else Color(0.30, 0.28, 0.27)))
+		return b
 	b.draw.connect(func() -> void:
 		for i in 3:
 			Juice.draw_star(b, Vector2(28 + i * 28, 78), 11, career.stars_of(d) > i))
@@ -581,7 +737,8 @@ func _about() -> Control:
 	if fresh:
 		v.add_child(Ui.label("Nuevo: campechanos, suadero y longaniza revueltos", 25, Ui.VERDE))
 	elif Db.rushes(level) > 1:
-		v.add_child(Ui.label(Idioma.t("%s: la banda cae %d veces") % [Idioma.t(Db.kind_name(level)), Db.rushes(level)], 25, Ui.ROSA))
+		var kind := Db.kind_name(level)
+		v.add_child(Ui.label(Idioma.t("La banda cae %d veces") % Db.rushes(level) if kind == "" else Idioma.t("%s: la banda cae %d veces") % [Idioma.t(kind), Db.rushes(level)], 25, Ui.ROSA))
 	elif career.best_of(day) > 0:
 		v.add_child(Ui.label(Idioma.t("Tu récord: %s") % Ui.money(career.best_of(day)), 25, Ui.VERDE))
 	v.add_child(Ui.label(Idioma.t("Estrellas por ganancia: %s, %s y %s") % [Ui.money(goals[0]), Ui.money(goals[1]), Ui.money(goals[2])], 25))

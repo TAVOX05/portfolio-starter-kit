@@ -30,6 +30,7 @@ const FAST_TIP := 0.5            ## lo que le suman al combo para la propina: la
 const VIP_TIP := 1.0
 const PARTY_TIP := 2.0
 const POINT_TIP := Vector2(0.6, 1.4)   ## por cuánto se multiplica la propina: nada en verde, todo en verde
+const PERFECT_TIP := 0.5         ## y lo perfecto deja además hasta esta parte de lo que pagó, sin tope
 const FAME_STEP := 0.025         ## cada pedido jala la fama este tanto hacia lo bien que salió
 const FAME_FAULT := 0.4          ## y si llevaba un error cuenta menos
 const PARTY_SEC := 12.0
@@ -81,6 +82,7 @@ var perfects := 0
 var fame := 0.0              ## la del puesto, viva: se guarda al cerrar
 var judged := 0              ## tacos entregados que llevan punto, y cuánto iba en verde
 var green := 0.0
+var gold := 0.0              ## y cuánto en la franja perfecta
 var spoiled := 0.0           ## insumos que se echaron a perder y clientes que se fueron
 var _closed := false
 var busy := 0.0              ## te agarró la camioneta: manos ocupadas
@@ -109,6 +111,8 @@ func _init(p_career: Career, p_level: Dictionary, seed_value: int) -> void:
 	kitchen = Kitchen.new(career.effects())
 	kitchen.gentle = int(level["dia"]) == 1
 	kitchen.tortilla_burn = float(level.get("tortilla_seg", 12.0))
+	kitchen.pace = float(level.get("aros", 1.0))
+	kitchen.perfect = float(level.get("perfecto", 0.0))
 	kitchen.tortilla_burnt.connect(_on_burnt)
 	kitchen.wasted.connect(func(_what: String, why: String, cost: float) -> void: spill(cost, why))
 	_plan_events()
@@ -363,6 +367,8 @@ func deliver(plate_i: int, c: Customer) -> Dictionary:
 			c.judged += 1
 			c.green += t.punto()
 			c.lean += t.lean()
+			c.gold += t.gold()
+			gold += t.gold()
 			judged += 1
 			green += t.punto()
 			cost += _spend("carne", Costs.meat(t.meat)) + _spend("tortillas", Costs.tortilla(t.tortilla == "con_copia")) + _spend("verdura", Costs.toppings(t)) + _spend("gas", Costs.each("gas"))
@@ -450,13 +456,15 @@ func _tip(c: Customer, fast: bool) -> void:
 		tags.append("fiesta")
 	if is_rush():
 		tags.append("banda")
-	if c.point() > 0.99:
+	if c.perfect() >= 0.5:
+		tags.append("perfecto")
+	elif c.point() > 0.99:
 		tags.append("punto")
 	elif c.point() < 0.5:
 		tags.append("crudo" if c.lean < 0.0 else "pasado")
 	k *= lerpf(POINT_TIP.x, POINT_TIP.y, c.point())
 	k *= float(c.data["propina"]) * c.tip_mult * float(kitchen.fx.get("propina", 1.0)) * float(kitchen.fx.get("facha", 1.0))
-	var amount := roundi(c.paid * minf(k, 1.0) * (RUSH_TIP if is_rush() else 1.0))
+	var amount := roundi(c.paid * (minf(k, 1.0) + PERFECT_TIP * c.perfect()) * (RUSH_TIP if is_rush() else 1.0))
 	if amount > 0:
 		tips += amount
 		tipped.emit(c, amount, tags)
@@ -672,4 +680,5 @@ func close() -> Dictionary:
 		"insumos": bill, "regado": roundi(spoiled), "gastado": spent(), "total": total(), "estrellas": stars, "falta": maxi(0, goal(1) - total()),
 		"mejor_combo": best_combo, "fiestas": parties, "bandas": rushes, "tacos": served, "refrescos": drinks_sold, "perfectos": perfects, "perdidos": lost,
 		"fama": fame, "en_punto": roundi(100.0 * green / judged) if judged > 0 else 0,
+		"perfecto": roundi(100.0 * gold / judged) if judged > 0 else 0,
 	}

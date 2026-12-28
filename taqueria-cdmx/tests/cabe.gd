@@ -2,7 +2,7 @@ extends "res://tests/screens.gd"
 ## Que todo quepa en los cinco idiomas: pasa por las pantallas y avisa si un letrero se sale, se corta o
 ## no alcanza en su papel.
 ##   IDIOMA=ja godot --headless --fixed-fps 60 --path . -s tests/cabe.gd     (sin IDIOMA, los cinco)
-const STAGES := ["idioma", "inicio", "opciones", "tutorial", "tutorial2", "pausa", "turno", "banda", "evento", "evento2", "gas", "lluvia", "corte", "corte2", "corte0", "cuentas", "mejoras", "equipo", "ropa", "rolas", "rolas2", "insumos", "compra", "estreno_cartulina_2"]
+const STAGES := ["idioma", "inicio", "opciones", "tutorial", "tutorial2", "pausa", "turno", "banda", "evento", "evento2", "gas", "lluvia", "corte", "corte2", "corte0", "cuentas", "mejoras", "equipo", "ropa", "rolas", "rolas2", "insumos", "camino", "camino2", "candado", "candado2", "candado3", "corte_candado", "corte_final", "etapa", "final", "final2", "compra", "estreno_cartulina_2"]
 var _langs: Array = Idioma.ALL.duplicate()
 var _wrong := {}
 var _seen_labels := 0

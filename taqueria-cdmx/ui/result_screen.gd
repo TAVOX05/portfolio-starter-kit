@@ -5,6 +5,7 @@ extends Control
 
 signal shop
 signal again
+signal finale                    ## sacó el último día con su puesto completo
 
 const TITLES := ["¡Casi, casi!", "¡Ya salió el día!", "¡Qué turno!", "¡Taquería de culto!"]
 const STAR_AT := [0.35, 0.75, 1.15]
@@ -22,7 +23,7 @@ var _late: Array[Control] = []   ## lo que sale cuando acaba la cuenta
 var _books: Control              ## la nota y la fama; escondidas hasta que las pidan
 var _books_button: Button
 var _bar: ProgressBar
-var _next_cost := 0.0
+var _counts := true              ## la barra es de dinero y va subiendo con la ganancia
 
 func _ready() -> void:
 	theme = Ui.theme()
@@ -75,7 +76,7 @@ func show_report(r: Dictionary, career: Career) -> void:
 	_books.add_child(_ticket(r))
 	_books.add_child(_fame(r))
 	sides.add_child(_books)
-	left.add_child(_center(Ui.label(TITLES[won], 60, Ui.FOSFO if won > 0 else Ui.NARANJA, true)))
+	left.add_child(_center(Ui.label("¡Taquería de leyenda!" if r.get("final", false) else TITLES[won], 60, Ui.FOSFO if won > 0 else Ui.NARANJA, true)))
 	_stars = Control.new()
 	_stars.custom_minimum_size = Vector2(500, 118)
 	_stars.draw.connect(_draw_stars.bind(_stars))
@@ -94,6 +95,10 @@ func show_report(r: Dictionary, career: Career) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	var to_shop := Ui.button("Mejorar el puesto", func() -> void: visible = false; shop.emit(), 36, Ui.FOSFO if won > 0 else Ui.PAPEL, Vector2(330, 78))
 	var redo := Ui.button("Otra vez", func() -> void: visible = false; again.emit(), 36 if won == 0 else 30, Ui.PAPEL if won > 0 else Ui.FOSFO, Vector2(330 if won == 0 else 190, 78))
+	if r.get("final", false):
+		to_shop = Ui.button("Ver el final", func() -> void: visible = false; finale.emit(), 36, Ui.ROSA, Vector2(330, 78))
+	if r.get("final", false):
+		redo.visible = false
 	for b: Button in [to_shop, redo] if won > 0 else [redo, to_shop]:
 		row.add_child(b)
 	_books_button = Ui.button("Ver cuentas", _toggle_books, 28, Color("4a4648"), Vector2(230, 78))
@@ -188,24 +193,38 @@ func _row(v: VBoxContainer, what: String, amount: int, head := false, color := U
 ## Qué tan cerca queda la siguiente mejora: con lo que hoy cayó, la barra avanza a la vista.
 func _add_goal(v: VBoxContainer, career: Career) -> void:
 	_bar = null
+	var gate := career.missing()
+	if not gate.is_empty() and career.gate_buy() == "":      # lo que falta para seguir son estrellas
+		var short := int(gate["estrellas"]) - career.total_stars()
+		var say := Idioma.t("Para abrir el día %d te falta 1 estrella") % career.day if short == 1 else Idioma.t("Para abrir el día %d te faltan %d estrellas") % [career.day, short]
+		_goal_line(v, say, Juice.GOLD, float(gate["estrellas"]), Juice.GOLD)
+		_bar.value = career.total_stars()
+		_counts = false
+		return
 	var id := career.next_upgrade()
 	if id == "":
 		return
 	var name_s := Idioma.t(Db.upgrades[id]["nombre"])
-	_next_cost = career.price(id)
-	var short := career.stars_needed(id) - career.total_stars()
-	var text := Idioma.t("Te faltan %s para: %s") % [Ui.money(_next_cost - career.money), name_s]
-	if career.can_buy(id):
+	var cost := career.price(id)
+	var stars := career.stars_needed(id) - career.total_stars()
+	var text := Idioma.t("Te faltan %s para: %s") % [Ui.money(cost - career.money), name_s]
+	if not gate.is_empty():
+		text = Idioma.t("Para abrir el día %d: %s") % [career.day, name_s] + ("" if career.money >= cost else "  ·  " + Idioma.t("te faltan %s") % Ui.money(ceilf(cost - career.money)))
+	elif career.can_buy(id):
 		text = Idioma.t("¡Ya te alcanza!  %s") % name_s
-	elif short > 0:
-		text = Idioma.t("Te falta 1 estrella para: %s") % name_s if short == 1 else Idioma.t("Te faltan %d estrellas para: %s") % [short, name_s]
-	v.add_child(_later(_center(Ui.label(text, 28, Ui.VERDE if career.can_buy(id) else Ui.PAPEL))))
+	elif stars > 0:
+		text = Idioma.t("Te falta 1 estrella para: %s") % name_s if stars == 1 else Idioma.t("Te faltan %d estrellas para: %s") % [stars, name_s]
+	_goal_line(v, text, Ui.VERDE if career.can_buy(id) else Ui.PAPEL, cost, Ui.VERDE)
+	_counts = true
+
+func _goal_line(v: VBoxContainer, text: String, ink: Color, top: float, fill: Color) -> void:
+	v.add_child(_later(_center(Ui.label(text, 28, ink))))
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
 	_bar.custom_minimum_size = Vector2(0, 16)
-	_bar.max_value = _next_cost
+	_bar.max_value = top
 	_bar.add_theme_stylebox_override("background", Ui.box(Color(1, 1, 1, 0.15), 8, 0, 0))
-	_bar.add_theme_stylebox_override("fill", Ui.box(Ui.VERDE, 8, 0, 0))
+	_bar.add_theme_stylebox_override("fill", Ui.box(fill, 8, 0, 0))
 	v.add_child(_later(_bar))
 
 func _later(c: Control) -> Control:
@@ -246,7 +265,7 @@ func _process(dt: float) -> void:
 	if k >= 1.0:
 		for c in _late:
 			c.modulate.a = move_toward(c.modulate.a, 1.0, maxf(dt, 0.001) * 5.0)
-	if _bar != null:
+	if _bar != null and _counts:
 		_bar.value = float(_r["antes"]) + maxf(0.0, _r["total"]) * clampf((_t - COUNT[1]) / 0.8, 0.0, 1.0)
 	_stars.queue_redraw()
 

@@ -61,6 +61,8 @@ func _init() -> void:
 	_money()
 	_supplies()
 	_grow()
+	_road()
+	_gold()
 	_carousel()
 	_party()
 	_tortillas()
@@ -533,6 +535,91 @@ func _save() -> void:
 		var n := Career.max_level(id)
 		ok(u["estrellas"].size() == n and u["desc"].size() == n and u["efecto"].values().all(func(v: Array) -> bool: return v.size() == n), "%s trae todo en cada nivel" % id)
 
+## El camino: cada etapa se cierra hasta tener su accesorio y sus estrellas, y siempre se puede salir de ahí.
+func _road() -> void:
+	var c := Career.new()
+	for d in range(1, 7):
+		ok(c.missing().is_empty(), "la primera etapa no tiene candado")
+		c.settle({"dia": d, "total": 300, "estrellas": 1, "mejor_combo": 1})
+	ok(c.day == 7 and c.missing() == {"compras": ["trompo"] as Array[String], "estrellas": 8} and c.gate_buy() == "trompo", "el día 7 pide trompo y estrellas: %s" % str(c.missing()))
+	c.money = 5000.0
+	ok(c.next_upgrade() == "trompo" and c.buy_upgrade("trompo") and int(c.missing()["estrellas"]) == 8, "con el trompo todavía faltan estrellas")
+	c.settle({"dia": 1, "total": 500, "estrellas": 3, "mejor_combo": 1})
+	ok(c.missing().is_empty() and c.day == 7, "repetir un día junta las que faltan y se abre")
+	# Lo que pide cada etapa se puede cumplir antes de llegar.
+	var full := Career.new()
+	for i in range(1, Db.stages.size()):
+		var s: Dictionary = Db.stages[i]
+		var was: Dictionary = Db.stages[i - 1]
+		ok(int(s["estrellas"]) > int(was["estrellas"]) and int(s["estrellas"]) <= 1.5 * (int(s["dia"]) - 1), "la etapa %d no pide más estrellas de las que hay" % (i + 1))
+		var needs := Career.needs(s)
+		for id: String in needs:
+			for n in int(needs[id]):
+				ok(int(Db.upgrades[id]["estrellas"][n]) <= int(s["estrellas"]), "%s se puede comprar antes de la etapa %d" % [id, i + 1])
+				if full.level_of(id) <= n:
+					ok(not Db.upgrades[id].has("pide") or full.level_of(Db.upgrades[id]["pide"]) > 0 or needs.has(Db.upgrades[id]["pide"]), "%s no pide algo que la etapa no pidió" % id)
+					full.upgrades.append(id)
+		var a := Db.level(int(was["dia"])) if i > 1 else Db.level(6)
+		var b := Db.level(int(s["dia"]))
+		ok(b["paciencia"] <= a["paciencia"] and b.get("aros", 1.0) >= a.get("aros", 1.0) and range(3).all(func(k: int) -> bool: return b["estrellas"][k] > a["estrellas"][k]), "la etapa %d es más difícil que la anterior" % (i + 1))
+		ok(not b.has("perfecto") or not a.has("perfecto") or b["perfecto"] <= a["perfecto"], "la franja perfecta nunca crece")
+	ok(full.upgrades.size() == Career.all_buys(), "al final el puesto está completo (%d)" % full.upgrades.size())
+	# El último día.
+	full.day = Db.last_day
+	full.stars.assign(range(Db.last_day - 1).map(func(_d: int) -> int: return 2))
+	full.best.assign(range(Db.last_day - 1).map(func(_d: int) -> int: return 100))
+	ok(full.missing().is_empty() and full.next_stage().is_empty() and full.gate_buy() == "", "con todo comprado se abre la gran noche")
+	var one_less := Career.new()
+	one_less.from_dict(JSON.parse_string(JSON.stringify(full.to_dict())))
+	one_less.free_until = 1
+	one_less.upgrades.erase("chalan")
+	ok(one_less.missing()["compras"] == (["chalan"] as Array[String]), "si falta una sola compra no se abre")
+	ok(not full.settle({"dia": Db.last_day, "total": 10, "estrellas": 0, "mejor_combo": 1})["final"] and not full.has_won(), "sin estrella no hay final")
+	ok(full.settle({"dia": Db.last_day, "total": 9000, "estrellas": 2, "mejor_combo": 1})["final"] and full.has_won(), "con estrella se acaba el camino")
+	ok(not full.settle({"dia": Db.last_day, "total": 9000, "estrellas": 3, "mejor_combo": 1})["final"] and full.day == Db.last_day + 1 and full.missing().is_empty(), "una sola vez, y se puede seguir")
+	# A quien ya jugaba no se le cierra el día en el que iba.
+	var old := Career.new()
+	old.from_dict({"eco": 3, "money": 10.0, "day": 20, "stars": [], "upgrades": ["hielera"]})
+	ok(old.missing().is_empty(), "la partida de antes sigue abierta en su día")
+	old.settle({"dia": 20, "total": 900, "estrellas": 1, "mejor_combo": 1})
+	ok(old.day == 21 and "trompo" in old.missing()["compras"], "y el candado le toca al siguiente")
+
+## El punto perfecto: una franja dentro de lo verde que paga más.
+func _gold() -> void:
+	var w := Vector2(5.0, 11.5)
+	var g := Punto.green(w)
+	for size: float in [0.46, 0.26]:
+		var p := Punto.perfect(w, size)
+		ok(p.x > g.x and p.y < g.y and is_equal_approx((p.y - p.x) / (g.y - g.x), size), "la franja cae dentro de lo verde")
+		ok(Punto.is_perfect(Punto.hold(w, size), w, size), "lo que alguien cuida se queda en lo perfecto")
+	ok(not Punto.is_perfect((g.x + g.y) * 0.5, w, 0.0) and Shift.new(_rich(6), Db.level(6), 1).kitchen.perfect == 0.0, "antes de su etapa no hay franja")
+	var tips := []
+	for hit: bool in [false, true]:
+		var s := Shift.new(_rich(20), Db.level(20), 5)
+		var c := s.spawn_customer()
+		c.order = order([item("suadero", "jugoso_sellado", [], "sencilla")], [])
+		var k := s.kitchen
+		k.drop_meat("suadero")
+		var at := Punto.perfect(CookModel.window("suadero", "jugoso_sellado"), k.perfect)
+		k.pieces[0].cook = (at.x + at.y) * 0.5 if hit else at.x - 0.3
+		var said := []
+		k.judged.connect(func(_m: bool, level: int, _s: int) -> void: said.append(level))
+		k.pull(k.pieces[0])
+		k.put_tortilla(false)
+		at = Punto.perfect(k.tortilla_window(), k.perfect)
+		k.comal[0].t = (at.x + at.y) * 0.5 if hit else at.x - 0.2
+		k.plate_tortilla(0)
+		for i in 9:
+			k.tick(0.4)
+			k.chop(0)
+		k.serve_pile(0)
+		var got := []
+		s.tipped.connect(func(_c: Customer, amount: int, tags: Array) -> void: got.append_array([amount, tags]))
+		s.deliver(0, c)
+		tips.append(got[0])
+		ok(said == ([Punto.PERFECTO, Punto.PERFECTO] if hit else [Punto.VERDE, Punto.VERDE]) and ("perfecto" in got[1]) == hit, "se dice cuándo quedó perfecto: %s %s" % [str(said), str(got)])
+	ok(tips[1] > tips[0], "lo perfecto deja más propina: %s" % str(tips))
+
 ## En cualquier pantalla se tiene que ver cortada la tarjeta que sigue.
 func _carousel() -> void:
 	for wide in range(1600, 2400, 8):
@@ -550,7 +637,10 @@ func _band() -> void:
 	var by := {}
 	for day in range(2, 40):
 		var l := Db.level(day)
-		by[l.get("tipo", "normal")] = Db.rushes(l)
+		if Db.stage_of(day) < 5:             # desde esa etapa cae una más todos los días
+			by[l.get("tipo", "normal")] = Db.rushes(l)
+		else:
+			ok(Db.rushes(l) == mini(Db.RUSH_TOP, by[l.get("tipo", "normal")] + 1), "el día %d trae una banda más" % day)
 		if Shift.new(_rich(day), l, day)._rushes.size() != Db.rushes(l):
 			ok(false, "el día %d no trae las que dice" % day)
 	ok(by.size() == 4 and by["normal"] == 1 and by["finde"] > by["normal"] and by["quincena"] > by["finde"] and by["festivo"] > by["finde"], "en fin de semana, quincena y festivo cae más seguido: %s" % str(by))

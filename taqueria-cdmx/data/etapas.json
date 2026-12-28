@@ -1,0 +1,13 @@
+[
+  {"dia": 1, "nombre": "Puesto de banqueta", "pide": {}, "estrellas": 0, "reto": "Agárrale la onda: carne y tortilla en verde."},
+  {"dia": 7, "nombre": "Huele a pastor", "pide": {"trompo": 1}, "estrellas": 8, "reto": "La gente trae prisa: espera menos.", "paciencia": 0.94, "metas": [420, 1000, 1850]},
+  {"dia": 13, "nombre": "Crece la barra", "pide": {"tercer_plato": 1}, "estrellas": 16, "reto": "Punto perfecto: sácala en la franja brillante del verde y te dejan más propina.", "paciencia": 0.94, "perfecto": 0.46, "metas": [470, 1150, 2150]},
+  {"dia": 19, "nombre": "Tripa bien dorada", "pide": {"tripa": 1}, "estrellas": 24, "reto": "Más lumbre: los aros corren más.", "paciencia": 0.90, "perfecto": 0.46, "aros": 1.06, "metas": [520, 1300, 2400]},
+  {"dia": 25, "nombre": "Domingo de cabeza", "pide": {"vaporera": 1}, "estrellas": 32, "reto": "La franja del punto perfecto se hace más chica.", "paciencia": 0.90, "perfecto": 0.38, "aros": 1.06, "metas": [570, 1450, 2650]},
+  {"dia": 31, "nombre": "La fina: lengua", "pide": {"lengua": 1}, "estrellas": 40, "reto": "Ya corrió la voz: la banda cae una vez más cada día.", "paciencia": 0.86, "perfecto": 0.38, "aros": 1.06, "banda": 1, "metas": [620, 1600, 2900]},
+  {"dia": 37, "nombre": "Cazo de doble bola", "pide": {"doble_bola": 1, "cartulina": 3}, "estrellas": 48, "reto": "Se desesperan más rápido y los aros corren más.", "paciencia": 0.80, "perfecto": 0.38, "aros": 1.12, "banda": 1, "metas": [670, 1750, 3150]},
+  {"dia": 43, "nombre": "Ya somos dos", "pide": {"chalan": 1, "bote_grande": 3}, "estrellas": 56, "reto": "El punto perfecto ya es una rayita.", "paciencia": 0.80, "perfecto": 0.30, "aros": 1.12, "banda": 1, "metas": [720, 1900, 3600]},
+  {"dia": 49, "nombre": "Local en la esquina", "pide": {"taqueria_nocturna": 1, "bocina": 3}, "estrellas": 64, "reto": "Lleno todos los días: menos paciencia y más lumbre.", "paciencia": 0.74, "perfecto": 0.30, "aros": 1.18, "banda": 1, "metas": [770, 2050, 4100]},
+  {"dia": 55, "nombre": "Rumbo a la leyenda", "pide": {"doble_bola": 2, "cartulina": 4, "mayoreo": 4}, "estrellas": 72, "reto": "Todo junto y a toda velocidad. ¡Que se note quién es el Paisa!", "paciencia": 0.70, "perfecto": 0.26, "aros": 1.22, "banda": 1, "metas": [820, 2200, 4500]},
+  {"dia": 60, "nombre": "La gran noche", "pide": "todo", "estrellas": 81, "reto": "Tu puesto completo y toda la ciudad formada. ¡Es la buena!", "paciencia": 0.70, "perfecto": 0.26, "aros": 1.22, "banda": 1, "metas": [860, 2300, 4800]}
+]

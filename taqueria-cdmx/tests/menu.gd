@@ -425,9 +425,66 @@ func _process(dt: float) -> bool:
 				main.career.settle({"dia": 2, "total": 900, "estrellas": 2, "mejor_combo": 3})
 				if main.career.day != 3 or main.career.stars_of(2) != 2 or main.career.best_of(2) != 900:
 					return _bad("repetir un día movió algo más que sus estrellas")
-				print("menú: todo bien")
-				quit(0)
-				return true
+				main._quit_to_title()
+				main.career.upgrades.erase("trompo")
+				main.career.free_until = 1
+				main.career.day = 7
+				main.career.stars.assign([3, 2, 1, 1, 1, 1])
+				main.career.best.assign([1, 1, 1, 1, 1, 1])
+				main.career.money = 0.0
+				_step = 160
+		160:                     # el día con candado: dice qué falta y ofrece repetir
+			press("¡Pásele!")
+			_step = 161
+		161:
+			if not main.shop.visible or main.shop.tab != "camino" or press("Abrir día 7") or not press("Repetir día 6"):
+				return _bad("con candado se puede abrir el día 7, o no dice cómo seguir")
+			_step = 162
+		162:
+			if not main.running or int(main.shift.level["dia"]) != 6:
+				return _bad("no se repite el día 6")
+			main._quit_to_title()
+			main.career.money = 1000.0
+			_step = 163
+		163:
+			press("¡Pásele!")
+			_step = 164
+		164:                     # ya le alcanza: el mismo botón lo compra y se abre
+			if main.shop.tab != "puesto" or not press("Comprar $900"):
+				return _bad("ya alcanza para el trompo y no lo ofrece")
+			_step = 165
+		165:
+			if "trompo" not in main.career.upgrades or not main.estreno.visible:
+				return _bad("el botón no compró el trompo")
+			main.estreno.finish()
+			_step = 166
+		166:
+			if not press("Abrir día 7"):
+				return _bad("con trompo y estrellas no se abre el día 7")
+			_step = 167
+		167:
+			if not main.running or int(main.shift.level["dia"]) != 7 or "etapa_1" not in main.career.learned:
+				return _bad("la etapa nueva no se anuncia")
+			main._quit_to_title()
+			_step = 168
+		168:                     # y el final: se ve y se puede seguir
+			main.title.visible = false
+			main.career.upgrades = Showcase.everything()
+			main.career.day = 61
+			main._show_ending()
+			_step = 169
+		169:
+			if not main.ending.visible or main.ending._t < 9.0:
+				return false
+			if not press("Seguir vendiendo"):
+				return _bad("del final no se puede salir")
+			_step = 170
+		170:
+			if main.ending.visible or not main.shop.visible:
+				return _bad("después del final no se sigue jugando")
+			print("menú: todo bien")
+			quit(0)
+			return true
 	return false
 
 func pick(id: String) -> void:

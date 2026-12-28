@@ -8,6 +8,7 @@ extends RefCounted
 const ECONOMY := 3           ## 2 = precios de cartulina e insumos (0.11); antes todo valía unas diez veces más. 3 = mejoras por niveles (0.13)
 const STYLE := 0.01          ## cada prenda comprada, puesta o no: 1 % más de propina
 const PIECES := ["mandil", "camisa", "pantalon", "cabeza"]
+const NEAR := 2              ## a cuántos días de una etapa ya se apura su accesorio
 const STATIONS: Array[String] = ["hielera", "trompo", "tripa", "vaporera", "lengua"]
 ## Los escalones de la fama del puesto, que va de 0 a 100. Desde el segundo empieza a venir el que sí sabe.
 const FAME := [[0, "Puesto nuevo"], [15, "Ya te ubican"], [35, "Famoso en la cuadra"], [55, "Famoso en la colonia"], [80, "Leyenda del barrio"]]
@@ -22,6 +23,7 @@ var songs: Array[String] = []      ## las compradas; las de precio 0 ya vienen c
 var closet: Array[String] = []     ## la ropa comprada; la de precio 0 ya la traía puesta
 var worn := {}                     ## pieza -> lo que trae puesto el taquero, si no es lo de siempre
 var best_combo := 1
+var free_until := 1            ## los días que ya había abierto quien jugaba antes de los candados: esos no se le cierran
 var help := true               ## puntos numerados de lo que sigue, todos los días
 var learned: Array[String] = []   ## carnes ya despachadas y "tutorial": el compadre no repite
 
@@ -145,10 +147,64 @@ func buy_upgrade(id: String) -> bool:
 func can_buy(id: String) -> bool:
 	return not is_maxed(id) and not is_locked(id) and money >= price(id) and total_stars() >= stars_needed(id)
 
+# --- El camino: cada etapa pide un accesorio y estrellas juntadas ---
+
+## Lo que esa etapa pide de compras: id -> nivel. La última lo pide todo.
+static func needs(stage: Dictionary) -> Dictionary:
+	if stage["pide"] is String:
+		var all := {}
+		for id: String in Db.upgrades:
+			all[id] = max_level(id)
+		return all
+	return stage["pide"]
+
+## Lo que falta para abrir el día `d`: {"compras": [ids], "estrellas": las que pide}. Vacío si ya se puede.
+func missing(d := day) -> Dictionary:
+	if d <= free_until:
+		return {}
+	var buys: Array[String] = []
+	var asked := 0
+	for s: Dictionary in Db.stages:
+		if int(s["dia"]) > d:
+			break
+		asked = maxi(asked, int(s["estrellas"]))
+		var n := needs(s)
+		for id: String in n:
+			if level_of(id) < int(n[id]) and id not in buys:
+				buys.append(id)
+	if buys.is_empty() and total_stars() >= asked:
+		return {}
+	return {"compras": buys, "estrellas": asked if total_stars() < asked else 0}
+
+## La etapa que sigue y todavía no se abre; {} si ya van todas.
+func next_stage() -> Dictionary:
+	for s: Dictionary in Db.stages:
+		if int(s["dia"]) > day or (int(s["dia"]) == day and not missing().is_empty()):
+			return s
+	return {}
+
+## Lo que conviene comprar ya porque abre la etapa que sigue: en cuanto está cerca, va primero.
+func gate_buy() -> String:
+	var s := next_stage()
+	if s.is_empty():
+		return ""
+	var out := ""
+	if int(s["dia"]) - day <= NEAR or not missing().is_empty():
+		for id: String in missing(maxi(day, int(s["dia"]))).get("compras", []):
+			if not is_locked(id) and (out == "" or price(id) < price(out)):
+				out = id
+	return out
+
+## Ya abrió el último día con su puesto completo y sacó estrella: el juego se acabó, y puede seguir.
+func has_won() -> bool:
+	return "final" in learned
+
 ## Lo que sigue: lo más barato de lo que ya abrieron tus estrellas, o si no hay, lo que menos estrellas
 ## pide. Siempre hay algo por lo que ir; "" si ya tienes todo.
 func next_upgrade() -> String:
-	var out := ""
+	var out := gate_buy()
+	if out != "":
+		return out
 	var least := INF
 	for id: String in Db.upgrades:
 		if is_maxed(id) or is_locked(id):
@@ -202,6 +258,9 @@ func settle(report: Dictionary) -> Dictionary:
 	stars[d - 1] = maxi(stars[d - 1], int(report["estrellas"]))
 	best[d - 1] = maxi(best[d - 1], int(report["total"]))
 	best_combo = maxi(best_combo, int(report["mejor_combo"]))
+	report["final"] = d >= Db.last_day and int(report["estrellas"]) > 0 and not has_won() and upgrades.size() >= all_buys()
+	if report["final"]:
+		learn("final")
 	report["abre"] = d == day and stars[d - 1] > 0
 	if report["abre"]:
 		day += 1
@@ -213,12 +272,13 @@ func is_new() -> bool:
 
 func to_dict() -> Dictionary:
 	return {"eco": ECONOMY, "songs": songs, "money": money, "fame": fame, "day": day, "stars": stars, "best": best, "upgrades": upgrades,
-		"closet": closet, "worn": worn, "best_combo": best_combo, "learned": learned, "help": help}
+		"closet": closet, "worn": worn, "best_combo": best_combo, "free_until": free_until, "learned": learned, "help": help}
 
 func from_dict(d: Dictionary) -> void:
 	money = maxf(0.0, float(d.get("money", 0.0)))
 	for k: String in ["day", "best_combo"]:
 		set(k, int(d.get(k, get(k))))
+	free_until = int(d.get("free_until", day))
 	help = bool(d.get("help", true))
 	upgrades.assign((d.get("upgrades", []) as Array).filter(func(u: String) -> bool: return Db.upgrades.has(u)))
 	learned.assign(d.get("learned", []))

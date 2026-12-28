@@ -198,7 +198,10 @@ func _tortillas(pi: int, c: Customer) -> bool:
 			var tor := k.comal[i]
 			if not _flip_at.has(tor):          # cada quien le atina al verde como puede
 				var g := Punto.green(k.tortilla_window())
-				_flip_at[tor] = maxf(Kitchen.TORTILLA_WARM + 0.2, lerpf(g.x, g.y, 0.25) + rng.randfn(0.0, timing))
+				var aim := lerpf(g.x, g.y, 0.5) if k.perfect > 0.0 and kind == "maestro" else lerpf(g.x, g.y, 0.25)
+				_flip_at[tor] = maxf(Kitchen.TORTILLA_WARM + 0.2, aim + rng.randfn(0.0, timing) * k.pace)
+				if k.fx.has("chalan"):          # las deja quietas en su punto: con verlas ahí basta
+					_flip_at[tor] = minf(_flip_at[tor], Punto.hold(k.tortilla_window(), k.perfect) - 0.05)
 			if tor.t >= _flip_at[tor] and tor.t < k.tortilla_burn and swept < need:
 				if k.plate_tortilla(i):
 					swept += 1
@@ -233,7 +236,7 @@ func _rescue_meat() -> bool:
 			var job: String = p.get_meta("job", p.meat)
 			var w := CookModel.window(p.meat, job.get_slice("|", 1) if "|" in job else "jugoso_sellado")
 			var g := Punto.green(w)
-			_pull_at[p] = maxf(w.x + 0.1, lerpf(g.x, g.y, 0.35) + rng.randfn(0.0, timing))
+			_pull_at[p] = maxf(w.x + 0.1, lerpf(g.x, g.y, 0.5 if k.perfect > 0.0 and kind == "maestro" else 0.35) + rng.randfn(0.0, timing) * k.pace)
 		if p.cook < _pull_at[p]:
 			continue
 		if p.phase() == "quemada":

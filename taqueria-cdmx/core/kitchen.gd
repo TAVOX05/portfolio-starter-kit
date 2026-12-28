@@ -29,6 +29,8 @@ var gentle := false             ## día 1: no te deja sacar carne cruda
 var strict := false             ## tutorial: solo te deja sacar en verde
 var wet := false                ## se mojó el puesto
 var hurry := 1.0                ## con la banda esperando todo se cuece más rápido, y nada se detiene solo
+var pace := 1.0                 ## qué tan rápido corren los aros en esta etapa
+var perfect := 0.0              ## tamaño de la franja del punto perfecto; 0 = todavía no la hay
 var party := false              ## Fiesta: se cocina volando, nada se quema y pica de un golpe
 var tripa_goal := "bien_dorada" ## el término que piden; en la Fiesta ahí se detiene
 var pieces: Array[MeatPiece] = []
@@ -55,24 +57,24 @@ func tick(dt: float) -> void:
 	heat = move_toward(heat, target, dt * (0.05 if gas_on else 0.04))
 	if party:
 		heat = 1.0
-	var pace := PARTY_SPEED if party else hurry
+	var fast := PARTY_SPEED if party else hurry * pace
 	for p in pieces:
 		p.age += dt
-		p.cook = maxf(p.cook, minf(p.cook + dt * pace, _party_hold(p))) if party else p.cook + dt * pace * heat
+		p.cook = maxf(p.cook, minf(p.cook + dt * fast, _party_hold(p))) if party else p.cook + dt * fast * heat
 	for pile in piles:
 		pile.tick(dt)
 	for t in comal:
 		var before := t.t
 		if party or fx.has("chalan"):          # en la Fiesta nada se pasa, y el Chalán las cuida en su punto
-			t.t = minf(t.t + dt * pace, maxf(t.t, Punto.hold(tortilla_window())))
+			t.t = minf(t.t + dt * fast, maxf(t.t, Punto.hold(tortilla_window(), perfect)))
 		else:
-			t.t += dt * pace * maxf(heat, 0.2)
+			t.t += dt * fast * maxf(heat, 0.2)
 		if before < tortilla_burn and t.t >= tortilla_burn:
 			tortilla_burnt.emit()              # ya fue: estorba en el comal hasta que la tires
 	for pl in plates:
 		for t in pl.tacos:
 			t.age += dt
-	trompo.tick(dt * pace, 1.0 if gas_on else 0.0, wet)
+	trompo.tick(dt * fast, 1.0 if gas_on else 0.0, wet)
 	if party:
 		trompo.keep_golden()
 	vaporera.tick(dt, 1.0 if gas_on else 0.3)
@@ -88,11 +90,15 @@ func relight() -> void:
 
 ## Hasta dónde deja llegar la Fiesta a una tanda: ahí se queda, en verde.
 func _party_hold(p: MeatPiece) -> float:
-	return Punto.hold(p.window(tripa_goal))
+	return Punto.hold(p.window(tripa_goal), perfect)
 
 ## Desde que se puede doblar hasta que se quema.
 func tortilla_window() -> Vector2:
 	return Vector2(TORTILLA_WARM, tortilla_burn)
+
+## Desde cuándo conviene sacarla: en cuanto entra a lo perfecto, o a lo verde si no hay franja.
+func ripe_from(w: Vector2) -> float:
+	return Punto.perfect(w, perfect).x if perfect > 0.0 else Punto.green(w).x + 0.05
 
 func tortilla_punto(t: Tortilla) -> int:
 	return Punto.of(t.t, tortilla_window())
@@ -144,8 +150,9 @@ func pull(piece: MeatPiece, pile_i := -1) -> bool:
 		return false
 	pieces.erase(piece)
 	var level := piece.punto()
-	piles[pile_i].add(piece.meat, piece.portions, piece.phase(), Punto.worth(level), Punto.lean(level))
-	judged.emit(true, level, piece.slot)
+	var gold := level == Punto.VERDE and Punto.is_perfect(piece.cook, piece.window("suave" if piece.phase() == "suave" else "bien_dorada"), perfect)
+	piles[pile_i].add(piece.meat, piece.portions, piece.phase(), Punto.worth(level), Punto.lean(level), float(gold))
+	judged.emit(true, Punto.PERFECTO if gold else level, piece.slot)
 	sound.emit("sizzle_pull")
 	return true
 
@@ -211,6 +218,7 @@ func serve_pile(pile_i: int, taco: Taco = null) -> bool:
 	taco.suadero_ratio = pile.suadero_ratio()
 	taco.meat_green = pile.green
 	taco.meat_lean = pile.lean
+	taco.meat_gold = pile.gold
 	taco.age = 45.0 if pile.is_cold() else 0.0
 	pile.take_one()
 	return true
@@ -221,7 +229,7 @@ func merge_piles(from: int, to: int) -> bool:
 	var b := piles[to]
 	if from == to or a.is_empty() or b.is_empty() or a.is_mixed() or not b.accepts(a.kind()):
 		return false
-	b.add(a.kind(), a.left, a.state, a.green, a.lean)
+	b.add(a.kind(), a.left, a.state, a.green, a.lean, a.gold)
 	a.clear()
 	return true
 
@@ -297,7 +305,8 @@ func plate_tortilla(i: int) -> bool:
 	taco.tortilla = "con_copia" if t.copia else "sencilla"
 	taco.tortilla_punto = tortilla_punto(t)
 	pl.tacos.append(taco)
-	judged.emit(false, taco.tortilla_punto, i)
+	taco.tortilla_gold = Punto.is_perfect(t.t, tortilla_window(), perfect)
+	judged.emit(false, Punto.PERFECTO if taco.tortilla_gold else taco.tortilla_punto, i)
 	return true
 
 func add_topping(plate_i: int, taco_i: int, topping: String) -> bool:

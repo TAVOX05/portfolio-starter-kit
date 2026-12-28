@@ -1,7 +1,7 @@
 class_name PuntoRings
 extends Control
 ## Los aros de punto de todo lo que está en la lumbre: carne y tortillas. Amarillo, medio crudo;
-## verde, en su punto; rojo, se está pasando. Si llega al final ya se echó a perder.
+## verde, en su punto (y desde la tercera etapa, una franja clara: perfecto); rojo, se está pasando. Si llega al final ya se echó a perder.
 
 const MEAT_R := 62.0
 const TORTILLA_R := 37.0
@@ -21,6 +21,7 @@ func _init() -> void:
 	material = m
 
 var _busy := true
+var _size := 0.0                 ## la franja del punto perfecto de esta etapa
 
 func _process(_dt: float) -> void:
 	var was := _busy
@@ -32,6 +33,9 @@ func _draw() -> void:
 	if shift == null or view == null:
 		return
 	var k := shift.kitchen
+	if _size != k.perfect:
+		_size = k.perfect
+		(material as ShaderMaterial).set_shader_parameter("perfecto", _size)
 	var goal := TacoQueue.tripa_goal(shift) if k.pieces.any(func(p: MeatPiece) -> bool: return p.meat == "tripa") else ""
 	for i in k.comal.size():
 		_ring(view.screen(Layout.comal_slot(i)), TORTILLA_R, k.tortilla_window(), k.comal[i].t)

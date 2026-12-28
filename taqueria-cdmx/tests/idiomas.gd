@@ -2,7 +2,7 @@ extends "res://tests/touch.gd"
 ## Los cinco idiomas: que no falte ni una frase, que cada letra tenga con qué dibujarse, y que al empezar
 ## de cero —recién instalado o por Opciones— se escoja idioma con toques, se quede y cambie todo.
 ##   godot --headless --fixed-fps 60 --path . -s tests/idiomas.gd
-const TEXTS := {"archetypes": ["saludo"], "atuendos": ["nombre", "desc"], "calendario": ["titulo"], "events": ["titulo", "texto", "exito", "falla"], "insumos": ["nombre"], "levels": ["titulo"], "meats": ["nombre"], "upgrades": ["nombre", "desc"]}
+const TEXTS := {"etapas": ["nombre", "reto"], "archetypes": ["saludo"], "atuendos": ["nombre", "desc"], "calendario": ["titulo"], "events": ["titulo", "texto", "exito", "falla"], "insumos": ["nombre"], "levels": ["titulo"], "meats": ["nombre"], "upgrades": ["nombre", "desc"]}
 ## Lo que no lee el jugador: identificadores, formatos sueltos, y la forma de pedir en español.
 const NOT_TEXT := ["ORD_%s_%02d", "PRACTICA_%d", "JSON inválido: %s", "x%d %s", "Label", "Button", "PanelContainer", "GeometryInstance3D", "Idiomas", "Anillo"]
 const ONLY_SPANISH := ["res://core/habla.gd", "res://core/idioma.gd"]

@@ -6,7 +6,7 @@ high_quality=false -> ETC2 (4 bpp RGB). ASTC 6x6 (3.56 bpp) no existe en su impo
 ETC2 RGB ocupa casi lo mismo y ocupa su lugar en el entorno."""
 import glob, re, sys
 HERO = ("carne", "trompo", "tortilla", "madera", "salsa")
-CHICAS = ("pared_orm", "pared_normal", "lona_orm", "lona_normal", "lamina_orm", "lamina_normal", "coche_emision")      # solo se ven de lejos o a oscuras: a la mitad
+CHICAS = ("pared_orm", "pared_normal", "lona_orm", "lona_normal", "lamina_orm", "lamina_normal", "coche_emision", "asfalto_orm", "asfalto_normal", "banqueta_orm", "banqueta_normal")      # solo se ven de lejos o a oscuras: a la mitad
 changed = 0
 for f in glob.glob("assets/textures/*.import"):
     s = open(f).read(); name = f.split("/")[-1]

@@ -13,6 +13,7 @@ var left := 0              ## raciones que quedan por servir
 var state := ""
 var green := 1.0           ## qué parte se sacó en verde; -1 = al vapor, que no lleva punto
 var lean := 0.0            ## de qué lado falló lo demás (Punto.lean)
+var gold := 0.0            ## y cuánto cayó en la franja perfecta
 var hits := 0
 var good_hits := 0
 var last_hit := -10.0
@@ -36,7 +37,7 @@ func accepts(meat: String) -> bool:
 		return true
 	return meat in ["suadero", "longaniza"] and (portions.has("suadero") or portions.has("longaniza"))
 
-func add(meat: String, n: int, p_state: String, p_green := 1.0, p_lean := 0.0) -> void:
+func add(meat: String, n: int, p_state: String, p_green := 1.0, p_lean := 0.0, p_gold := 0.0) -> void:
 	if is_empty():
 		clear()
 	# Un pedazo malo echa a perder el montón entero; suave con dorada queda «a medias».
@@ -50,6 +51,7 @@ func add(meat: String, n: int, p_state: String, p_green := 1.0, p_lean := 0.0) -
 	portions[meat] = int(portions.get(meat, 0)) + n
 	green = p_green if left == 0 else (green * left + p_green * n) / (left + n)
 	lean = p_lean if left == 0 else (lean * left + p_lean * n) / (left + n)
+	gold = p_gold if left == 0 else (gold * left + p_gold * n) / (left + n)
 	left += n
 	_served = false
 	hits = 0
@@ -117,6 +119,7 @@ func clear() -> void:
 	state = ""
 	green = 1.0
 	lean = 0.0
+	gold = 0.0
 	hits = 0
 	good_hits = 0
 	age = 0.0

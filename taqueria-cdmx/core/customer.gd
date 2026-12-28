@@ -23,6 +23,7 @@ var drinks := 0
 var tip_mult := 1.0
 var judged := 0            ## tacos calificados por su punto
 var green := 0.0           ## y cuántos iban en verde
+var gold := 0.0            ## y cuántos en la franja perfecta
 var lean := 0.0            ## de qué lado fallaron los demás: medio crudos o pasados
 var flawless := true
 var rain := false
@@ -40,6 +41,10 @@ func _init(p_arch: String, p_order: Order, p_seat: int, patience_mult: float) ->
 ## Qué tan en su punto le llegó todo, de 0 a 1.
 func point() -> float:
 	return green / judged if judged > 0 else 1.0
+
+## Qué tanto le llegó perfecto, de 0 a 1.
+func perfect() -> float:
+	return gold / judged if judged > 0 else 0.0
 
 ## Qué tan legible está el pedido: 1 completo, 0 ya se te fue de la cabeza.
 func memory_alpha() -> float:

@@ -8,7 +8,7 @@ const SAY_TOP := 76.0      ## de aquí para abajo, a la derecha, habla el compad
 const EDGE := 100.0        ## nada que se toque queda en la mera orilla
 
 ## Lo que se lee al sacar algo de la lumbre, por color (Punto).
-const POINT_NOTE := ["Cruda", "Medio cruda", "¡En su punto!", "Ya se pasaba", "Se pasó"]
+const POINT_NOTE := ["Cruda", "Medio cruda", "¡En su punto!", "Ya se pasaba", "Se pasó", "¡Perfecto!"]
 
 signal skip_practice
 signal pause_pressed
@@ -283,7 +283,9 @@ func _on_landed(amount: int) -> void:
 ## La propina cae un poquito a un lado: es donde se nota el combo.
 func _on_tipped(c: Customer, amount: int, tags: Array) -> void:
 	var tag := "¡de volada!" if "volada" in tags else ("¡le encantó!" if "vip" in tags else "")
-	if "punto" in tags:
+	if "perfecto" in tags:
+		tag = "¡perfecto!"
+	elif "punto" in tags:
 		tag = "¡de diez!" if "volada" in tags or "vip" in tags else "¡en su punto!"
 	elif "crudo" in tags or "pasado" in tags:
 		tag = "medio crudo" if "crudo" in tags else "ya pasado"
@@ -309,7 +311,10 @@ func _on_charged(amount: float, why: String) -> void:
 ## Con qué color salió de la lumbre: se dice ahí mismo, y se oye.
 func _on_judged(meat: bool, level: int, slot: int) -> void:
 	juice.note(view.screen(Layout.pot_slot(slot) if meat else Layout.comal_slot(slot)) + Vector2(0, -46), POINT_NOTE[level], Ui.PUNTO[level])
-	if level == Punto.VERDE:
+	if level == Punto.PERFECTO:
+		Sfx.play("combo", -9.0, 2.0)
+		Ajustes.buzz(30)
+	elif level == Punto.VERDE:
 		Sfx.play("combo", -13.0, 1.5)
 		Ajustes.buzz(16)
 	else:

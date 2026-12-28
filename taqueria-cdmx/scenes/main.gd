@@ -26,6 +26,7 @@ var saver: Ahorro
 var cinema: Cinema
 var estreno := Estreno.new()
 var languages := LanguageScreen.new()
+var ending := Ending.new()
 var _visit: Control              ## «Ver mi puesto»: un toque regresa a la tienda
 var _backdrop: Shift             ## el puesto lleno que se ve detrás del inicio
 var _stage := Warm.CREW          ## en qué va lo que pasa detrás de la cortina
@@ -63,10 +64,13 @@ func _ready() -> void:
 	estreno.done.connect(func() -> void: _save_game(); shop.resume())
 	_build_visit()
 	hud.pause_pressed.connect(_set_paused.bind(true))
-	shop.opened.connect(func(day: int) -> void: _save_game(); _start_shift(day))
+	shop.opened.connect(func(day: int) -> void: _save_game(); _start_shift(day))      # un día con candado no llega hasta aquí
 	hud.skip_practice.connect(_end_practice.bind(true))
 	result.shop.connect(_open_shop)
 	result.again.connect(func() -> void: _start_shift(int(shift.level["dia"])))
+	result.finale.connect(_show_ending)
+	$Capa.add_child(ending)
+	ending.done.connect(func() -> void: _open_shop())
 	$Capa.add_child(languages)
 	$Capa.move_child(languages, curtain.get_index())
 	languages.chosen.connect(func() -> void: _open_title(languages.logo_rect()))
@@ -235,6 +239,9 @@ func _play() -> void:
 		_open_shop()
 
 func _open_shop(gift := 0) -> void:
+	if career.has_won() and "final_visto" not in career.learned:      # aunque haya cerrado el juego antes de verlo
+		_show_ending()
+		return
 	_close_title()
 	_back_to_counter()
 	Sfx.music(-13.0)
@@ -259,9 +266,7 @@ func _unveil(id: String) -> void:
 ## Una vuelta por tu puesto, con tu taquero y tu gente.
 func _tour() -> void:
 	shop.visible = false
-	var s := Shift.new(career, Db.level(career.day), randi())
-	view.bind(s)
-	Showcase.fill(s)
+	_full_house()
 	view.seat_all()
 	view.show_crew(true)
 	cinema.start(6)
@@ -286,6 +291,11 @@ func _end_visit() -> void:
 func _start_shift(day: int) -> void:
 	_run(Shift.new(career, Db.level(day), randi()))
 	var kind := Db.kind_name(shift.level)
+	var n := Db.stage_of(day)
+	if n > 0 and "etapa_%d" % n not in career.learned:      # etapa nueva: cómo se llama y qué reto trae
+		career.learn("etapa_%d" % n)
+		hud.juice.shout(Idioma.t(Db.stages[n]["nombre"]), Idioma.t(Db.stages[n]["reto"]), Ui.ROSA, 104, 4.2)
+		return
 	if career.is_new():
 		hud.juice.shout("¡Ahora sí, de verdad!", Idioma.t("Día 1  ·  gana %s y te llevas tu primera estrella") % Ui.money(shift.goal(1)), Ui.FOSFO, 110, 2.2)
 		career.learn("punto")
@@ -360,6 +370,25 @@ func _close_shift() -> void:
 	cinema.beside(PuestoView.CREW)
 	result.show_report(report, career)
 
+## Se acabó el camino: tu puesto completo, con tu gente, y a seguir vendiendo si quieres.
+func _show_ending() -> void:
+	_close_title()
+	career.learn("final_visto")
+	_save_game()
+	_full_house()
+	view.seat_all()
+	view.show_crew(true)
+	cinema.start(0)
+	ending.open(career)
+	Sfx.music(-6.0)
+	Sfx.party(true)
+
+func _full_house() -> Shift:
+	var s := Shift.new(career, Db.level(career.day), randi())
+	view.bind(s)
+	Showcase.fill(s)
+	return s
+
 func _reset_career() -> void:
 	career = Career.new()             # de cero es de cero: también vuelve el tutorial
 	_share_songs()
@@ -384,6 +413,8 @@ func _notification(what: int) -> void:
 				_set_paused(false)
 			elif estreno.visible:
 				estreno.finish()
+			elif ending.visible:
+				ending.finish()
 			elif _visit.visible:
 				_end_visit()
 			elif shop.visible:

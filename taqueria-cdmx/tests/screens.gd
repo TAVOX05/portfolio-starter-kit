@@ -1,6 +1,6 @@
 extends SceneTree
 ## Captura las pantallas del juego con estado preparado.
-##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,opciones,nivel_minimo..nivel_ultra,toma0..toma5,pausa,tutorial,tutorial2,dia,turno,cobro,combo,fiesta,evento,gas,corte,corte2,corte0,mejoras,equipo,equipo2,rolas,rolas2,ropa,ropa2,banda,estreno_cartulina_1,visita,visita1,regreso,letrero]
+##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,opciones,nivel_minimo..nivel_ultra,toma0..toma5,pausa,tutorial,tutorial2,dia,turno,cobro,combo,fiesta,evento,gas,corte,corte2,corte0,mejoras,equipo,equipo2,rolas,rolas2,ropa,ropa2,banda,estreno_cartulina_1,visita,visita1,regreso,letrero,camino,camino2,candado,candado2,candado3,perfecto,etapa,final,final2,corte_candado,corte_final]
 ## IDIOMA=en (nah, ja, zh) las saca en ese idioma. Con SOLO_UI=1 no dibuja el puesto: sale en segundos y alcanza para la tienda y los menús.
 var main: Node
 var _flat := OS.has_environment("SOLO_UI")
@@ -55,6 +55,7 @@ func _process(_dt: float) -> bool:
 
 func _clear() -> void:
 	main.estreno.visible = false
+	main.ending.visible = false
 	main._visit.visible = false
 	main.options.visible = false
 	main.languages.visible = false
@@ -95,6 +96,37 @@ func _stage(id: String) -> void:
 			main.shop._say_song("fuego_en_el_asfalto")
 		if id == "equipo2":              # a medio camino: flechas de los dos lados
 			main.shop._at = 700
+		return
+	if id.begins_with("camino") or id.begins_with("candado"):      # el camino, y el día cerrado: falta dinero, faltan estrellas o ya le alcanza
+		_clear()
+		main.hud.visible = false
+		main.result.visible = false
+		main.career = Career.new()
+		main.career.day = 13 if id.begins_with("camino") else 7
+		main.career.free_until = 1
+		main.career.stars.assign([3, 3, 2, 2, 1, 1, 2, 1, 1, 2, 1, 1] if id.begins_with("camino") else ([1, 1, 1, 2, 1, 1] if id == "candado2" else [2, 2, 1, 2, 1, 1]))
+		main.career.best.assign(main.career.stars.map(func(n: int) -> int: return n * 300))
+		main.career.upgrades.assign(["hielera", "machete_carbono", "cartulina"] + (["trompo", "tercer_plato"] if id.begins_with("camino") else (["trompo"] if id == "candado2" else [])))
+		main.career.money = 980.0 if id == "candado3" else 420.0
+		main.shop.tab = "camino"
+		main.shop.open(main.career)
+		if id == "camino2":
+			main.shop._focus = "etapa_10"
+			main.shop._show_places.call_deferred()
+		return
+	if id.begins_with("final"):
+		_clear()
+		main.hud.visible = false
+		main.result.visible = false
+		main.career = Career.new()
+		main.career.day = 61
+		main.career.upgrades = Showcase.everything()
+		main.career.stars.assign(range(60).map(func(i: int) -> int: return 1 + i * 7 % 3))
+		main.career.best_combo = 5
+		main.career.fame = 88.0
+		main._show_ending()
+		main.ending._t = 4.0 if id == "final" else 10.0
+		main.cinema.set_process(false)
 		return
 	if id.begins_with("ropa"):           # ropa: probándose un mandil · ropa2: sombreros, ya bien vestido
 		_clear()
@@ -264,6 +296,21 @@ func _stage(id: String) -> void:
 			for t: Array in [[true, Punto.VERDE, 1], [false, Punto.AMARILLO, 1], [true, Punto.ROJO, 0]]:
 				s.kitchen.judged.emit(t[0], t[1], t[2])
 			_advance(j, 0.35)
+		"perfecto":                            # la franja, con una tortilla justo ahí y un letrero de perfecto
+			j.clear()
+			s.kitchen.perfect = 0.38
+			var w := s.kitchen.tortilla_window()
+			for i in s.kitchen.comal.size():
+				s.kitchen.comal[i].t = lerpf(w.x, w.y, [0.49, 0.3, 0.6, 0.1, 0.85, 0.49][i])
+			for i in s.kitchen.pieces.size():
+				var m := s.kitchen.pieces[i].window()
+				s.kitchen.pieces[i].cook = lerpf(m.x, m.y, [0.49, 0.25, 0.65, 0.9, 0.49][i % 5])
+			s.kitchen.judged.emit(true, Punto.PERFECTO, 1)
+			_advance(j, 0.35)
+		"etapa":
+			j.clear()
+			j.shout(Db.stages[2]["nombre"], Db.stages[2]["reto"], Ui.ROSA, 104, 4.2)
+			_advance(j, 0.6)
 		"fama":
 			j.clear()
 			s.fame_changed.emit(1.4, 1)
@@ -330,7 +377,7 @@ func _stage(id: String) -> void:
 		"destapada":
 			s.kitchen.vaporera.open = true
 			main.view._lid(s.kitchen, 1.0)
-		"corte", "corte2", "corte0", "cuentas":
+		"corte", "corte2", "corte0", "cuentas", "corte_candado", "corte_final":
 			s.served = 47
 			s.parties = 2
 			s.best_combo = 4
@@ -347,8 +394,21 @@ func _stage(id: String) -> void:
 				main.career.closet.assign(Db.outfits.keys())
 				main.career.worn = {"mandil": "mandil_paisa", "camisa": "camisa_cuadros", "pantalon": "pantalon_vestir", "cabeza": "cabeza_palma"}
 				main.view.furnish(main.career)
+			if id == "corte_candado":
+				main.career.day = 6
+				main.career.free_until = 1
+				main.career.stars.assign([1, 1, 1, 1, 1])
+				main.career.best.assign([300, 300, 300, 300, 300])
+				main.career.upgrades.assign(["trompo"])
+				s.level["dia"] = 6
+			if id == "corte_final":
+				main.career.day = 60
+				main.career.upgrades = Showcase.everything()
+				main.career.stars.assign(range(59).map(func(_i: int) -> int: return 2))
+				main.career.best.assign(range(59).map(func(_i: int) -> int: return 900))
+				s.level["dia"] = 60
 			main._close_shift()
-			main.result._t = {"corte": 1.0, "corte2": 3.6, "corte0": 3.6, "cuentas": 3.6}[id]
+			main.result._t = {"corte": 1.0, "corte_candado": 3.6, "corte_final": 3.6, "corte2": 3.6, "corte0": 3.6, "cuentas": 3.6}[id]
 			if id == "cuentas":
 				main.result._toggle_books()
 			for i in 20:

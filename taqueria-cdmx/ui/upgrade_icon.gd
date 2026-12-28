@@ -7,11 +7,13 @@ const INK := Color("14120f")
 const BIG := 1.5
 
 var id := ""
+var zoom := BIG
 var tint := Color("ff5fa2")          ## el centro del disco, para distinguir las canciones
 
-func _init(p_id: String) -> void:
+func _init(p_id: String, p_zoom := BIG) -> void:
 	id = p_id
-	custom_minimum_size = Vector2(150, 118) * BIG
+	zoom = p_zoom
+	custom_minimum_size = Vector2(150, 118) * zoom
 	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -43,7 +45,7 @@ func _word(s: String, at: Vector2, px: int, c := INK) -> void:
 	draw_string(Cartulina.MARKER, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
 
 func _draw() -> void:
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * BIG)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * zoom)
 	if id.begins_with("ropa/"):
 		draw_set_transform(Vector2.ZERO)
 		var r := Rect2(Vector2.ZERO, Vector2(150, 118) * BIG)

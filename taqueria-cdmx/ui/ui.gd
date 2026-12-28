@@ -11,7 +11,7 @@ const PAPEL := Color("f3ecdc")
 const NOCHE := Color(0.055, 0.052, 0.058, 0.93)
 const VERDE := Color("7ddc6a")
 const ROJO := Color("ff5a45")
-const PUNTO := [Color("ebe0cc"), Color("ffd21f"), Color("3ddd54"), Color("ff3d2e"), Color("8a8078")]     ## los colores de Punto: cruda, amarillo, verde, rojo, echada a perder
+const PUNTO := [Color("ebe0cc"), Color("ffd21f"), Color("3ddd54"), Color("ff3d2e"), Color("8a8078"), Color("f7ffdb")]     ## los colores de Punto: cruda, amarillo, verde, rojo, echada a perder, perfecta
 
 static var title_font: Font = load("res://assets/fonts/PassionOne-Bold.woff2")
 static var text_font: Font = load("res://assets/fonts/BarlowCondensed-SemiBold.woff2")
