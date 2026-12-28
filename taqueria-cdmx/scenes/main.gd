@@ -264,7 +264,7 @@ func _tour() -> void:
 	Showcase.fill(s)
 	view.seat_all()
 	view.show_crew(true)
-	cinema.start(5)
+	cinema.start(6)
 	_visit.visible = true
 
 func _build_visit() -> void:

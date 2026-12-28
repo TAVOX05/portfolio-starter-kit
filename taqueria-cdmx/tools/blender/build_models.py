@@ -454,21 +454,7 @@ def build_calle():
         y = 3.3 + .05 * (i % 3); z = 5.2 + .13 * i; sag = .5 + .14 * (i % 4)
         po.append(tube("c", [(-16 + 32 * t, y, z - sag * 4 * ((t * 2.0) % 1) * (1 - (t * 2.0) % 1)) for t in [k / 48 for k in range(49)]], .011, "M_cable", 5))
     join(po, "PosteCables")
-    # Vochito no: taxi actual, sedán genérico blanco y rosa visto de costado
-    bm = bmesh.new(); prof = [(-2.05, .32), (-2.1, .55), (-2.0, .78), (-1.25, .90), (-.72, 1.33), (-.2, 1.44), (.55, 1.42), (1.22, 1.0), (1.95, .88), (2.12, .70), (2.1, .34)]
-    rows = []
-    for k, (yy, s) in enumerate(((-.84, .93), (-.80, 1.0), (.80, 1.0), (.84, .93))): rows.append([bm.verts.new((x * (1 if s == 1 else .985), yy * (1 if z < .95 else .82), .32 + (z - .32) * (1 if s == 1 else .985))) for x, z in prof])
-    for A, B in zip(rows, rows[1:]):
-        for i in range(len(prof)): j = (i + 1) % len(prof); bm.faces.new((A[i], A[j], B[j], B[i]))
-    bm.faces.new(list(reversed(rows[0]))); bm.faces.new(rows[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=.05, segments=3, affect='EDGES'); car = obj("ch", bm, "M_taxi", uv=1.0)
-    ps = [car]
-    for x in (-1.3, 1.32):
-        for y in (-.80, .80):
-            w = lathe("r", [(.10, -.10), (.24, -.11), (.315, -.09), (.325, 0), (.315, .09), (.24, .11), (.10, .10)], "M_llanta", 32, .5); w.rotation_euler = (math.pi / 2, 0, 0); w.location = (x, y, .325); ps.append(w)
-    for x0, x1 in ((-.70, .02), (.10, .82)): ps.append(box("vd", (x1 - x0, 1.40, .30), "M_vidrio", ((x0 + x1) / 2, 0, 1.16), .03, 1))
-    ps += [box("fl", (.05, 1.25, .11), "M_faro_rojo", (2.10, 0, .74), .02, 1), box("fd", (.05, 1.30, .11), "M_faro", (-2.07, 0, .70), .02, 1), box("co", (.22, .55, .12), "M_faro", (-.05, 0, 1.50), .03, 1)]
-    bpy.context.view_layer.update(); join(ps, "Taxi")
+    # El coche de enfrente va aparte: tools/blender/build_coche.py
     # Lona del puesto y estructura
     bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=60, y_segments=30, size=1)
     for v in bm.verts:

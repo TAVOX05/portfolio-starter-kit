@@ -145,7 +145,7 @@ Todo se juega con toques. Cada toque sabe a qué plato va: usa los pedidos pendi
 
 Son dos escenas que se ven como una: `scenes/boot.tscn` pesa casi nada, sale enseguida y lee el juego en otro hilo; `scenes/main.tscn` sigue con la misma pantalla mientras compila los shaders. Comparten reloj (`Rotulo.clock`) y avance (`LoadingScreen.shown`). `tests/boot.gd` revisa que la barra nunca retroceda y que el rótulo aterrice exacto.
 
-**Inicio y pausa.** El juego abre como una película de la taquería: seis tomas lentas que se van turnando (la calle con la clientela de espaldas, el taquero picando, las caras del otro lado de la barra, el trompo, la choricera y la esquina). Están en `view/cinema.gd` y son el puesto de verdad, no un video. Encima va el rótulo pintado, una cartulina de estrella que dice «¡Pásele!» y abre el puesto, y otras colgadas con pinzas de un cable: «Aprende a taquear», «Opciones» y «Ya me voy». La música es un disco que gira: al tocar el nombre de la canción se apaga y «Otra rola» cambia. El botón de pausa está abajo a la izquierda; detiene todo y permite abrir Opciones o volver al inicio. El turno a medias no cuenta.
+**Inicio y pausa.** El juego abre como una película de la taquería: siete tomas lentas que se van turnando (la calle con la clientela de espaldas, el coche tuneado con el puesto al fondo, el taquero picando, las caras del otro lado de la barra, el trompo, la choricera y la esquina). Están en `view/cinema.gd` y son el puesto de verdad, no un video. Encima va el rótulo pintado, una cartulina de estrella que dice «¡Pásele!» y abre el puesto, y otras colgadas con pinzas de un cable: «Aprende a taquear», «Opciones» y «Ya me voy». La música es un disco que gira: al tocar el nombre de la canción se apaga y «Otra rola» cambia. El botón de pausa está abajo a la izquierda; detiene todo y permite abrir Opciones o volver al inicio. El turno a medias no cuenta.
 
 **Opciones.** Se abre desde el inicio y desde la pausa (`ui/options_screen.gd`). Gráficos, cuadros por segundo, música y sonidos (no, bajo o normal), vibración, puntos de ayuda y, solo desde el inicio, repetir el tutorial y empezar de cero, con doble toque. Se guarda aparte de la partida, en `user://ajustes.cfg` (`autoload/ajustes.gd`), así que empezar de cero no lo borra.
 
@@ -505,21 +505,23 @@ Curva de rugosidad: 0.22 en la manteca, 0.35 al dorar, 0.85 en carbón.
 - Una sonda de reflejos que se captura una vez. El renderer Mobile no tiene SSR: los charcos usan esa sonda más rugosidad.
 - La cámara es la del taquero. Encuadra manos y torso; las caras casi no se ven detrás de los pedidos. En las tomas del inicio sí salen, con desenfoque y luz cálida.
 - **Gente.** Un taquero, cinco clientes y una pareja de policías con esqueleto, ropa y animación: esperan recargados en la barra, comen con el taco en la mano y el taquero pica en el tronco. Los clientes llegan caminando por la banqueta (el pie de apoyo no patina), saludan, miran a la calle, se desesperan si te tardas, sacan el billete y, según cómo les fue, se despiden o reniegan antes de voltearse e irse y ceden el paso. `tools/blender/build_people.py` los arma y `view/person.gd` los anima.
+- **Caras** (`tools/blender/caras.py`). Cada quien tiene sus facciones, su tono y su gesto de reposo: el godín trae lentes, el taxista y el policía bigote, la vecina y la antrera aretes y labios pintados, el antrero barba de unos días. La cara ocupa la mitad del lienzo de piel, el doble que antes, sin gastar más memoria. Encima de la foto se pinta según la forma de cada cabeza: sombra de cuencas, nariz y labios, chapas, barba, cejas, lunares y la orilla del pelo. Se mueven con cuatro gestos (`parpadea`, `feliz`, `molesto` y `abre`): saludan y se van sonriendo, fruncen la cara si te tardas y mastican. `tests/people.gd` los revisa uno por uno.
+- **Coche de enfrente** (`tools/blender/build_coche.py`). Un sedán noventero de los que hay en cada cuadra (medidas reales: 4.21 x 1.66 m, 2.43 entre ejes), medio tuneado: bajado, rines de cinco rayos dobles, cofre negro con toma de aire, alerón, faros con aro de luz, vinil, escape de bote, neón morado y «El Consentido» en el parabrisas. Sin marca ni escudo. Todo va en un material de 2048 x 1024; con el resplandor del neón son dos dibujos, tres menos que el sedán anterior. Lo alumbran dos faroles que no tocan el puesto.
 
 ### Presupuesto
 
 | Concepto | Límite | Medido |
 |---|---|---|
-| Draw calls por cuadro | 120 | **110** en la toma más cargada, 113 en el turno, 118 con la banda encima, 119 con gente llegando y yéndose, 114 al fin del día |
-| Triángulos por cuadro, con pasadas de sombra | 300 000 | **268 755** en la toma más cargada, 254 526 con la banda, 255 469 al fin del día |
-| Memoria de texturas | 120 MB | **120 MB** al fin del día, 117 MB en el turno |
+| Draw calls por cuadro | 120 | **107** en la toma más cargada, 111 en el turno, 116 con la banda encima, 117 con gente llegando y yéndose, 111 al fin del día |
+| Triángulos por cuadro, con pasadas de sombra | 300 000 | **290 273** en la toma más cargada, 281 535 con gente llegando y yéndose, 286 551 al fin del día |
+| Memoria de texturas | 120 MB | **114 MB** al fin del día, 110 MB en el turno |
 | Memoria de video total | 200 MB | **124.3 MB** (medido en la 0.5) |
 | Cuadros por segundo | 60 | **Sin medir en teléfono** |
 
 Medido en Godot 4.7.2 con el renderer Mobile a 1600x720, con todo comprado, la ropa más cara y cuatro clientes, sobre un Vulkan por software. `tests/budget.gd` mide el turno y cada toma del inicio y falla si alguna se pasa. Los draw calls son de la escena 3D con sombras; el probador de ropa es otro visor chico, aparte de esta cuenta; la interfaz 2D suma unos 29 en el inicio y hasta 126 en el turno; en la Fiesta, con papel picado y focos, llega a unos 280. Conteos y memoria son válidos ahí; los FPS no, y hay que medirlos en un Snapdragon.
 
 - **Instanciado:** carne, cebolla, cilantro, tortillas, piña y limón son `MultiMesh`: cada tipo cuesta un solo draw call aunque haya mil pedazos.
-- **LOD:** los genera el importador de Godot; la gente usa `lod_bias` 0.35 y solo la ropa echa sombra. Los trastes chicos de la mesa no se dibujan desde la calle.
+- **LOD:** los genera el importador de Godot; la gente usa `lod_bias` 0.35 (la cara y el pelo, 0.55) y solo la ropa echa sombra. Los trastes chicos de la mesa no se dibujan desde la calle.
 - **Texturas:** ASTC 4x4 (8 bpp) en lo que se ve de cerca: carne, trompo, tortilla, madera y salsa. ETC2 en el entorno. **Godot no exporta ASTC 6x6**, solo 4x4 y 8x8; ETC2 RGB (4 bpp) queda casi igual de ligero que 6x6 (3.56 bpp).
 - **Niveles de gráficos** (`scenes/calidad.gd`). Lo medido arriba es «Máximo». El juego lee el nombre del chip de gráficos y la memoria para recomendar uno; nada de eso sale del teléfono.
 
@@ -608,8 +610,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=24
-version/name="0.15.3"
+version/code=25
+version/name="0.16.0"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="Tacos el Paisa"
 package/signed=true
@@ -894,6 +896,8 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 | **Dinero sin sentido.** Tacos a $22 que con combo valían $110, y mejoras de cien mil pesos | Precio fijo, insumos a precio de CDMX y corte de caja que cuadra peso por peso en las pruebas |
 | **Punto sin premio.** Sacar la carne al primer segundo de lo verde o al último valía igual, y la tortilla solo avisaba al quemarse | Tres colores para las dos, que mueven la propina y una fama que se guarda |
 | **Dinero sin fin.** La vuelta extra multiplicaba el bote y repetir días daba para comprar todo en una semana | El día se acaba y ya. El equipo va por niveles y lo grande pide estrellas, que solo salen de abrir días |
+| **Todos con la misma cara.** Mismo gesto, ojos rojizos, cejas de enojo y la malla recortada justo en la cabeza | Facciones, tono y arreglo de cada quien, y caras que parpadean, sonríen, se enojan y mastican |
+| **Coche de relleno.** Una caja guinda con letrero de taxi | Sedán noventero medio tuneado, con su propia toma en el inicio |
 | **Mejoras escondidas.** Cabían cinco tarjetas exactas y nada decía que había más a la derecha | La siguiente se asoma, y una flecha dice cuántas faltan |
 | **Compras que no se veían.** La cartulina era un cartoncito oscuro en una orilla y el tanque quedaba atrás del mostrador | Cada nivel es una pieza que se reconoce, la cámara te la enseña al comprarla y una prueba cuenta cuánto cambia la pantalla |
 | **Música repetida.** Siempre abría la misma canción y las demás casi no salían | Baraja: suenan todas antes de repetir |

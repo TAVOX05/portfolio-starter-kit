@@ -7,7 +7,7 @@ import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True; import atuendos
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True; import atuendos, caras
 A = sys.argv[sys.argv.index("--") + 1:]; D = A[0]; ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 MOD, TEX = f"{ROOT}/assets/models", f"{ROOT}/assets/textures/gente"; FPS = 30
 STEP, CYCLE = .29, 28 / 30        # medio paso (m) y ciclo (s): view/person.gd usa la misma velocidad, 2·STEP / (0.6·CYCLE)
@@ -27,11 +27,10 @@ WHO = {
 }
 COPS = ("poli", "oficial"); FONT = "PassionOne-Bold.woff2"
 
-FACE = {"mouth-corner-puller": .55, "eyebrows-left-inner-up": .55, "eyebrows-right-inner-up": .55, "eyebrows-left-up": .25, "eyebrows-right-up": .25}
 def B(v): v = np.asarray(v); return np.stack([v[..., 0], -v[..., 2], v[..., 1]], -1) * .1      # MakeHuman (dm, Y arriba) -> Blender (m, Z arriba)
 
 # ------------------------------------------------------------------ cuerpo
-def shape(p):
+def shape(who, p):
     v = BASE["coord"].astype(float).copy()
     def add(name, w):
         if w > 1e-4 and f"targets/{name}.index" in TG.files: v[TG[f"targets/{name}.index"]] += TG[f"targets/{name}.vector"] * .001 * w
@@ -44,10 +43,14 @@ def shape(p):
             for w, ww in wei.items():
                 add(f"macrodetails/universal-{p['sex']}-{a}-{m}-{w}", wa * wm * ww)
                 add(f"macrodetails/height/{p['sex']}-{a}-{m}-{w}-{'max' if p['hei'] > 0 else 'min'}height", wa * wm * ww * abs(p["hei"]))
-    # Gesto de estar a gusto: sin esto la cara neutra parece enojada
+    caras.facciones(who, add); return v + gesture(p, caras.REPOSO[who])
+
+def gesture(p, units):
+    """Lo que mueve un gesto a cada vértice, según la mezcla de la persona."""
+    d = np.zeros((len(BASE["coord"]), 3))
     for r, wr in zip(("caucasian", "asian", "african"), p["mix"]):
-        for u, w in p.get("face", FACE).items(): add(f"expression/units/{r}/{u}", w * wr)
-    return v
+        for u, w in units.items(): n = f"targets/expression/units/{r}/{u}"; d[TG[n + ".index"]] += TG[n + ".vector"] * .001 * w * wr
+    return d
 
 def mhclo(path, v):
     """Ajusta una prenda al cuerpo: cada vértice cuelga de tres del cuerpo."""
@@ -108,26 +111,47 @@ def polys(z):
 
 # ------------------------------------------------------------------ atlas de piel: cabeza grande, manos y brazos chicos, ojo y zapato
 S = 2048; N = 1024
-RECTS = {"cabeza": ((1290, 340, 2048, 1760), (0, 0, 540, 1012)), "brazos": ((0, 0, 1560, 760), (548, 0, 1020, 278)), "piernas": ((180, 980, 1290, 1780), (548, 286, 1020, 626)), "manos": ((700, 1590, 1560, 2048), (548, 634, 1020, 885))}
-EYE, SHOE, SHOE2 = (548, 892, 676, 1020), (684, 892, 812, 1020), (820, 892, 948, 1020)
-def remap(u, arm):
+FACE = (1552, 796, 1912, 1344)      # la cara dentro del lienzo de MakeHuman: va aparte y al doble de tamaño que el resto
+RECTS = {"cara": (FACE, (0, 0, 500, 760)), "cabeza": ((1290, 340, 2048, 1760), (508, 0, 796, 540)), "brazos": ((0, 0, 1560, 760), (0, 768, 460, 1022)), "piernas": ((180, 980, 1290, 1780), (468, 794, 800, 1022)), "manos": ((700, 1590, 1560, 2048), (508, 546, 960, 786))}
+TEETH, BAG = (940, 208, 1020, 304), (940, 312, 1020, 336)      # dientes y fondo de la boca
+EYE, SHOE, SHOE2 = (804, 0, 1004, 200), (804, 208, 932, 336), (804, 344, 932, 472)
+def chart(u, arm):
+    """A qué pedazo del lienzo va un polígono, y sus pixeles en el de MakeHuman."""
     px = [(x * S, (1 - y) * S) for x, y in u]; cx, cy = np.mean(px, 0)
-    k = "manos" if cy > 1590 and cx > 700 and cx < 1560 else "brazos" if arm and cy < 760 else "cabeza" if cx > 1290 else "brazos" if cy < 760 else "piernas"
+    if cx > 1290 and cy > 1800: return "boca", px
+    if all(FACE[0] + 5 < x < FACE[2] - 5 and FACE[1] + 5 < y < FACE[3] - 5 for x, y in px): return "cara", px
+    return "manos" if cy > 1590 and cx > 700 and cx < 1560 else "brazos" if arm and cy < 760 else "cabeza" if cx > 1290 else "brazos" if cy < 760 else "piernas", px
+def remap(u, arm):
+    k, px = chart(u, arm)
+    if k == "boca": return into(BAG, [(.5, .5)] * len(px))
     (a, b, c, d), (e, f, g, h) = RECTS[k]
     return [((e + (x - a) / (c - a) * (g - e)) / N, 1 - (f + (y - b) / (d - b) * (h - f)) / N) for x, y in px]
+def eye_points(v): return [Vector(B(v[DEF["joints"][DEF["bones"][f"eye.{s}"]["head"]]].mean(0))) for s in "LR"]
 def into(rect, u): return [((rect[0] + (x % 1.0001) * (rect[2] - rect[0])) / N, 1 - (rect[1] + (1 - y % 1.0001) * (rect[3] - rect[1])) / N) for x, y in u]
 
-def paint(who, p):
+def paint_skin(who, p, v, hair, brows, lash):
+    """La piel: la foto de MakeHuman, con la cabeza maquillada sobre su propia forma (caras.py)."""
     a, b = (Image.open(f"{D}/skins/textures/{n}.png").convert("RGB") for n in p["skin"][:2])
     t = np.asarray(Image.blend(a, b, p["skin"][2])).astype(float) * np.array(p["tint"]); t = t + (t.mean(2, keepdims=True) - t) * .22; src = Image.fromarray(t.clip(0, 255).astype("uint8"))
     out = Image.new("RGB", (N, N), tuple(int(x) for x in t[20, 20]))
-    for s, d in RECTS.values(): out.paste(src.crop(s).resize((d[2] - d[0], d[3] - d[1]), Image.LANCZOS), d[:2])
-    out.paste(Image.open(f"{D}/eyes/materials/brown_eye.png").convert("RGB").resize((128, 128), Image.LANCZOS), EYE[:2])
+    bv = B(v); F, U = [], []
+    for f, u, g in zip(BASE["fvert"], BASE["fuvs"], BASE["group"]):
+        if g == 0:
+            q = [BASE["texco"][i] for i in u]; k = chart(q, abs(np.mean([v[int(i)][0] for i in f])) > 1.4)[0]
+            if k in ("cara", "cabeza"): F.append([int(i) for i in f]); U.append(q)
+    used = sorted({i for f in F for i in f}); dg = bpy.context.evaluated_depsgraph_get(); img = Image.open(f"{TEX}/{who}_pelo.png").convert("RGBA"); at = lambda o, thr=110: caras.puntos(o, img, img.size, thr)
+    ao, _ = caras.oclusion(bv, F, BVHTree.FromObject(hair, dg), used); lip = np.zeros(len(bv))
+    for n in ("mouth-upperlip-volume-incr", "mouth-lowerlip-volume-incr"): d = np.linalg.norm(TG[f"targets/mouth/{n}.vector"].astype(float), axis=1); i = TG[f"targets/mouth/{n}.index"]; lip[i] = np.maximum(lip[i], d / d.max())
+    head = caras.pinta_cabeza(who, src.crop(caras.SRC), caras.Lienzo(bv, F, U, np.stack([ao, lip], 1)), eye_points(v), at(lash, 40), lip_point(v, 0), at(hair), at(brows, 90), sum(map(ord, who)))
+    for n, (s, d) in RECTS.items():
+        if n in ("cara", "cabeza"): im = head.crop([int((q - caras.SRC[i % 2]) * caras.K) for i, q in enumerate(s)])
+        else: im = src.crop(s)
+        out.paste(im.resize((d[2] - d[0], d[3] - d[1]), Image.LANCZOS), d[:2])
+    out.paste(caras.pinta_ojo(200), EYE[:2]); out.paste((46, 14, 14), BAG)
+    out.paste(caras.pinta_dientes((TEETH[2] - TEETH[0], TEETH[3] - TEETH[1])), TEETH[:2])
     for shoe, at in ((p["shoe"], SHOE), (DRESS_SHOE if who == "taquero" else None, SHOE2)):
         if shoe: f = [x for x in os.listdir(f"{D}/clothes/{shoe}") if x.endswith("diffuse.png")][0]; out.paste(Image.open(f"{D}/clothes/{shoe}/{f}").convert("RGB").resize((128, 128), Image.LANCZOS), at[:2])
     out.save(f"{TEX}/{who}_piel.png")
-    if who != "taquero": paint_cloth(who, p)
-    paint_hair(who, p)
 DRESS_SHOE = "shoes03"      # el taquero cambia de zapatos con el pantalón
 
 def paint_cloth(who, p):
@@ -153,8 +177,12 @@ def paint_hair(who, p):
     h = Image.new("RGBA", (AW(who), 512), (14, 10, 9, 0)); hd = f"{D}/hair/{p['hair']}/"; f = [x for x in os.listdir(hd) if x.endswith("diffuse.png")][0]
     for im2, box in ((Image.open(hd + f), (0, 0, 512, 512)), (Image.open(f"{D}/eyebrows/eyebrow{p['brow']:03d}/eyebrow{p['brow']:03d}.png"), (512, 0, 768, 256)), (Image.open(f"{D}/eyelashes/eyelashes01/eyelashes01.png"), (512, 256, 768, 512))):
         y = np.asarray(im2.convert("RGBA").resize((box[2] - box[0], box[3] - box[1]), Image.LANCZOS)).astype(float); lum = y[..., :3].mean(2, keepdims=True); grey = .30 if who in ("taxista",) else 0
-        col = lum / max(1, np.percentile(lum[y[..., 3] > 128], 95)) * np.array([64, 48, 40]) * (1 + grey) + grey * 40
+        col = lum / max(1, np.percentile(lum[y[..., 3] > 128], 95)) * np.array([78, 58, 47]) * (1 + grey) + grey * 40
         h.paste(Image.fromarray(np.concatenate([col, y[..., 3:]], 2).clip(0, 255).astype("uint8"), "RGBA"), box[:2])
+    d = ImageDraw.Draw(h); [d.rectangle((512 + 16 * i, 0, 527 + 16 * i, 15), fill=c) for i, c in enumerate(((22, 20, 22, 255), (206, 160, 74, 255), (30, 23, 20, 255)))]      # pasta de lentes, oro y bigote
+    if who in ("taxista", "poli"):          # pelitos del bigote, con la orilla de abajo dispareja
+        rng = np.random.default_rng(7); w, hh = 128, 40; base = np.array((74, 66, 62) if who == "taxista" else (36, 27, 23), float); st = np.repeat(rng.uniform(.55, 1.5, (1, w)), hh, 0) * rng.uniform(.85, 1.15, (hh, w)); a = np.where(np.arange(hh)[:, None] < hh - rng.integers(0, 9, w)[None], 255, 0)
+        h.paste(Image.fromarray(np.dstack([(base * st[..., None]).clip(0, 255), a]).astype("uint8"), "RGBA"), (564, 2))
     if who in COPS: uniform(h)
     h.save(f"{TEX}/{who}_pelo.png")
 def ropa_de(who): return "poli" if who in COPS else who       # el uniforme es el mismo: una sola textura
@@ -178,8 +206,9 @@ def hair_uv(r, u, w=768): return [((r[0] + x * (r[2] - r[0])) / w, 1 - (r[1] + (
 
 # ------------------------------------------------------------------ persona
 def build(who):
-    p = WHO[who]; bpy.ops.wm.read_factory_settings(use_empty=True); paint(who, p)
-    v = shape(p); names, W = bone_weights(); parts = []
+    p = WHO[who]; bpy.ops.wm.read_factory_settings(use_empty=True); paint_hair(who, p)
+    if who != "taquero": paint_cloth(who, p)
+    v = shape(who, p); names, W = bone_weights(); parts = []
     joint = lambda n: B(v[RIG["joints"][n]].mean(0))
     skinp, ropa, pelo = f"M_gente_{who}_piel", f"M_gente_{ropa_de(who)}_ropa", f"M_gente_{who}_pelo"
     dele = set(); floor = 1e9
@@ -196,7 +225,7 @@ def build(who):
         dele_shoe = dele - before; tenis = parts[-1]; tenis.name = "Zapatos_tenis"; low = floor; vestir = wear("clothes", DRESS_SHOE, skinp, lambda u: into(SHOE2, u)); vestir.name = "Zapatos_vestir"; tenis["aparte"] = vestir["aparte"] = True
         vestir.data.transform(Matrix.Translation((0, 0, low - min(q.co.z for q in vestir.data.vertices)))); floor = low
     keep_head = set(dele); hair = wear("hair", p["hair"], pelo, lambda u: hair_uv(HB, u, AW(who))); dele = keep_head
-    wear("eyebrows", f"eyebrow{p['brow']:03d}", pelo, lambda u: hair_uv(BB, u, AW(who))); wear("eyelashes", "eyelashes01", pelo, lambda u: hair_uv(LB, u, AW(who))); wear("eyes", "low-poly", skinp, lambda u: into(EYE, u)); dele = keep_head
+    brows = wear("eyebrows", f"eyebrow{p['brow']:03d}", pelo, lambda u: hair_uv(BB, u, AW(who))); lash = wear("eyelashes", "eyelashes01", pelo, lambda u: hair_uv(LB, u, AW(who))); paint_skin(who, p, v, hair, brows, lash); wear("eyes", "low-poly", skinp, lambda u: into(EYE, u)); dele = keep_head
     # cuerpo sin lo que tapa la ropa
     F, U = [], []; edge = set()
     if who == "taquero":                    # cada camisa enseña distinto: lo que no comparten va en mallas aparte
@@ -208,12 +237,10 @@ def build(who):
         if g == 0 and (n in common if who == "taquero" else not any(int(i) in dele for i in f)): F.append([int(i) for i in f]); U.append(remap([BASE["texco"][i] for i in u], abs(np.mean([v[i][0] for i in f])) > 1.4))
     used = sorted({i for f in F for i in f}); inv = {i: k for k, i in enumerate(used)}; bv = B(v)
     body = mesh("Cuerpo", bv[used], [[inv[i] for i in f] for f in F], U, skinp, W[used], names); parts.append(body); floor = min(floor, bv[used][:, 2].min())
-    if len(body.data.polygons) > 3000: 
-        g = body.vertex_groups.new(name="aligera"); hz = bv[used]; top = hz[:, 2].max()
-        for i, q in enumerate(hz):                 # solo la cabeza: en los brazos se abriría la costura de la textura
-            if q[2] > top - .27 and used[i] not in edge: g.add([i], 1.0, "REPLACE")
-        m = body.modifiers.new("d", "DECIMATE"); m.ratio = .55; m.vertex_group = "aligera"
+    hz = bv[used]; body.vertex_groups.new(name="gesto").add([i for i, q in enumerate(hz) if q[2] > hz[:, 2].max() - .27], 1.0, "REPLACE")      # sin aligerar: de lejos ya baja el detalle Godot, y una cara recortada se ve de palo
+    for o in (brows, lash): o.vertex_groups.new(name="gesto").add(range(len(o.data.vertices)), 1.0, "REPLACE")
     if who == "taquero": extras_taquero(v, W, names, cloth, body, parts)
+    adornos(who, v, names, body, pelo, parts)
     if who in COPS: extras_poli(v, W, names, cloth, hair, pelo, parts)
     if os.environ.get("SOLO_TELAS"): return      # para retocar colores sin rehacer la malla
     # esqueleto
@@ -236,16 +263,18 @@ def build(who):
         if len(l) > 1: bpy.ops.object.join()
         if not l[0].get("aparte"): l[0].name = {"piel": "Piel", "ropa": "Ropa", "pelo": "Pelo", "mandil": "Mandil"}.get(mat.split("_")[-1], mat)
         final.append(l[0])
+    skin = [[int(i) for i in f] for f, g in zip(BASE["fvert"], BASE["group"]) if g == 0 and bv[int(f[0])][2] > bv[used][:, 2].max() - .30]; tris = [(f[0], f[i], f[i + 1]) for f in skin for i in range(1, len(f) - 1) if len({f[0], f[i], f[i + 1]}) == 3]; tree = BVHTree.FromPolygons([tuple(c) for c in bv], tris)
+    for o in final: caras.gestos(o, tree, tris, bv, {k: B(gesture(p, u)) for k, u in caras.GESTOS.items()})
     if who == "taquero": final.append(machete(arm))
     else: final += [taco(arm), billete(arm)]
-    for o in final: o.data.transform(Matrix.Translation((0, 0, -floor))); o.parent = arm; o.modifiers.new("a", "ARMATURE").object = arm
+    for o in final: o.data.transform(Matrix.Translation((0, 0, -floor)), shape_keys=True); o.parent = arm; o.modifiers.new("a", "ARMATURE").object = arm
     bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode="EDIT")
     for e in arm.data.edit_bones: e.head.z -= floor; e.tail.z -= floor
     # translate dos veces no: los hijos conectados comparten extremo, por eso no se conectan
     bpy.ops.object.mode_set(mode="OBJECT")
     mouth = Vector(B(v[[RIG["joints"]["head____head"][0]]].mean(0))); lips = lip_point(v, floor)
     animate(who, arm, lips)
-    print("PERSONA", who, "alto %.2f" % (bv[used][:, 2].max() - floor), {o.name: sum(len(q.vertices) - 2 for q in o.data.polygons) for o in final})
+    print("PERSONA", who, "gestos", [len(o.data.shape_keys.key_blocks) - 1 for o in final if o.data.shape_keys], "alto %.2f" % (bv[used][:, 2].max() - floor), {o.name: sum(len(q.vertices) - 2 for q in o.data.polygons) for o in final})
     bpy.ops.export_scene.gltf(filepath=f"{MOD}/gente_{who}.glb", export_format="GLB", export_yup=True, export_image_format="NONE", export_animations=True, export_animation_mode="ACTIONS", export_force_sampling=False, export_optimize_animation_size=True, export_def_bones=False, export_materials="EXPORT", export_tangents=False, export_apply=False)
 
 class Front:
@@ -350,17 +379,17 @@ def extras_taquero(v, W, names, shirts, body, parts):
         if kind != "cofia": m = o.modifiers.new("s", "SOLIDIFY"); m.thickness = .003; m.offset = 0
     atuendos.sombreros(bands); atuendos.cachucha(); bigote(v, names, fb, parts)
 
-def gorra(v, names, mat, uv, parts, vis=.072):
+def gorra(v, names, mat, uv, parts, vis=.072, low=.070, tilt=.016, dome=.62):
     """Casquete ajustado a la cabeza y visera curva. Sin `uv`, la tela es la de atuendos.cachucha()."""
-    top = B(v[:13380])[:, 2].max(); hb = B(v[:13380]); hd = hb[hb[:, 2] > top - .115]; cx, cy = 0, (hd[:, 1].min() + hd[:, 1].max()) / 2; rx, ry = np.abs(hd[:, 0]).max() + .010, (hd[:, 1].max() - hd[:, 1].min()) / 2 + .012; z0 = top - .070; co, F = [], []
+    top = B(v[:13380])[:, 2].max(); hb = B(v[:13380]); hd = hb[hb[:, 2] > top - (.115 if uv is None else low + .012)]; cx, cy = 0, (hd[:, 1].min() + hd[:, 1].max()) / 2; rx, ry = np.abs(hd[:, 0]).max() + .010, (hd[:, 1].max() - hd[:, 1].min()) / 2 + .012; z0 = top - low; co, F = [], []
     P, Q = 28, 9
     for q in range(Q):
-        a = q / (Q - 1) * math.pi / 2; k = math.cos(a) ** .62 if q < Q - 1 else .02
-        for i in range(P): t = 2 * math.pi * i / P; co.append((cx + rx * k * math.cos(t), cy + ry * k * math.sin(t), z0 + .016 * math.sin(t) * (1 - q / Q) + .082 * math.sin(a)))
+        a = q / (Q - 1) * math.pi / 2; k = math.cos(a) ** dome if q < Q - 1 else .02
+        for i in range(P): t = 2 * math.pi * i / P; co.append((cx + rx * k * math.cos(t), cy + ry * k * math.sin(t), z0 + tilt * math.sin(t) * (1 - q / Q) + (low + .012) * math.sin(a)))
     F = [[q * P + i, q * P + (i + 1) % P, (q + 1) * P + (i + 1) % P, (q + 1) * P + i] for q in range(Q - 1) for i in range(P)]
     n0 = len(co); K, J = 17, 5
     for j in range(J):
-        for i in range(K): t = -math.pi / 2 + (i / (K - 1) - .5) * 2.1; u = j / (J - 1); g = math.cos((i / (K - 1) - .5) * math.pi) ** .6; co.append((cx + rx * math.cos(t) * (1 + .04 * u), cy + ry * math.sin(t) - vis * u * g, z0 + .016 * math.sin(t) + .004 - .020 * u * g - .012 * u * abs(math.cos(t)) ** 2))
+        for i in range(K): t = -math.pi / 2 + (i / (K - 1) - .5) * 2.1; u = j / (J - 1); g = math.cos((i / (K - 1) - .5) * math.pi) ** .6; co.append((cx + rx * math.cos(t) * (1 + .04 * u), cy + ry * math.sin(t) - vis * u * g, z0 + tilt * math.sin(t) + .004 - .020 * u * g - .012 * u * abs(math.cos(t)) ** 2))
     F += [[n0 + j * K + i, n0 + (j + 1) * K + i, n0 + (j + 1) * K + i + 1, n0 + j * K + i + 1] for j in range(J - 1) for i in range(K - 1)]
     WH = np.zeros((len(co), len(names))); WH[:, names.index("head")] = 1
     def flat(f):            # la vuelta a la cabeza a lo ancho; la visera, en la franja de abajo
@@ -372,11 +401,11 @@ def gorra(v, names, mat, uv, parts, vis=.072):
 def extras_poli(v, W, names, cloth, hair, mat, parts):
     """Gorra, chaleco sobre la camisa y cola de caballo que no atraviesa la gorra."""
     top = B(v[:13380])[:, 2].max(); at = lambda r, a, b: ((r[0] + a * (r[2] - r[0])) / 1280, 1 - (r[1] + b * (r[3] - r[1])) / 512)
-    cx, cy, rx, ry, z0 = gorra(v, names, mat, lambda c: at(CAP, min(.98, max(.02, .5 + c[0] * 4.2)), min(.98, max(.02, (top + .03 - c[2]) * 5.4))), parts)
+    cx, cy, rx, ry, z0 = gorra(v, names, mat, lambda c: at(CAP, min(.98, max(.02, .5 + c[0] * 5.4)), min(.98, max(.02, .476 + (top - .014 - c[2]) * 5.4))), parts, .058, .058, -.012, .74)
     for q in hair.data.vertices:
-        c = q.co; k = max(0, min(1, (c.z - z0 + .012) / .012)); d = math.hypot((c.x - cx) / rx, (c.y - cy) / ry); h = max(0, (c.z - z0) / .082)
+        c = q.co; k = max(0, min(1, (c.z - z0 + .012) / .012)); d = math.hypot((c.x - cx) / rx, (c.y - cy) / ry); h = max(0, (c.z - z0) / .070)
         lim = .90 * math.sqrt(max(.0, 1 - min(1, h) ** 2)); f = min(1, lim / d) if d > 1e-6 else 1
-        c.x += (cx + (c.x - cx) * f - c.x) * k; c.y += (cy + (c.y - cy) * f - c.y) * k; c.z = min(c.z, z0 + .070) if k > 0 else c.z
+        c.x += (cx + (c.x - cx) * f - c.x) * k; c.y += (cy + (c.y - cy) * f - c.y) * k; c.z = min(c.z, z0 + .058) if k > 0 else c.z
     me = cloth.data; me.update(); torso = [names.index(n) for n in names if n.startswith(("spine", "clavicle", "neck", "pelvis"))]
     gn = {g.index: names.index(g.name) for g in cloth.vertex_groups}; share = [sum(g.weight for g in q.groups if gn[g.group] in torso) for q in me.vertices]
     lo, hi = top - .72, top - .285; ok = lambda i: share[i] > .55 and lo < me.vertices[i].co.z < hi and abs(me.vertices[i].co.x) < .185
@@ -402,15 +431,32 @@ def extras_poli(v, W, names, cloth, hair, mat, parts):
     bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(q.index in deep for q in f.verts)], context="FACES"); bm.to_mesh(me); bm.free()
     cloth.modifiers.new("d", "DECIMATE").ratio = .5
 
-def bigote(v, names, fb, parts):
-    """Bigote pegado al labio."""
+def bigote(v, names, fb, parts, mat="M_bigote", spot=None, wide=1.0):
+    """Bigote pegado al labio. Con `spot`, el color sale de ese punto del lienzo del pelo."""
     lp = lip_point(v, 0); co, F = [], []; K, J = 21, 6
     for j in range(J):
         for i in range(K):
-            u = 2 * i / (K - 1) - 1; zz = lp.z + .0150 - .010 * u * u + (.0062 * (1 - abs(u) ** 2.4) + .001) * (1 - 2 * j / (J - 1)); x = .030 * u; h = fb.ray_cast(Vector((x, -1, zz)), Vector((0, 1, 0)))[0]
-            co.append((x, (h.y if h else lp.y) - .0045 * math.sin(math.pi * (j + .15) / (J - .7)) * (1 - .5 * u * u) - .0004 * ((i * 7 + j * 3) % 4), zz))
+            u = 2 * i / (K - 1) - 1; zz = lp.z + .0150 - .010 * u * u + (.0062 * (1 - abs(u) ** 2.4) + .001) * (1 - 2 * j / (J - 1)); x = .030 * wide * u; h = fb.ray_cast(Vector((x, -1, zz)), Vector((0, 1, 0)))[0]
+            co.append((x, (h.y if h else lp.y) - (.0058 if spot else .0045) * math.sin(math.pi * (j + .15) / (J - .7)) * (1 - .5 * u * u) - .0004 * ((i * 7 + j * 3) % 4), zz))
     F = [[j * K + i, (j + 1) * K + i, (j + 1) * K + i + 1, j * K + i + 1] for j in range(J - 1) for i in range(K - 1)]; WH = np.zeros((len(co), len(names))); WH[:, names.index("head")] = 1
-    parts.append(mesh("Bigote", co, F, [[(co[i][0] * 8, co[i][2] * 8) for i in f] for f in F], "M_bigote", WH, names))
+    parts.append(mesh("Bigote", co, F, [[spot((i % K) / (K - 1), (i // K) / (J - 1)) if spot else (co[i][0] * 8, co[i][2] * 8) for i in f] for f in F], mat, WH, names))
+
+def adornos(who, v, names, body, mat, parts):
+    """Lentes, aretes y bigotes: van en la malla del pelo, no cuestan ni un dibujo."""
+    fb = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get()); b = B(v); spot = lambda i: [(520 + 16 * i) / AW(who), 1 - 8 / 512]
+    def put(name, co, F, i): WH = np.zeros((len(co), len(names))); WH[:, names.index("head")] = 1; parts.append(mesh(name, co, F, [[spot(i)] * len(f) for f in F], mat, WH, names))
+    lp = lip_point(v, 0); K = 13; row = []        # los dientes de arriba: una tirita curva detrás del labio
+    for i in range(K): x = .021 * (2 * i / (K - 1) - 1); h = [fb.ray_cast(Vector((x, -1, lp.z + z)), Vector((0, 1, 0)))[0] for z in (-.006, .006)]; row.append((x, max([q.y for q in h if q] or [lp.y]) + .0065))
+    co = [(x, y + .001 * j, lp.z + (.009, -.0015)[j]) for j in (0, 1) for x, y in row]; WH = np.zeros((len(co), len(names))); WH[:, names.index("head")] = 1
+    F = [[i, K + i, K + i + 1, i + 1] for i in range(K - 1)]; parts.append(mesh("Dientes", co, F, [into(TEETH, [((i % K) / (K - 1), 1 - i // K) for i in f]) for f in F], body.data.materials[0].name, WH, names))
+    ear = b[TG["targets/ears/l-ear-scale-incr.index"]]; ear = ear[ear[:, 0] * np.sign(ear[:, 0].mean()) > 0]; ear[:, 0] = np.abs(ear[:, 0]); i, d = TG["targets/ears/l-ear-lobe-incr.index"], np.linalg.norm(TG["targets/ears/l-ear-lobe-incr.vector"].astype(float), axis=1); lobe = b[i[d.argmax()]]; lx = abs(lobe[0])
+    if who == "godin":
+        front = lambda x, z: (lambda h: h.y if h else -.1)(fb.ray_cast(Vector((x, -1, z)), Vector((0, 1, 0)))[0])
+        for k, (co, F) in enumerate(caras.lentes(eye_points(v), front, (np.percentile(ear[:, 0], 30), ear[:, 1].mean(), np.percentile(ear[:, 2], 82)))): put(f"Lentes{k}", co, F, 0)
+    if who in ("antrera", "vecina"):
+        R, w = (.015, .0012) if who == "antrera" else (.0045, .0021)
+        for s in (-1, 1): put("Arete", *caras.tubo([(s * (lx + .002), lobe[1] + R * math.sin(t), lobe[2] - R * .8 + R * math.cos(t)) for t in np.linspace(0, 2 * math.pi, 17)[:-1]], w, 5, True), 1)
+    if who in ("taxista", "poli"): bigote(v, names, fb, parts, mat, lambda a, b: ((564 + 2 + 124 * a) / AW(who), 1 - (2 + 38 * b) / 512), 1.0 if who == "taxista" else .72)
 
 # ------------------------------------------------------------------ lo que traen en la mano
 def hand_frame(arm, s):

@@ -56,7 +56,8 @@ blender -b --python tools/blender/build_models.py -- "$PWD/assets/models"
 python3 tools/make_audio.py
 python3 tools/fuentes_asia.py carpeta_con_ttf             # letras japonesas y chinas, al cambiar esos textos; necesita fonttools y brotli
 python3 tools/make_signs.py carpeta_con_ttf               # rótulos y cartulinas; necesita pillow y numpy
-blender -b --python tools/blender/build_people.py -- /ruta/makehuman/data   # también la ropa del taquero
+blender -b --python tools/blender/build_people.py -- /ruta/makehuman/data   # también las caras (caras.py) y la ropa del taquero (atuendos.py)
+blender -b --python tools/blender/build_coche.py                             # el coche de enfrente: modelo y texturas
 godot --path . --rendering-method mobile --resolution 680x532 -s tools/ropa_iconos.gd   # las fotos de cada prenda
 godot --headless --path . -s tools/hornear.gd                # al agregar materiales: para que sus shaders vayan ya hechos en el APK
 ```

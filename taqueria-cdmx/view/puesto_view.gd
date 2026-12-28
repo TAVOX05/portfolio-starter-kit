@@ -4,6 +4,7 @@ extends Node3D
 
 const FOV_H := 90.0
 const CREW := Vector3(0.66, 0, 0.71)      ## dónde se para el taquero, junto a su tronco
+const CAR := Vector3(0.45, -0.14, -4.95)     ## el coche de enfrente
 const TOP_EDGE := deg_to_rad(-13.0)
 const DRINK_TINT := {"refresco_cola": Color(0.10, 0.025, 0.012), "refresco_toronja": Color(0.90, 0.26, 0.18), "refresco_manzana": Color(0.80, 0.40, 0.03)}
 const BITS := 44            ## pedacitos por ración ya picada
@@ -54,7 +55,7 @@ var _memo := {}                        ## pedazo de la mesa -> [firma, número, 
 var _made := 0
 
 func _ready() -> void:
-	for file: String in ["puesto", "comida", "calle"]:
+	for file: String in ["puesto", "comida", "calle", "coche"]:
 		var root: Node3D = (load("res://assets/models/%s.glb" % file) as PackedScene).instantiate()
 		for n in root.find_children("*", "MeshInstance3D", true, false):
 			var mi := n as MeshInstance3D
@@ -129,7 +130,7 @@ func _place_props() -> void:
 	var at := {"Trompo": Layout.TROMPO, "TrompoBase": Layout.TROMPO, "Pina": Layout.TROMPO + Vector3(0, 0.545, 0), "QuemadorTrompo": Layout.TROMPO + Vector3(0, 0, -0.27),
 		"Vaporera": Layout.STEAMER, "Plastico": Layout.STEAMER, "Tronco": Layout.BLOCK, "Comal": Layout.COMAL,
 		"Servilletero": Vector3(-0.80, 1.074, -0.80), "Tanque": Vector3(1.72, 0, 0.18),
-		"Foco": Vector3(0.10, 1.98, -0.36), "Taxi": Vector3(0.6, -0.14, -5.2)}
+		"Foco": Vector3(0.10, 1.98, -0.36), "Coche": CAR, "CocheNeon": CAR}
 	for id: String in at:
 		(_nodes[id] as Node3D).position = at[id]
 	(_nodes["Comal"] as Node3D).scale.x = Layout.COMAL_SCALE
@@ -172,8 +173,11 @@ func _place_props() -> void:
 	_old_machete = _mesh("Machete")
 	(_nodes["Machete"] as Node3D).position = Layout.BLOCK + Vector3(-0.02, 0.128, 0.19)
 	(_nodes["Lona"] as Node3D).visible = true
-	for id: String in ["QuemadorTrompo", "Lona", "Plastico", "Fachada", "Asfalto", "Banqueta", "Cortinas", "PosteCables", "Ventanas", "Manteca"]:
+	for id: String in ["QuemadorTrompo", "Lona", "Plastico", "Fachada", "Asfalto", "Banqueta", "Cortinas", "PosteCables", "Ventanas", "Manteca", "Coche", "CocheNeon"]:
 		(_nodes[id] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# El farol solo alumbra el coche y su pedazo de calle: el puesto conserva su luz.
+	for id: String in ["Coche", "Asfalto"]:
+		(_nodes[id] as MeshInstance3D).layers = 3
 	for id: String in ["Trompo", "Pina", "Machete"]:
 		_nodes["sombra_" + id] = _shadow_twin(_nodes[id], id != "Machete")
 

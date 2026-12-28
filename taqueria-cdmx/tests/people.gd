@@ -1,16 +1,55 @@
 extends SceneTree
 ## La gente camina de verdad: llega a su lugar viendo a la barra, el pie de apoyo no patina,
-## hace sus gestos y al irse desaparece.
+## hace sus gestos (también con la cara) y al irse desaparece.
 ##   godot --headless --fixed-fps 60 --path . -s tests/people.gd
 const DT := 1.0 / 60.0
 const MAX_SLIDE := 0.22          ## m/s promedio del pie apoyado (el cuerpo va a 1.3)
 const MIN_GAP := 0.42            ## m entre centros, los dos caminando: hombro con hombro
 const MIN_BEHIND := 0.38         ## por detrás de uno ya parado de frente a la barra (cabe en 0.33)
 
+## Todos parpadean, el que se desespera frunce la cara y el que come abre la boca.
+func _faces() -> bool:
+	for who: String in Person.WHO:
+		var p := Person.create(who)
+		root.add_child(p)
+		var top := {"parpadea": 0.0, "feliz": 0.0, "molesto": 0.0, "abre": 0.0}
+		if p._features.size() < 2:
+			_bad("la cara de %s no se mueve" % who)
+			return true
+		for f: Array in p._features:
+			for g: String in f[1]:
+				if f[1][g] < 0:
+					_bad("a %s le falta el gesto «%s»" % [who, g])
+					return true
+		for step: Array in ([["pica", "espera"], ["posa", "espera"]] if who == "taquero" else [["espera", "espera"], ["saluda", "espera"], ["reniega", "apura"], ["come", "come"]]):
+			p._mood = step[1]
+			p._play(step[0], 0.0)
+			for i in 140:
+				p._left = 9.0
+				p._gesture(DT)
+				for g: String in top:
+					top[g] = maxf(top[g], (p._features[0][0] as MeshInstance3D).get_blend_shape_value(p._features[0][1][g]))
+		p._blink = 0.0
+		for i in 12:
+			p._gesture(DT)
+			top["parpadea"] = maxf(top["parpadea"], p._now["parpadea"])
+		if p._now["parpadea"] != 0.0:
+			_bad("%s se queda con los ojos cerrados" % who)
+			return true
+		for g: String in (["parpadea", "feliz"] if who == "taquero" else top.keys()):
+			if top[g] < 0.25:
+				_bad("%s no hace el gesto «%s» (%.2f)" % [who, g, top[g]])
+				return true
+		p.free()
+	print("caras: %d personas parpadean, sonríen, se enojan y mastican" % Person.WHO.size())
+	return false
+
 func _init() -> void:
 	_go.call_deferred()
 
 func _go() -> void:
+	if await _faces():
+		return
 	for who: String in Person.WHO:
 		if who == "taquero":
 			continue

@@ -9,6 +9,7 @@ const DIP := 0.45
 ## [segundos, desde, hasta, mira desde, mira hasta, ángulo, enfoque en metros]
 const SHOTS := [
 	[9.0, Vector3(-2.35, 1.62, -4.30), Vector3(-1.35, 1.52, -4.05), Vector3(0.10, 1.42, 0.0), Vector3(0.18, 1.40, 0.0), 44.0, 3.6],
+	[8.5, Vector3(-3.55, 0.78, -7.75), Vector3(-2.75, 0.92, -7.95), Vector3(0.10, 1.02, -4.2), Vector3(0.25, 1.05, -4.2), 47.0, 3.9],
 	[7.5, Vector3(1.72, 1.50, -0.62), Vector3(1.50, 1.42, -0.86), Vector3(0.50, 1.28, 0.40), Vector3(0.52, 1.30, 0.42), 46.0, 1.25],
 	[8.0, Vector3(-0.10, 1.50, 0.62), Vector3(0.32, 1.50, 0.60), Vector3(-0.30, 1.40, -1.2), Vector3(-0.05, 1.40, -1.2), 50.0, 1.8],
 	[7.0, Vector3(-0.12, 1.22, 0.42), Vector3(-0.30, 1.38, 0.52), Vector3(-0.98, 1.24, -0.40), Vector3(-1.00, 1.24, -0.40), 46.0, 1.0],
@@ -18,7 +19,7 @@ const SHOTS := [
 
 ## Las tomas en las que sale el taquero. En las demás está pegado a la cámara, fuera de cuadro:
 ## la tarjeta gráfica lo dibujaría entero para nada.
-const WITH_CREW := [0, 1, 5]
+const WITH_CREW := [0, 1, 2, 6]
 
 signal shot_changed(crew: bool)
 

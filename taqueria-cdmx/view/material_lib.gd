@@ -10,8 +10,8 @@ const MEAT_INDEX := {"tripa": 0, "suadero": 1, "longaniza": 2, "cabeza": 3, "len
 const OPENING := ["M_acero", "M_acero_grasa", "M_acero_filo", "M_comal", "M_fierro", "M_lamina_roja", "M_manteca", "M_trompo", "M_radiante",
 	"M_pina", "M_hoja_pina", "M_plastico_vapor", "M_corteza", "M_madera", "M_madera_mango", "M_plastico", "M_bolsa", "M_salsa", "M_tortilla",
 	"M_papel", "M_refresco", "M_tanque", "M_foco", "M_baquelita", "M_carne", "M_cebolla", "M_cilantro", "M_limon", "M_asfalto", "M_banqueta",
-	"M_guarnicion", "M_pared", "M_cortina", "M_ventana_fria", "M_ventana", "M_concreto", "M_cable", "M_taxi", "M_llanta", "M_vidrio",
-	"M_faro_rojo", "M_faro", "M_lona", "M_equipo", "M_vitrina", "M_atuendo", "M_mandil", "M_bigote", "M_machete", "M_billete", "M_taco",
+	"M_guarnicion", "M_pared", "M_cortina", "M_ventana_fria", "M_ventana", "M_concreto", "M_cable", "M_coche", "M_neon",
+	"M_lona", "M_equipo", "M_vitrina", "M_atuendo", "M_mandil", "M_bigote", "M_machete", "M_billete", "M_taco",
 	"M_taco_carne", "M_piso", "M_azulejo", "M_gente_taquero_piel", "M_gente_taquero_pelo"]
 const MIX_USEC := 5000          ## lo que se puede tardar en cada cuadro
 
@@ -127,9 +127,8 @@ static func _make(id: String) -> Material:
 		"M_vidrio": return _flat(Color(0.02, 0.025, 0.03), 0.06)
 		"M_refresco": return _flat(Color(0.09, 0.022, 0.012), 0.07)
 		"M_tanque": return _pbr("lamina", Color(0.70, 0.69, 0.66), 1.3)
-		"M_taxi": return _flat(Color(0.62, 0.03, 0.17), 0.18)
-		"M_faro_rojo": return _glow(Color(1.0, 0.05, 0.03), 2.2)
-		"M_faro": return _glow(Color(1.0, 0.90, 0.74), 2.0)
+		"M_coche": return _car()
+		"M_neon": return _neon()
 		"M_foco": return _glow(Color(1.0, 0.70, 0.36), 9.0)
 		"M_radiante": return _glow(Color(1.0, 0.25, 0.045), 3.2)
 		"M_ventana": return _glow(Color(1.0, 0.66, 0.32), 0.75)
@@ -198,6 +197,32 @@ static func _glow(c: Color, energy: float) -> StandardMaterial3D:
 	m.emission_energy_multiplier = energy
 	return m
 
+## El coche de enfrente, entero en un lienzo (tools/blender/build_coche.py): pintura, vidrios, hule, cromo y luces.
+static func _car() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/textures/coche_albedo.png")
+	var orm: Texture2D = load("res://assets/textures/coche_orm.png")
+	m.roughness = 1.0
+	m.roughness_texture = orm
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	m.metallic = 1.0
+	m.metallic_texture = orm
+	m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	m.emission_enabled = true
+	m.emission_texture = load("res://assets/textures/coche_emision.png")
+	m.emission_energy_multiplier = 1.7
+	return m
+
+## La luz morada que el coche echa al piso.
+static func _neon() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_texture = load("res://assets/textures/neon.png")
+	m.disable_receive_shadows = true
+	return m
+
 ## La tela de una prenda del taquero. No se guarda: al cambiarse de ropa se suelta la memoria de la anterior.
 static func cloth(id: String, data: Dictionary) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -226,8 +251,8 @@ static func _person(id: String) -> StandardMaterial3D:
 	m.albedo_texture = load(path % id)
 	m.roughness = 0.9
 	if id.ends_with("_piel"):
-		m.roughness = 0.52
-		m.metallic_specular = 0.42
+		m.roughness = 0.56
+		m.metallic_specular = 0.40
 		m.rim_enabled = true          # la piel deja pasar un poco de luz en el contorno
 		m.rim = 0.22
 		m.rim_tint = 0.8
@@ -240,5 +265,6 @@ static func _person(id: String) -> StandardMaterial3D:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		m.alpha_scissor_threshold = 0.42
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.roughness = 0.6
+		m.roughness = 0.78           # pelo, no casco
+		m.metallic_specular = 0.32
 	return m

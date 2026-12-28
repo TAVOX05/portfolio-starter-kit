@@ -8,6 +8,7 @@ const WHO := ["godin", "taxista", "antrero", "vecina", "antrera", "poli", "ofici
 const FOR_ARCH := {"godin": ["godin"], "taxista": ["taxista"], "conocedor": ["taxista", "godin"], "vecina": ["vecina"], "antrero": ["antrero", "antrera"], "crudo": ["antrero"], "policia": ["poli", "oficial"]}
 
 const LOD := 0.35
+const LOD_FACE := 0.55                                ## a la cara se le nota más el recorte
 const CLIP_PACE := 2.0 * 0.29 / (0.6 * 28.0 / 30.0)   ## m/s a los que el pie no patina (build_people.py)
 const PACE := 1.32                                    ## paso normal en la calle
 const OFFSTAGE := 2.9                                 ## fuera del cuadro
@@ -16,6 +17,7 @@ const LANE_OUT := -2.87                               ## por la orilla, casi en 
 const ROOM := 1.15                                    ## m que se guardan al cruzarse
 const CLOSE := 0.8                                    ## tan cerca ya no se para: mejor que acabe de pasar
 const MOODS := {"espera": ["espera", "mira"], "apura": ["apura", "espera"], "come": ["come"], "paga": ["paga"], "fiesta": ["mira", "espera"]}
+const BLINK := 0.17                                   ## lo que dura un parpadeo
 const ONCE := ["saluda", "adios", "reniega"]
 
 enum Mode { STAND, WALK, FAREWELL, TURN }
@@ -37,6 +39,11 @@ var _dir := 0.0                  ## por qué lado entra o sale
 
 var _cloth: Array[MeshInstance3D] = []
 var _wear := {}                  ## malla de ropa del taquero -> MeshInstance3D
+
+var _features := []              ## [malla, {gesto: número}] de lo que se mueve en la cara
+var _now := {"feliz": 0.0, "molesto": 0.0, "abre": 0.0, "parpadea": 0.0}
+var _blink := randf_range(0.5, 4.0)     ## segundos para el siguiente parpadeo
+var _talk := randf() * 6.0
 
 static var _bodies := {}         ## quién -> su modelo; se quedan a la mano: si no, cada cliente que llega se lee otra vez
 
@@ -73,7 +80,12 @@ static func create(p_who: String) -> Person:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		else:
 			p._cloth.append(mi)
-		mi.lod_bias = LOD
+		mi.lod_bias = LOD_FACE if String(mi.name) in ["Piel", "Pelo"] else LOD
+		if mi.mesh.get_blend_shape_count() > 0:
+			var at := {}
+			for g: String in p._now:
+				at[g] = mi.find_blend_shape_by_name(g)
+			p._features.append([mi, at])
 		if String(mi.name) == "Taco":
 			p._props["come"] = mi
 		elif String(mi.name) == "Billete":
@@ -119,8 +131,32 @@ func half(on: bool) -> void:
 		if (id == "Pantalon" or id.begins_with("Zapatos_")) and _wear[id].layers != (0 if on else 1):
 			_wear[id].layers = 0 if on else 1
 
-func _ready() -> void:
-	set_process(who != "taquero")      # él no se mueve de su tronco
+## Parpadea, sonríe, se enoja y mastica. Solo se toca la malla cuando algo de veras cambió.
+func _gesture(dt: float) -> void:
+	var clip := _anim.current_animation
+	_talk += dt
+	_blink -= dt
+	if _blink < -BLINK:
+		_blink = randf_range(1.8, 5.5)
+	var goal := {"feliz": 0.0, "molesto": 0.0, "abre": 0.0}
+	if clip == "reniega" or _mood == "apura":
+		goal["molesto"] = 1.0 if clip == "reniega" else 0.75
+	elif clip in ["saluda", "adios", "posa"] or _mood == "fiesta":
+		goal["feliz"] = 1.0
+	elif clip == "paga":
+		goal["feliz"] = 0.5
+	if clip == "come":
+		goal["abre"] = maxf(0.0, sin(_talk * 7.5)) * 0.42
+	elif clip in ["saluda", "reniega"]:
+		goal["abre"] = maxf(0.0, sin(_talk * 11.0) * sin(_talk * 3.1)) * 0.5
+	for g: String in _now:
+		var v := sin(PI * clampf(-_blink / BLINK, 0.0, 1.0)) if g == "parpadea" else lerpf(_now[g], goal[g], 1.0 - exp(-(16.0 if g == "abre" else 6.0) * dt))
+		if absf(v - float(_now[g])) < 0.004 and not (v == 0.0 and _now[g] != 0.0):
+			continue
+		_now[g] = v
+		for f: Array in _features:
+			(f[0] as MeshInstance3D).set_blend_shape_value(f[1][g], v)
+
 
 func _play(clip: String, blend := 0.35, at_random := false) -> void:
 	for k: String in _props:
@@ -226,6 +262,10 @@ func _heading(s: float) -> float:
 	return atan2(d.x, d.z) if d.length_squared() > 0.000001 else rotation.y
 
 func _process(dt: float) -> void:
+	if is_visible_in_tree():
+		_gesture(dt)
+	if who == "taquero":             # él no se mueve de su tronco
+		return
 	_left -= dt
 	match mode:
 		Mode.WALK:
