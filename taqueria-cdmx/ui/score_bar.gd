@@ -66,12 +66,11 @@ func _draw() -> void:
 		return
 	draw_style_box(Ui.box(Color(0.05, 0.047, 0.05, 0.86), 12), Rect2(Vector2.ZERO, size))
 	var lesson := shift is Practice
-	_text("Ganancia", Vector2(17, 19), 17, Color(Ui.PAPEL, 0.75))
+	_text("Ganancia", Vector2(17, 19), 17, Color(Ui.PAPEL, 0.75), 1.0, 86.0)
 	_text(Ui.money(shown), Vector2(16 + 5.0 * _hurt * sin(_t * 60.0), 49), 38, Ui.FOSFO.lerp(Color.WHITE, _pop).lerp(Ui.ROJO.lightened(0.2), minf(1.0, _hurt * 1.5)), 1.0 + 0.16 * _pop)
 	if shift.tips > 0 and not lesson:
-		_text("Propina %s" % Ui.money(shift.tips), Vector2(108, 19), 17, Juice.GOLD)
-	var books := "Vendes %s, gastas %s" % [Ui.money(shift.earned), Ui.money(shift.spent())]
-	_text(books, Vector2(17, 68), Ui.fit(Ui.title_font, books, 18, TRACK.position.x - 25.0), Ui.PAPEL)
+		_text(Idioma.t("Propina %s") % Ui.money(shift.tips), Vector2(108, 19), 17, Juice.GOLD, 1.0, TRACK.position.x - 116.0)
+	_text(Idioma.t("Vendes %s, gastas %s") % [Ui.money(shift.earned), Ui.money(shift.spent())], Vector2(17, 68), 18, Ui.PAPEL, 1.0, TRACK.position.x - 25.0)
 	if not lesson:
 		_draw_stars()
 	_draw_party(lesson)
@@ -79,8 +78,8 @@ func _draw() -> void:
 	if not lesson:
 		var left := ceili(shift.time_left())
 		var hurry := left <= 15 and shift.is_open() and fmod(_t, 0.6) < 0.3
-		_text("%d:%02d" % [left / 60, left % 60] if shift.is_open() else "Cierre", Vector2(518, 37), 34 if shift.is_open() else 28, Ui.ROJO if hurry else Ui.PAPEL)
-		_text("Día %d" % int(shift.level["dia"]), Vector2(519, 62), 21, Color(Ui.PAPEL, 0.75))
+		_text("%d:%02d" % [left / 60, left % 60] if shift.is_open() else "Cierre", Vector2(518, 37), 34 if shift.is_open() else 28, Ui.ROJO if hurry else Ui.PAPEL, 1.0, 84.0)
+		_text(Idioma.t("Día %d") % int(shift.level["dia"]), Vector2(519, 62), 21, Color(Ui.PAPEL, 0.75), 1.0, 82.0)
 		_draw_fame(Vector2(636, 31))
 
 ## La roseta dice el escalón y su aro cuánto falta para el que sigue.
@@ -91,9 +90,17 @@ func _draw_fame(at: Vector2) -> void:
 	draw_arc(at, 27.0, 0.0, TAU, 32, Color(1, 1, 1, 0.16), 4.0, true)
 	draw_arc(at, 27.0, -PI * 0.5, -PI * 0.5 + TAU * maxf(0.02, Career.fame_progress(shift.fame)), 32, tone, 4.0, true)
 	Juice.draw_fame(self, at, 19.0 * (1.0 + 0.35 * maxf(0.0, _fame_pop)), Career.fame_level(shift.fame))
-	_text("Fama", Vector2(617, 71), 18, tone)
+	var fame := Idioma.t("Fama")
+	_text(fame, Vector2(636.0 - minf(39.0, _wide(fame, 18) * 0.5), 71), 18, tone, 1.0, 78.0)
 
-func _text(s: String, at: Vector2, px: int, c: Color, k := 1.0) -> void:
+static func _wide(s: String, px: int) -> float:
+	return Ui.title_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+
+## `room` es el ancho que hay: si la frase no cabe, se achica.
+func _text(s: String, at: Vector2, px: int, c: Color, k := 1.0, room := 0.0) -> void:
+	s = Idioma.t(s)
+	if room > 0.0:
+		k *= minf(1.0, room / maxf(1.0, _wide(s, px)))
 	var base := 48 if px > 26 else 24      # dos tamaños y se escalan: menos texturas
 	draw_set_transform(at, 0.0, Vector2.ONE * k * px / base)
 	draw_string(Ui.title_font, Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, base, c)

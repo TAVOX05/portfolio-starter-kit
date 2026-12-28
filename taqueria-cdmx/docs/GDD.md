@@ -247,6 +247,20 @@ Después siguen los puntos de ayuda. Aunque se apaguen, vuelven en el primer ped
 
 La cocción también se lee en la comida: el color, el humo y el chisporroteo.
 
+### Idiomas
+
+Español, inglés, náhuatl, japonés y chino simplificado. Recién instalado, y cada vez que se empieza de cero, lo primero es escogerlo: el taquero pregunta «¿En qué idioma le sirvo?» en un globo que va pasando por los cinco, y del tendedero cuelgan cinco cartulinas, cada una con su propio «¡Pásele!». Al tocar una, el taquero pregunta en ese idioma y la cartulina queda encerrada en plumón; la estrella confirma y el rótulo vuela a su lugar en el inicio (`ui/language_screen.gd`). La primera vez ya viene marcado el idioma del teléfono. Después se cambia en Opciones, también a media venta: lo que ya pidieron se traduce al momento. Quien ya tenía partida sigue en español.
+
+![Idioma](captura-idioma.png)
+
+- `data/idiomas.json` tiene cada frase en español con sus cuatro traducciones; el español es la llave, así que un texto nuevo sin traducir sale en español y no en blanco.
+- `data/habla.json` arma los pedidos: cada idioma tiene su orden de palabras. El español se queda con su forma chilanga en `core/habla.gd`.
+- El rótulo, los letreros pintados del puesto y los nombres de las canciones no se traducen: es una taquería de la Ciudad de México.
+- Las letras japonesas y chinas (`assets/fonts/ja_*`, `zh_*`, 460 KB) traen solo los caracteres que usa el juego. **Al cambiar un texto en japonés o chino hay que volver a correr `tools/fuentes_asia.py`.**
+- El náhuatl es del centro, con ortografía tradicional, y deja en español lo que en la calle se dice en español (taco, pastor, propina). **Es un borrador: falta que lo revise una persona nahuahablante antes de vender el juego.** También conviene una lectura de alguien nativo en japonés y chino.
+
+`tests/idiomas.gd` revisa que no falte ninguna frase ni ningún carácter, que cada traducción conserve sus datos y que la pantalla funcione con toques; `tests/cabe.gd` pasa por 23 pantallas en los cinco idiomas y avisa si algo se sale o se corta.
+
 ### Eventos chilangos
 
 | Evento | Señal | Qué haces | Si fallas |
@@ -289,7 +303,7 @@ Todo sale junto en el corte como «Lo que regaste». Un turno puede cerrar en ro
 
 Se empieza en $0 con suadero, longaniza, dos platos, tres lugares y dos canciones. Todo lo demás se compra con la ganancia y **aparece en el puesto**: el mostrador empieza casi vacío y se va llenando. Un turno sin estrella no abre el día siguiente, pero lo ganado se queda.
 
-La idea es que haya juego para rato. Son **37 compras** para el puesto, 21 prendas para el taquero y tres canciones: el equipo se compra por niveles y cada nivel cuesta más. Las compras grandes piden, además de dinero, **estrellas juntadas**. Repetir un día fácil da dinero pero no estrellas nuevas, así que para crecer hay que abrir días.
+La idea es que haya juego para rato. Son **37 compras** para el puesto, 21 prendas para el taquero y cinco canciones: el equipo se compra por niveles y cada nivel cuesta más. Las compras grandes piden, además de dinero, **estrellas juntadas**. Repetir un día fácil da dinero pero no estrellas nuevas, así que para crecer hay que abrir días.
 
 | El puesto | Precio | Estrellas | Qué trae |
 |---|---|---|---|
@@ -348,12 +362,14 @@ De lo más caro, de pies a cabeza, son $29,000; todo el ropero, $47,640.
 | Fiesta en la esquina | $300 |
 | Sabor del comal | $900 |
 | Fuego en el asfalto | $2,000 |
+| Sabor y herencia | $3,500 |
+| Odore Tomodachi | $5,000 |
 
 Las canciones se pueden oír en la tienda antes de comprarlas.
 
 **Que se note que hay más** (`ui/carousel.gd`). Las tarjetas se recorren de lado. La fila sigue hasta la orilla de la pantalla y siempre se asoma cortada la siguiente: en cada ancho de teléfono la separación se ajusta para que nunca quepan exactas. Una flecha dice cuántas faltan («5 más») y al tocarla avanza casi una pantalla; al llegar al final se quita y queda la de regreso. Una barrita abajo marca por dónde vas. Los días ya jugados también se asoman cuando son más de tres.
 
-Las partidas de versiones anteriores se conservan: siguen en su día, con sus mejoras, las estaciones que ya usaban y las cinco canciones. De antes de la 0.11, su dinero y sus récords se dividen entre diez, porque todo valía unas diez veces más. De antes de la 0.13, el equipo ya comprado queda en el nivel 3 o en el último, que es lo que hacía antes; el dinero no se toca, así que para sentir el ritmo nuevo conviene empezar de cero.
+Las partidas de versiones anteriores se conservan: siguen en su día, con sus mejoras, las estaciones que ya usaban y las cinco canciones que había entonces; *Sabor y herencia* y *Odore Tomodachi* se compran. De antes de la 0.11, su dinero y sus récords se dividen entre diez, porque todo valía unas diez veces más. De antes de la 0.13, el equipo ya comprado queda en el nivel 3 o en el último, que es lo que hacía antes; el dinero no se toca, así que para sentir el ritmo nuevo conviene empezar de cero.
 
 ### Dificultad medida
 
@@ -573,8 +589,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=20
-version/name="0.14.2"
+version/code=21
+version/name="0.15.0"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="Tacos el Paisa"
 package/signed=true
@@ -617,7 +633,7 @@ La cocina es una simulación pura (`core/`, sin nodos). La vista, el tacto, los 
 taqueria-cdmx/
 ├── project.godot               Vulkan Mobile, 1600x720 expandible, horizontal
 ├── export_presets.cfg          Android 12+, arm64-v8a, Gradle
-├── data/                       meats, levels, archetypes, events, upgrades, insumos, canciones, atuendos, calendario (JSON)
+├── data/                       meats, levels, archetypes, events, upgrades, insumos, canciones, atuendos, calendario, idiomas, habla (JSON)
 ├── core/                       Simulación sin nodos
 │   ├── shift.gd                Turno: llegadas, entregas, combo, Fiesta, la banda, estrellas
 │   ├── practice.gd             Tutorial: tres clientes sin reloj, que ya pagan, y la primera compra
@@ -627,19 +643,21 @@ taqueria-cdmx/
 │   ├── punto.gd                Amarillo, verde y rojo: lo que valen
 │   ├── trompo.gd  vaporera.gd  chop_pile.gd  meat_piece.gd
 │   ├── order.gd                Pedido y contrato JSON
-│   ├── order_generator.gd      Pedidos y diálogo chilango
+│   ├── order_generator.gd      Pedidos al azar
+│   ├── habla.gd                Cómo se pide de viva voz en cada idioma
+│   ├── idioma.gd               Los cinco idiomas y sus letras
 │   ├── taco_queue.gd           Los tacos que siguen y a dónde va cada toque
 │   ├── order_evaluator.gd      Compara plato contra pedido
 │   ├── customer.gd             Paciencia y memoria
 │   └── career.gd               Dinero, fama, estrellas, récords, lo que ya tiene el puesto, ropa, canciones, guardado
 ├── view/                       puesto_view, layout, swarm, material_lib, touch_input, person, equipo, cinema
-├── ui/                         hud, score_bar, juice (monedas y letreros), loading_screen, rotulo, title, next_list, bubble, coach, overlay, punto_rings, lesson_card, options_screen, shop, carousel, buy_lesson, dressing_room, estreno, upgrade_icon, result
+├── ui/                         hud, score_bar, juice (monedas y letreros), loading_screen, rotulo, language_screen, title, cartulina, next_list, bubble, coach, overlay, punto_rings, lesson_card, options_screen, shop, carousel, buy_lesson, dressing_room, estreno, upgrade_icon, result
 ├── autoload/                   ajustes.gd (opciones guardadas), sfx.gd (mezcla diegética y música)
 ├── scenes/                     boot.tscn (arranque), main.tscn, puesto.tscn, surtido.gd, fila.gd y precalienta.gd (carga sin pausas), ritmo.gd, calidad.gd
 ├── shaders/                    14 .gdshader
 ├── assets/                     models, textures, ui, audio, music, fonts, icon, materiales.tscn (solo para el exportador)
 ├── tools/                      Generadores: Blender (puesto y gente), texturas, letreros, audio, materiales para el exportador
-└── tests/                      unit, touch, zones, guide, menu, follow, people, boot, balance, budget, seen, tirones, capturas, check_apk.sh
+└── tests/                      unit, idiomas, cabe, touch, zones, guide, menu, follow, people, boot, balance, budget, seen, tirones, capturas, check_apk.sh
 ```
 
 ```text
@@ -653,7 +671,7 @@ Main (Node, main.gd)
 │   └── Enjambres MultiMesh: Trozo, Hebra, Suadero, Tripa, Longaniza, Tortilla, Cebolla…
 ├── Tacto (Node, touch_input.gd)
 └── Capa (CanvasLayer)
-    ├── Hud, Mejoras, Resultado, Inicio
+    ├── Hud, Mejoras, Resultado, Inicio, Idiomas
     └── Cortina (pantalla de carga; atrás se compilan los shaders)
 ```
 
@@ -821,7 +839,7 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 
 **Dinero.** Cada cobro suena más agudo según el combo, así que se oye cómo vas subiendo. En la Fiesta la música sube y se acelera 7 %. Con la banda suena una trompeta y se oye el gentío.
 
-**Música.** Cinco canciones del autor del juego: *El sazón de la esquina*, *Noche en San Felipe*, *Fiesta en la esquina*, *Sabor del comal* y *Fuego en el asfalto*. Las dos primeras vienen con el puesto y las otras tres se compran. Suenan revueltas (`Sfx.shuffled`): al abrir el juego, al empezar cada día y al terminar una canción se saca otra al azar de las que ya son tuyas, y no se repite ninguna hasta que sonaron todas. Están emparejadas a −16 LUFS y suenan por debajo de la manteca, que es la que avisa cuándo sacar la carne. Se apagan en el inicio o en la pausa y el ajuste se guarda.
+**Música.** Siete canciones del autor del juego: *El sazón de la esquina*, *Noche en San Felipe*, *Fiesta en la esquina*, *Sabor del comal*, *Fuego en el asfalto*, *Sabor y herencia* y *Odore Tomodachi*. Las dos primeras vienen con el puesto y las otras cinco se compran. Suenan revueltas (`Sfx.shuffled`): al abrir el juego, al empezar cada día y al terminar una canción se saca otra al azar de las que ya son tuyas, y no se repite ninguna hasta que sonaron todas. Están emparejadas a −16 LUFS y suenan por debajo de la manteca, que es la que avisa cuándo sacar la carne. Se apagan en el inicio o en la pausa y el ajuste se guarda.
 
 ## 5. Reporte del Árbitro Adversarial
 

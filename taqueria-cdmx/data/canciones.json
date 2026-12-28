@@ -3,5 +3,7 @@
   "noche_en_san_felipe":    {"nombre": "Noche en San Felipe",    "precio": 0},
   "fiesta_en_la_esquina":   {"nombre": "Fiesta en la esquina",   "precio": 300},
   "sabor_del_comal":        {"nombre": "Sabor del comal",        "precio": 900},
-  "fuego_en_el_asfalto":    {"nombre": "Fuego en el asfalto",    "precio": 2000}
+  "fuego_en_el_asfalto":    {"nombre": "Fuego en el asfalto",    "precio": 2000},
+  "sabor_y_herencia":       {"nombre": "Sabor y herencia",       "precio": 3500},
+  "odore_tomodachi":        {"nombre": "Odore Tomodachi",        "precio": 5000}
 }

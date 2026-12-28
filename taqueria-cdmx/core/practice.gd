@@ -119,10 +119,10 @@ func _bring_next() -> void:
 	o.extras.assign(spec["extras"])
 	o.build_pending()
 	o.dialogue = orders.speak(o, Db.archetypes["vecina"])
-	var it_is := "lo" if it.meat == "suadero" else "la"
-	tasks = [["carne", "Echa %s al cazo" % ("el suadero" if it.meat == "suadero" else "la longaniza"), false], ["sacar", "Sáca%s cuando el aro esté en verde" % it_is, false],
-		["picar", "Píca%s en el tronco" % it_is, false], ["tortilla", "Calienta %s hasta el verde" % ("la tortilla" if it.qty == 1 else "las tortillas"), false], ["servir", "Sirve la carne", false],
-		["verdura", "Ponle " + " y ".join(it.toppings.map(func(x: String) -> String: return x)), false]]
+	var sua := it.meat == "suadero"
+	tasks = [["carne", "Echa el suadero al cazo" if sua else "Echa la longaniza al cazo", false], ["sacar", "Sácalo cuando el aro esté en verde" if sua else "Sácala cuando el aro esté en verde", false],
+		["picar", "Pícalo en el tronco" if sua else "Pícala en el tronco", false], ["tortilla", "Calienta la tortilla hasta el verde" if it.qty == 1 else "Calienta las tortillas hasta el verde", false], ["servir", "Sirve la carne", false],
+		["verdura", "Ponle cebolla y cilantro" if it.toppings.size() > 1 else "Ponle cebolla", false]]
 	if not o.extras.is_empty():
 		tasks.append(["extras", "Pon los limones y la salsa", false])
 	tasks.append(["entregar", "Toca el plato y cobra", false])
@@ -140,10 +140,10 @@ func _correct(want: Order.Item) -> void:
 	for p: MeatPiece in kitchen.pieces.duplicate():
 		if p.meat != want.meat:
 			kitchen.pieces.erase(p)
-			kitchen.said.emit("Esa no: te pidió %s." % want.meat)
+			kitchen.said.emit(Idioma.t("Esa no: te pidió %s.") % Idioma.t(want.meat))
 	for pl in kitchen.plates:
 		for t in pl.tacos:
 			for x: String in t.toppings.duplicate():
 				if t.is_filled() and x not in want.toppings:
 					t.toppings.erase(x)
-					kitchen.said.emit("Lo pidió sin %s." % x)
+					kitchen.said.emit(Idioma.t("Lo pidió sin %s.") % Idioma.thing(x))

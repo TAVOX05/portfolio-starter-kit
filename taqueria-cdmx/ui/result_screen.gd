@@ -78,7 +78,7 @@ func show_report(r: Dictionary, career: Career) -> void:
 	left.add_child(_center(Ui.label(TITLES[won], 60, Ui.FOSFO if won > 0 else Ui.NARANJA, true)))
 	_stars = Control.new()
 	_stars.custom_minimum_size = Vector2(500, 118)
-	_stars.draw.connect(_draw_stars)
+	_stars.draw.connect(_draw_stars.bind(_stars))
 	left.add_child(_stars)
 	left.add_child(_center(Ui.label("Ganancia de hoy", 28, Color(Ui.PAPEL, 0.8))))
 	_total = _center(Ui.label("$0", 92, Juice.GOLD if int(r["total"]) >= 0 else Ui.ROJO.lightened(0.25), true))
@@ -88,7 +88,7 @@ func show_report(r: Dictionary, career: Career) -> void:
 	if int(r["total"]) < 0:
 		left.add_child(_later(_center(Ui.label("Hoy ni para los insumos.\nLo que tenías guardado no se toca.", 25, Ui.NARANJA))))
 	elif won == 0:
-		left.add_child(_later(_center(Ui.label("Te faltaron %s para la estrella.\nLo ganado es tuyo." % Ui.money(r["falta"]), 25, Ui.NARANJA))))
+		left.add_child(_later(_center(Ui.label(Idioma.t("Te faltaron %s para la estrella.\nLo ganado es tuyo.") % Ui.money(r["falta"]), 25, Ui.NARANJA))))
 	_add_goal(v, career)
 	var row := Ui.hbox(18)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -112,7 +112,7 @@ func _savings(r: Dictionary, career: Career) -> Control:
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_child(Ui.label("Llevas", 30, Color(Ui.PAPEL, 0.8)))
 	var n := career.total_stars()
-	for t: Array in [[func(c: Control) -> void: Juice.draw_star(c, Vector2(20, 24), 19, true), "%d %s%s" % [n, "estrella" if n == 1 else "estrellas", " (+%d)" % int(r["nuevas"]) if int(r["nuevas"]) > 0 else ""]],
+	for t: Array in [[func(c: Control) -> void: Juice.draw_star(c, Vector2(20, 24), 19, true), "%s%s" % [Idioma.t("%d estrella" if n == 1 else "%d estrellas") % n, " (+%d)" % int(r["nuevas"]) if int(r["nuevas"]) > 0 else ""]],
 		[func(c: Control) -> void: Juice.draw_coin(c, Vector2(20, 24), 18), Ui.money(career.money)]]:
 		var icon := Control.new()
 		icon.custom_minimum_size = Vector2(40, 48)
@@ -131,10 +131,9 @@ func _fame(r: Dictionary) -> Control:
 	c.custom_minimum_size = Vector2(500, 58)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var up := now >= was
-	var move := "sube" if up else "baja"
 	var name_l := Ui.label(Career.fame_name(now), 27, Ui.PAPEL, true)
 	name_l.position = Vector2(62, -4)
-	var note := Ui.label("%d %% en su punto  ·  la fama %s %d" % [int(r["en_punto"]), move, maxi(1, absi(roundi(now) - roundi(was)))], 21, Ui.PUNTO[Punto.VERDE] if up else Ui.ROJO.lightened(0.2))
+	var note := Ui.label(Idioma.t("%d %% en su punto  ·  la fama sube %d" if up else "%d %% en su punto  ·  la fama baja %d") % [int(r["en_punto"]), maxi(1, absi(roundi(now) - roundi(was)))], 21, Ui.PUNTO[Punto.VERDE] if up else Ui.ROJO.lightened(0.2))
 	note.position = Vector2(62, 34)
 	c.add_child(name_l)
 	c.add_child(note)
@@ -158,9 +157,9 @@ func _ticket(r: Dictionary) -> Control:
 	var v := Ui.vbox(0)
 	p.add_child(v)
 	_row(v, "Vendiste", int(r["venta_tacos"]) + int(r["venta_refrescos"]) + int(r["propinas"]) + int(r["premios"]), true)
-	_row(v, "%d %s" % [r["tacos"], "taco" if int(r["tacos"]) == 1 else "tacos"], r["venta_tacos"])
+	_row(v, Idioma.t("%d taco" if int(r["tacos"]) == 1 else "%d tacos") % r["tacos"], r["venta_tacos"])
 	if int(r["refrescos"]) > 0:
-		_row(v, "%d %s" % [r["refrescos"], "refresco" if int(r["refrescos"]) == 1 else "refrescos"], r["venta_refrescos"])
+		_row(v, Idioma.t("%d refresco" if int(r["refrescos"]) == 1 else "%d refrescos") % r["refrescos"], r["venta_refrescos"])
 	_row(v, "Propinas", r["propinas"])
 	if int(r["premios"]) > 0:
 		_row(v, "Premios", r["premios"])
@@ -180,7 +179,7 @@ func _row(v: VBoxContainer, what: String, amount: int, head := false, color := U
 		line.custom_minimum_size = Vector2(0, 2)
 		v.add_child(line)
 	var h := Ui.hbox(10)
-	var a := Ui.label(what if head else "   " + what, 27 if head else 23, color, head)
+	var a := Ui.label(Idioma.t(what) if head else "   " + Idioma.t(what), 27 if head else 23, color, head)
 	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(a)
 	h.add_child(Ui.label(Ui.money(amount), 27 if head else 23, color, head))
@@ -192,14 +191,14 @@ func _add_goal(v: VBoxContainer, career: Career) -> void:
 	var id := career.next_upgrade()
 	if id == "":
 		return
-	var name_s: String = Db.upgrades[id]["nombre"]
+	var name_s := Idioma.t(Db.upgrades[id]["nombre"])
 	_next_cost = career.price(id)
 	var short := career.stars_needed(id) - career.total_stars()
-	var text := "Te faltan %s para: %s" % [Ui.money(_next_cost - career.money), name_s]
+	var text := Idioma.t("Te faltan %s para: %s") % [Ui.money(_next_cost - career.money), name_s]
 	if career.can_buy(id):
-		text = "¡Ya te alcanza!  %s" % name_s
+		text = Idioma.t("¡Ya te alcanza!  %s") % name_s
 	elif short > 0:
-		text = "Te %s para: %s" % ["falta 1 estrella" if short == 1 else "faltan %d estrellas" % short, name_s]
+		text = Idioma.t("Te falta 1 estrella para: %s") % name_s if short == 1 else Idioma.t("Te faltan %d estrellas para: %s") % [short, name_s]
 	v.add_child(_later(_center(Ui.label(text, 28, Ui.VERDE if career.can_buy(id) else Ui.PAPEL))))
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
@@ -251,11 +250,11 @@ func _process(dt: float) -> void:
 		_bar.value = float(_r["antes"]) + maxf(0.0, _r["total"]) * clampf((_t - COUNT[1]) / 0.8, 0.0, 1.0)
 	_stars.queue_redraw()
 
-func _draw_stars() -> void:
+func _draw_stars(on: Control) -> void:
 	for i in 3:
-		var at := Vector2(_stars.size.x * 0.5 + (i - 1) * 150.0, 66.0 - (12.0 if i == 1 else 0.0))
+		var at := Vector2(on.size.x * 0.5 + (i - 1) * 150.0, 66.0 - (12.0 if i == 1 else 0.0))
 		var r := 56.0 if i == 1 else 46.0
-		Juice.draw_star(_stars, at, r, false)
+		Juice.draw_star(on, at, r, false)
 		if i < _seen:
 			var age: float = _t - STAR_AT[i]
-			Juice.draw_star(_stars, at, r * (1.0 + 1.6 * exp(-age * 9.0) * cos(age * 12.0)), true)
+			Juice.draw_star(on, at, r * (1.0 + 1.6 * exp(-age * 9.0) * cos(age * 12.0)), true)

@@ -8,15 +8,11 @@ signal practice
 signal options
 signal leave
 
-const MARKER: Font = preload("res://assets/fonts/PermanentMarker-Regular.woff2")
-const PINK := Color(1.0, 0.36, 0.66)
-const GREEN := Color(0.42, 1.0, 0.45)
-const ORANGE := Color(1.0, 0.62, 0.16)
-const YELLOW := Color(0.93, 1.0, 0.18)
 const EDGE := 96.0
 const SAG := 34.0
 
 var career: Career
+var _from := Rect2()
 var _t := 0.0
 var _veil := ColorRect.new()
 var _shade := TextureRect.new()
@@ -53,50 +49,19 @@ func _ready() -> void:
 	_wire.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_wire.draw.connect(_draw_wire)
 	add_child(_wire)
-	_star = _paper("estrella", YELLOW, 50, Vector2(336, 336), func() -> void: play.emit())
-	_star.pivot_offset = _star.size * 0.5
-	_tag = Label.new()
-	_tag.add_theme_font_override("font", MARKER)
-	_tag.add_theme_font_size_override("font_size", 25)
-	_tag.add_theme_color_override("font_color", Color("b3121f"))
-	_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_star.add_child(_tag)
+	_star = _paper("estrella", Cartulina.YELLOW, 50, Vector2(336, 336), func() -> void: play.emit())
+	_tag = Cartulina.note(_star, 25)
 	_cards = [
-		_paper("cartulina_0", PINK, 30, Vector2(210, 140), func() -> void: practice.emit()),
-		_paper("cartulina_1", GREEN, 28, Vector2(210, 140), func() -> void: options.emit()),
-		_paper("cartulina_0", ORANGE, 29, Vector2(192, 124), func() -> void: leave.emit()),
+		_paper("cartulina_0", Cartulina.PINK, 30, Vector2(210, 140), func() -> void: practice.emit()),
+		_paper("cartulina_1", Cartulina.GREEN, 28, Vector2(210, 140), func() -> void: options.emit()),
+		_paper("cartulina_0", Cartulina.ORANGE, 29, Vector2(192, 124), func() -> void: leave.emit()),
 	]
 	for c in _cards:
-		c.pivot_offset = Vector2(c.size.x * 0.5, -6)
-		var peg := TextureRect.new()
-		peg.texture = preload("res://assets/ui/pinza.png")
-		peg.position = Vector2(c.size.x * 0.5 - 11, -46)
-		peg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		peg.size = Vector2(22, 54)
-		peg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		c.add_child(peg)
+		Cartulina.hang(c)
 	_build_disc()
 
-## Un botón que es un papel: la textura es blanca y aquí se tiñe.
 func _paper(tex: String, tint: Color, size_px: int, dim: Vector2, go: Callable) -> Button:
-	var b := Button.new()
-	b.focus_mode = Control.FOCUS_NONE
-	for state: String in ["normal", "hover", "pressed"]:
-		var s := StyleBoxTexture.new()
-		s.texture = load("res://assets/ui/%s.png" % tex)
-		s.content_margin_top = 30.0 if tex != "estrella" else 0.0
-		s.content_margin_bottom = 0.0 if tex != "estrella" else 46.0
-		s.modulate_color = tint if state != "pressed" else tint.darkened(0.18)
-		b.add_theme_stylebox_override(state, s)
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	b.add_theme_font_override("font", MARKER)
-	b.add_theme_font_size_override("font_size", size_px)
-	for k: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(k, Ui.TINTA)
-	b.add_theme_constant_override("line_spacing", -10)
-	b.size = dim
-	b.pressed.connect(func() -> void: Sfx.play("whoosh", -14.0); go.call())
+	var b := Cartulina.button(tex, tint, size_px, dim, go)
 	add_child(b)
 	return b
 
@@ -116,23 +81,25 @@ func _ink(size_px: int, go: Callable) -> Button:
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.add_theme_font_override("font", MARKER)
+	b.add_theme_font_override("font", Cartulina.MARKER)
 	b.add_theme_font_size_override("font_size", size_px)
 	for k: String in ["font_color", "font_hover_color", "font_focus_color"]:
 		b.add_theme_color_override(k, Color.WHITE)
-	b.add_theme_color_override("font_pressed_color", YELLOW)
+	b.add_theme_color_override("font_pressed_color", Cartulina.YELLOW)
 	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	b.add_theme_constant_override("outline_size", 9)
-	b.pressed.connect(func() -> void: go.call(); _write())
+	b.pressed.connect(func() -> void: go.call(); write())
 	add_child(b)
 	return b
 
-func open(p_career: Career) -> void:
+## `from`: de dónde viene volando el rótulo, si ya estaba a la vista.
+func open(p_career: Career, from := Rect2()) -> void:
 	career = p_career
+	_from = from
 	visible = true
-	_write()
-	_arrange()
 	_t = 0.0
+	write()
+	_arrange()
 
 ## Dónde va el rótulo aquí; la pantalla de carga lo trae volando hasta este lugar.
 func logo_rect() -> Rect2:
@@ -144,17 +111,28 @@ func lend_logo(on: bool) -> void:
 func veil(k: float) -> void:
 	_veil.color.a = k
 
-func _write() -> void:
+## También cuando cambia el idioma.
+func write() -> void:
 	var fresh := career.day == 1 and career.money == 0.0
-	_star.text = "¡Pásele!"
-	_star.add_theme_font_size_override("font_size", 60)
-	_tag.text = "abrir el puesto" if fresh else "día %d · %s" % [career.day, Ui.money(career.money)]
-	_cards[0].text = "Aprende\na taquear"
-	_cards[1].text = "Opciones"
-	_cards[2].text = "Ya me voy"
-	_disc_button.text = "Suena: %s" % Sfx.song_title() if Sfx.music_on else "Música apagada"
+	write_on(_star, "¡Pásele!", 60, 236.0)
+	_tag.text = Idioma.t("abrir el puesto") if fresh else Idioma.t("día %d · %s") % [career.day, Ui.money(career.money)]
+	_tag.add_theme_font_size_override("font_size", Ui.fit(Cartulina.MARKER, _tag.text, 25, 216.0))
+	write_on(_cards[0], "Aprende\na taquear", 30, 172.0)
+	write_on(_cards[1], "Opciones", 28, 172.0)
+	write_on(_cards[2], "Ya me voy", 29, 156.0)
+	_disc_button.text = _playing()
 	_next.text = "Otra rola »"
 	_next.visible = Sfx.music_on
+
+## Escribe en el papel, en el idioma que toca, tan grande como quepa.
+static func write_on(b: Button, text: String, px: int, room: float) -> void:
+	b.text = text
+	for line in Idioma.t(text).split("\n"):
+		px = Ui.fit(Cartulina.MARKER, line, px, room)
+	b.add_theme_font_size_override("font_size", px)
+
+static func _playing() -> String:
+	return Idioma.t("Suena: %s") % Sfx.song_title() if Sfx.music_on else "Música apagada"
 
 func _wire_at(x: float) -> float:
 	var from := size.x * 0.50
@@ -162,7 +140,9 @@ func _wire_at(x: float) -> float:
 	return lerpf(-14.0, 30.0, k) + SAG * 4.0 * k * (1.0 - k)
 
 func _arrange() -> void:
-	_logo.fit(logo_rect())
+	var home := logo_rect()
+	var fly := smoothstep(0.0, 1.0, clampf(_t / 0.7, 0.0, 1.0)) if _from.has_area() else 1.0
+	_logo.fit(Rect2(_from.position.lerp(home.position, fly), _from.size.lerp(home.size, fly)))
 	_star.position = Vector2(size.x - EDGE - _star.size.x + 14.0, size.y - _star.size.y - 26.0)
 	_tag.size = Vector2(_star.size.x, 40)
 	_tag.position = Vector2(0, _star.size.y * 0.5 + 8)
@@ -188,24 +168,23 @@ func _process(dt: float) -> void:
 	# Entrada: la estrella brota, las cartulinas bajan por el cable y el disco entra rodando.
 	var pop := clampf((_t - 0.25) / 0.45, 0.0, 1.0)
 	_star.rotation = deg_to_rad(-6.0 + 1.6 * sin(_t * 1.1) - 40.0 * pow(1.0 - pop, 2.0))
-	_star.scale = Vector2.ONE * (1.0 + 2.7 * pow(pop - 1.0, 3.0) + 1.7 * pow(pop - 1.0, 2.0)) * (1.0 + 0.022 * sin(_t * 3.4)) * (0.94 if _star.button_pressed else 1.0)
+	_star.scale = Vector2.ONE * Cartulina.pop(pop) * (1.0 + 0.022 * sin(_t * 3.4)) * (0.94 if _star.button_pressed else 1.0)
 	for i in _cards.size():
 		_cards[i].position.y -= 260.0 * exp(-6.0 * maxf(_t - 0.12 * i, 0.0))
 	var roll := 420.0 * exp(-5.0 * _t)
 	for c: Control in [_disc, _disc_button, _next]:
 		c.position.x -= roll
 	for i in _cards.size():
-		_cards[i].rotation = deg_to_rad(2.2 * sin(_t * 1.25 + i * 1.9) + 16.0 * exp(-_t * 1.6) * sin(_t * 5.0 + i))
+		_cards[i].rotation = Cartulina.sway(_t, i)
 	if Sfx.music_on:
 		_disc.rotation += dt * 1.9
 	_disc.modulate = Color.WHITE if Sfx.music_on else Color(0.45, 0.45, 0.5)
-	if Sfx.music_on and _disc_button.text != "Suena: %s" % Sfx.song_title():
-		_write()
+	if _disc_button.text != _playing():
+		write()
 
 func _draw_wire() -> void:
 	var pts := PackedVector2Array()
 	for i in 33:
 		var x := lerpf(size.x * 0.50, size.x + 10.0, i / 32.0)
 		pts.append(Vector2(x, _wire_at(x)))
-	_wire.draw_polyline(pts, Color(0, 0, 0, 0.55), 6.0, true)
-	_wire.draw_polyline(pts, Color(0.62, 0.56, 0.44), 3.0, true)
+	Cartulina.draw_wire(_wire, pts)

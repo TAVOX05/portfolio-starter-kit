@@ -12,6 +12,9 @@ var _beats := {}
 var _main: Node
 
 func _initialize() -> void:
+	for f: String in ["partida.json", "ajustes.cfg"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
+	root.get_node("Ajustes").idioma = ""
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 
 func _process(dt: float) -> bool:
@@ -47,15 +50,15 @@ func _process(dt: float) -> bool:
 	if _main.curtain.visible:
 		return false
 	var layers: Array = _main.get_node("Capa").get_children().map(func(n: Node) -> String: return n.name)
-	if layers.slice(0, 5) != ["Hud", "Mejoras", "Resultado", "Inicio", "Cortina"]:
+	if layers.slice(0, 5) != ["Hud", "Mejoras", "Resultado", "Inicio", "Idiomas"] or layers[5] != "Cortina":
 		return _bad("las pantallas quedaron revueltas: %s" % [layers])
 	if is_equal_approx((_main.view.get_node("ReflejoCalle") as Node3D).position.y, 1.6):      # como viene en la escena
 		return _bad("el reflejo de la calle se tomó con el puesto todavía escondido")
 	if root.get_node_or_null("Arranque") != null:
 		return _bad("se quedó la escena de arranque")
-	var logo: Control = _main.title._logo
-	if not _main.title.visible or not logo.is_visible_in_tree():
-		return _bad("el inicio no trae su rótulo")
+	var logo: Control = _main.languages._logo      # recién instalado, lo primero es escoger idioma
+	if not _main.languages.visible or not logo.is_visible_in_tree():
+		return _bad("la primera pantalla no trae su rótulo")
 	var fly: Control = _main.curtain._sign
 	if fly.position.distance_to(logo.position) > 0.5 or fly.size.distance_to(logo.size) > 0.5:
 		return _bad("el rótulo brinca al llegar: %s y %s" % [fly.get_rect(), logo.get_rect()])

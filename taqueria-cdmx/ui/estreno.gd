@@ -65,7 +65,7 @@ func show_item(view: PuestoView, id: String, level: int) -> void:
 	_eye = spot[0]
 	_look = spot[1]
 	_name.text = Db.upgrades[id]["nombre"]
-	_desc.text = "Ya está en tu puesto" if Career.max_level(id) == 1 else "Nivel %d · ya está en tu puesto" % level
+	_desc.text = "Ya está en tu puesto" if Career.max_level(id) == 1 else Idioma.t("Nivel %d · ya está en tu puesto") % level
 	_t = 0.0
 	visible = true
 	_place()

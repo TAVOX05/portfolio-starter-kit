@@ -24,6 +24,7 @@ var options := OptionsScreen.new()
 var pace := Ritmo.new()
 var cinema: Cinema
 var estreno := Estreno.new()
+var languages := LanguageScreen.new()
 var _visit: Control              ## «Ver mi puesto»: un toque regresa a la tienda
 var _backdrop: Shift             ## el puesto lleno que se ve detrás del inicio
 var _stage := Warm.CREW          ## en qué va lo que pasa detrás de la cortina
@@ -65,6 +66,9 @@ func _ready() -> void:
 	hud.skip_practice.connect(_end_practice.bind(true))
 	result.shop.connect(_open_shop)
 	result.again.connect(func() -> void: _start_shift(int(shift.level["dia"])))
+	$Capa.add_child(languages)
+	$Capa.move_child(languages, curtain.get_index())
+	languages.chosen.connect(func() -> void: _open_title(languages.logo_rect()))
 	_build_pause()
 	_build_options()
 	_load_game()
@@ -75,7 +79,7 @@ func _ready() -> void:
 func _process(dt: float) -> void:
 	if curtain.visible and not curtain.leaving():
 		_warm_up(dt)
-	if title.visible:
+	if title.visible or languages.visible:
 		_backdrop.kitchen.trompo.tick(dt, 0.0, false)      # el trompo gira, nada se quema
 		Sfx.update_kitchen(_backdrop.kitchen, null)
 	if not running:
@@ -135,9 +139,12 @@ func _warm_up(dt: float) -> void:
 			_left -= 1
 			curtain.goal = 0.985 - 0.045 * _left / (Cinema.SHOTS.size() + 1)
 			if _left <= 0:
-				_open_title()
-				cinema.start(0, FIRST_LOOK)      # la misma imagen que el fondo de la carga: al abrirse cobra vida
-				title.lend_logo(true)
+				if Ajustes.idioma == "":
+					_open_languages()
+				else:
+					_open_title()
+					cinema.start(0, FIRST_LOOK)      # la misma imagen que el fondo de la carga: al abrirse cobra vida
+				_front().lend_logo(true)
 				curtain.goal = 0.99
 				_left = 4
 				_stage = Warm.TITLE
@@ -147,8 +154,8 @@ func _warm_up(dt: float) -> void:
 				_heat = null
 				Surtido.let_go()
 				add_child(pace)          # hasta aquí: compilar shaders no cuenta como lentitud
-				curtain.gone.connect(title.lend_logo.bind(false))
-				curtain.leave(title.logo_rect())
+				curtain.gone.connect(_front().lend_logo.bind(false))
+				curtain.leave(_front().logo_rect())
 				_stage = Warm.DONE
 
 ## Cada toma del inicio y la vista del taquero pasan por la cortina: así nada se compila a la vista.
@@ -176,18 +183,34 @@ func _show_backdrop() -> void:
 		_backdrop.customers[i].phase = Customer.Phase.EATING if i % 2 == 0 else Customer.Phase.WAITING
 	view.seat_all()
 
-func _open_title() -> void:
+## `from`: de dónde viene volando el rótulo.
+func _open_title(from := Rect2()) -> void:
+	_set_stage()
+	_save_game()
+	view.show_crew(true)
+	cinema.start()
+	title.open(career, from)
+
+## El puesto lleno atrás y nada más enfrente.
+func _set_stage() -> void:
 	if view.shift != _backdrop or _backdrop == null:      # vienes de un turno o de la tienda: regresan la gente y la carne
 		_show_backdrop()
 	view.visible = true
 	shop.visible = false
 	hud.visible = false
-	_save_game()
 	Sfx.music(-9.0)
 	view.furnish(career)
-	view.show_crew(true)
-	cinema.start()
-	title.open(career)
+
+## Al empezar de cero: el taquero pregunta en qué idioma te sirve.
+func _open_languages() -> void:
+	_set_stage()
+	view.show_crew(true, true)
+	cinema.beside(PuestoView.CREW)
+	languages.open(Idioma.now)
+
+## La que sigue a la cortina de carga.
+func _front() -> Control:
+	return languages if languages.visible else title
 
 ## Se acaba la función: regresa la cámara del taquero.
 func _close_title() -> void:
@@ -261,10 +284,10 @@ func _start_shift(day: int) -> void:
 	_run(Shift.new(career, Db.level(day), randi()))
 	var kind := Db.kind_name(shift.level)
 	if career.is_new():
-		hud.juice.shout("¡Ahora sí, de verdad!", "Día 1  ·  gana %s y te llevas tu primera estrella" % Ui.money(shift.goal(1)), Ui.FOSFO, 110, 2.2)
+		hud.juice.shout("¡Ahora sí, de verdad!", Idioma.t("Día 1  ·  gana %s y te llevas tu primera estrella") % Ui.money(shift.goal(1)), Ui.FOSFO, 110, 2.2)
 		career.learn("punto")
 	elif "punto" in career.learned:
-		hud.juice.shout("Día %d" % day if kind == "" else "Día %d  ·  ¡%s!" % [day, kind], "%s  ·  gana %s" % [shift.level["titulo"], Ui.money(shift.goal(1))] if kind == "" else "Hoy cae la banda más seguido  ·  gana %s" % Ui.money(shift.goal(1)), Ui.FOSFO if kind == "" else Ui.ROSA, 130 if kind == "" else 96, 1.7 if kind == "" else 2.3)
+		hud.juice.shout(Idioma.t("Día %d") % day if kind == "" else Idioma.t("Día %d  ·  ¡%s!") % [day, Idioma.t(kind)], Idioma.t("%s  ·  gana %s") % [Idioma.t(shift.level["titulo"]), Ui.money(shift.goal(1))] if kind == "" else Idioma.t("Hoy cae la banda más seguido  ·  gana %s") % Ui.money(shift.goal(1)), Ui.FOSFO if kind == "" else Ui.ROSA, 130 if kind == "" else 96, 1.7 if kind == "" else 2.3)
 	else:                                # quien ya jugaba no pasa por el tutorial: se le dice una vez
 		hud.juice.shout("Sácalo en verde", "Carne y tortilla en su punto: más propina y más fama", Ui.PUNTO[Punto.VERDE], 110, 3.2)
 		career.learn("punto")
@@ -288,7 +311,7 @@ func _start_practice() -> void:
 	(shift as Practice).lesson.connect(_on_lesson)
 
 func _on_lesson(n: int) -> void:
-	hud.juice.shout("Lección %d" % n if n > 1 else "¡Te enseño!", "%s. Toca donde te señala el dedo." % Practice.LESSONS[n - 1][1] if n > 1 else "Toca donde te señala el dedo. Aquí nada se quema.", Ui.FOSFO, 100, 1.6)
+	hud.juice.shout(Idioma.t("Lección %d") % n if n > 1 else "¡Te enseño!", Idioma.t("%s. Toca donde te señala el dedo.") % Idioma.t(Practice.LESSONS[n - 1][1]) if n > 1 else "Toca donde te señala el dedo. Aquí nada se quema.", Ui.FOSFO, 100, 1.6)
 
 ## La primera vez se queda con lo que ganó, y con eso hace su primera compra antes de abrir el día 1.
 ## Quien lo salta va directo al día 1; la compra se le enseña al terminar, cuando ya le alcance.
@@ -387,12 +410,18 @@ func _build_options() -> void:
 	options.closed.connect(func() -> void: _pause.visible = get_tree().paused; _save_game())
 	options.help_changed.connect(func(on: bool) -> void: career.help = on)
 	options.tutorial.connect(_start_practice)
-	options.restart.connect(func() -> void: _reset_career(); _open_title())
+	options.restart.connect(func() -> void: _reset_career(); _close_title(); _open_languages())
 	Ajustes.changed.connect(_on_settings)
 
 func _on_settings() -> void:
 	pace.start_over()
 	Calidad.apply(Ajustes.calidad, Ajustes.fps, view)
+	if title.visible:
+		title.write()
+	if shift != null:                    # en pausa: lo que ya pidieron también cambia de idioma
+		for c in shift.customers:
+			c.order.dialogue = Habla.order(c.order)
+		hud.write()
 
 ## Deja el turno a medias: no suma ni resta nada.
 func _quit_to_title() -> void:

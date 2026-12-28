@@ -259,4 +259,4 @@ func _convert() -> void:
 		if id not in upgrades:
 			upgrades.append(id)
 	if day > 1:
-		songs.assign(Db.songs.keys().filter(func(x: String) -> bool: return float(Db.songs[x]["precio"]) > 0.0))
+		songs.assign(["fiesta_en_la_esquina", "sabor_del_comal", "fuego_en_el_asfalto"])      # las que entonces eran de todos

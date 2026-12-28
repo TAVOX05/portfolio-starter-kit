@@ -639,20 +639,19 @@ func _change_order() -> bool:
 		if open.is_empty():
 			continue
 		var it: Order.Item = open[rng.randi() % open.size()]
-		var text := ""
 		if it.meat == "tripa":
 			it.state = "suave" if it.state == "bien_dorada" else "bien_dorada"
-			text = "No, espérame: una de tripa mejor %s." % ("suave" if it.state == "suave" else "bien dorada")
+			c.order.change = ["No, espérame: una de tripa mejor suave." if it.state == "suave" else "No, espérame: una de tripa mejor bien dorada."]
 		elif "cebolla" in it.toppings:
 			it.toppings.erase("cebolla")
-			text = "Oye, jefe, a uno de %s quítale la cebolla." % it.meat
+			c.order.change = ["Oye, jefe, a uno de %s quítale la cebolla.", it.meat]
 		else:
 			it.tortilla = "sencilla" if it.tortilla == "con_copia" else "con_copia"
-			text = "Uno de %s mejor %s, ¿no?" % [it.meat, "con copia" if it.tortilla == "con_copia" else "con una tortilla"]
-		c.order.dialogue += " " + text
+			c.order.change = ["Uno de %s mejor con copia, ¿no?" if it.tortilla == "con_copia" else "Uno de %s mejor con una tortilla, ¿no?", it.meat]
+		c.order.dialogue = Habla.order(c.order)
 		c.heard_ago = 0.0
 		c.patience = minf(c.patience + 6.0, c.patience_max)
-		spoke.emit(c, text)
+		spoke.emit(c, Habla.change(c.order))
 		return true
 	return false
 

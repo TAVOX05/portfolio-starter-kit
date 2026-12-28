@@ -36,7 +36,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		var t := e as InputEventScreenTouch
 		if t.pressed:
 			if shift.busy > 0.0:
-				hint.emit("Traes las manos ocupadas: %d s" % ceili(shift.busy))
+				hint.emit(Idioma.t("Traes las manos ocupadas: %d s") % ceili(shift.busy))
 				return
 			_down(t.index, t.position)
 		elif _fingers.has(t.index):
@@ -181,7 +181,7 @@ func _down(id: int, pos: Vector2) -> void:
 			g["pina"] = pos.y < view.screen(Layout.TROMPO + Vector3(0, 0.55, 0)).y
 		"lumbre":
 			k.trompo.low_flame = not k.trompo.low_flame
-			hint.emit("Lumbre del trompo: %s" % ("baja" if k.trompo.low_flame else "alta"))
+			hint.emit("Lumbre del trompo: baja" if k.trompo.low_flame else "Lumbre del trompo: alta")
 		"plastico":
 			k.toggle_lid()
 		"vapor":
@@ -406,7 +406,7 @@ func _deliver(plate: int, c: Customer) -> void:
 func _tap_topping(what: String) -> void:
 	var to := TacoQueue.topping_targets(shift, what)
 	if to.is_empty():
-		hint.emit("Nadie espera %s ahorita." % ("piña" if what == "pina" else what))
+		hint.emit(Idioma.t("Nadie espera %s ahorita.") % Idioma.thing(what))
 		return
 	for i: int in to[1]:
 		shift.kitchen.add_topping(to[0], i, what)
@@ -479,20 +479,20 @@ func carry() -> Dictionary:
 			"piece":
 				if g["piece"] not in k.pieces:
 					continue
-				out["text"] = g["piece"].meat
+				out["text"] = Idioma.t(g["piece"].meat)
 				for i in k.piles.size():
 					if k.piles[i].accepts(g["piece"].meat):
 						out["targets"].append(Layout.BLOCK + Layout.PILES[i])
 			"pile":
 				if g["chopped"] or k.piles[g["pile"]].is_empty():
 					continue
-				out["text"] = k.piles[g["pile"]].kind()
+				out["text"] = Idioma.t(k.piles[g["pile"]].kind())
 				for pi in k.plates.size():
 					for j in k.plates[pi].tacos.size():
 						if not k.plates[pi].tacos[j].is_filled():
 							out["targets"].append(Layout.taco_slot(pi, j))
 			"topping", "extra":
-				out["text"] = "refresco de " + String(Db.DRINKS[g["what"]]) if g["what"] in Db.DRINKS else {"pina": "piña", "limon": "limones", "salsa_verde": "salsa verde", "salsa_roja": "salsa roja", "salsa_arbol": "salsa de árbol"}.get(g["what"], g["what"])
+				out["text"] = Idioma.t("refresco de %s") % Idioma.t(Db.DRINKS[g["what"]]) if g["what"] in Db.DRINKS else Idioma.thing(g["what"])
 			_:
 				continue
 		return out

@@ -47,19 +47,22 @@ func money(from: Vector2, to: Vector2, amount: int, tag := "", color := Ui.FOSFO
 		var side := Vector2(randf_range(-150, 150), randf_range(-150, -30))
 		_coins.append({"a": from + Vector2(randf_range(-26, 26), randf_range(-16, 16)), "b": from + side, "c": to, "t": -0.028 * i, "r": randf_range(13, 18), "s": randf() * TAU,
 			"pay": amount if i == 0 else 0})
-	_texts.append({"at": from + Vector2(0, -10), "text": "+" + Ui.money(amount), "tag": tag, "color": color, "size": clampi(44 + amount / 3, 46, 84), "t": 0.0})
+	_texts.append({"at": from + Vector2(0, -10), "text": "+" + Ui.money(amount), "tag": Idioma.t(tag), "color": color, "size": clampi(44 + amount / 3, 46, 84), "t": 0.0})
 
 ## Dinero que se va: letrero rojo que se cae, con el motivo.
 func loss(at: Vector2, amount: float, why: String) -> void:
-	_texts.append({"at": at, "text": "-" + Ui.cost(amount), "tag": why, "color": Ui.ROJO.lightened(0.25), "size": 62, "t": 0.0, "fall": true})
+	_texts.append({"at": at, "text": "-" + Ui.cost(amount), "tag": Idioma.t(why), "color": Ui.ROJO.lightened(0.25), "size": 62, "t": 0.0, "fall": true})
 
 ## Letrerito que sube, sin dinero: qué tal salió la carne o la tortilla.
 func note(at: Vector2, text: String, color: Color) -> void:
+	text = Idioma.t(text)
 	if not _texts.is_empty() and _texts[-1]["text"] == text and _texts[-1]["t"] < 0.12:
 		return                       # las tortillas salen juntas: con decirlo una vez basta
 	_texts.append({"at": at, "text": text, "tag": "", "color": color, "size": 42, "t": 0.0})
 
 func shout(text: String, sub := "", color := Ui.FOSFO, size_px := 110, seconds := 1.2) -> void:
+	text = Idioma.t(text)
+	sub = Idioma.t(sub)
 	if _shouts.size() > 2:
 		_shouts.resize(2)
 	_shouts.append({"text": text, "sub": sub, "color": color, "size": size_px, "t": 0.0, "life": seconds})

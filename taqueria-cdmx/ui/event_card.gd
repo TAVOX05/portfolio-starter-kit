@@ -153,9 +153,9 @@ func _draw() -> void:
 ## El botón: late, se hunde al tocarlo y dice cuánto falta. El dedo hace el gesto a su lado.
 func _push(r: Rect2) -> void:
 	var missing := _need() - _done()
-	var text: String = TANK[mini(shift.gas_steps, 2)] if _mode == "steps" else BUTTON[_mode]
+	var text := Idioma.t(TANK[mini(shift.gas_steps, 2)] if _mode == "steps" else BUTTON[_mode])
 	if _mode != "steps" and _done() > 0:
-		text = LAST[_mode] if missing == 1 else MORE[_mode] % missing
+		text = Idioma.t(LAST[_mode]) if missing == 1 else Idioma.t(MORE[_mode]) % missing
 	var beat := fmod(_t, 0.8) / 0.8
 	draw_style_box(_ring(Color(Ui.FOSFO, 0.7 * (1.0 - beat))), r.grow(4.0 + 22.0 * beat))
 	var grow := 5.0 * sin(_t * 9.0) - 12.0 * _press
@@ -166,7 +166,7 @@ func _push(r: Rect2) -> void:
 			var x := r.position.x + 40.0 + fmod(_t * 190.0 + i * 100.0, 500.0)
 			var y := r.end.y - 20.0
 			draw_polyline(PackedVector2Array([Vector2(x - 10, y - 10), Vector2(x, y), Vector2(x - 10, y + 10)]), Color(Ui.TINTA, 0.55), 5.0, true)
-	_line(text, r.get_center().y + (17.0 if _mode != "swipe" else 5.0), 50, Ui.TINTA)
+	_line(text, r.get_center().y + (17.0 if _mode != "swipe" else 5.0), 50, Ui.TINTA, Ui.title_font, r.size.x - 40.0)
 	match _mode:
 		"swipe":
 			var go := smoothstep(0.1, 0.8, fmod(_t, 1.2) / 1.2)
@@ -231,6 +231,7 @@ func _meter(r: Rect2, k: float, c: Color) -> void:
 		draw_style_box(Ui.box(c, 8, 0, 0), Rect2(r.position, Vector2(maxf(16.0, r.size.x * k), r.size.y)))
 
 ## Renglón centrado que se achica si no cabe.
-func _line(text: String, y: float, px: int, c: Color, f: Font = Ui.title_font) -> void:
-	px = Ui.fit(f, text, px, W - 60.0)
+func _line(text: String, y: float, px: int, c: Color, f: Font = Ui.title_font, room := W - 60.0) -> void:
+	text = Idioma.t(text)
+	px = Ui.fit(f, text, px, room)
 	draw_string(f, Vector2(size.x * 0.5 - f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)

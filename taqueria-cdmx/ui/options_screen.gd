@@ -45,6 +45,7 @@ func _ready() -> void:
 	var levels := [["auto", "Automático"]]
 	for id: String in Calidad.available():
 		levels.append([id, Calidad.LEVELS[id]["nombre"]])
+	_row(v, "idioma", "Idioma", Idioma.ALL.map(func(id: String) -> Array: return [id, Idioma.NAME[id]]))
 	_row(v, "calidad", "Gráficos", levels)
 	v.add_child(_what)
 	_row(v, "fps", "Cuadros por segundo", Calidad.rates().map(func(r: int) -> Array: return [r, str(r)]))
@@ -120,9 +121,9 @@ func _paint() -> void:
 			for c: String in ["font_color", "font_hover_color"]:
 				b.add_theme_color_override(c, Ui.TINTA if on else Ui.PAPEL)
 	var level: String = Calidad.level(Ajustes.calidad)
-	_what.text = {"auto": "Automático: ahora en %s; baja solo si el teléfono se calienta." % Calidad.LEVELS[level]["nombre"], "minimo": "Mínimo: menos detalle y sin sombras. Para teléfonos sencillos o para cuidar la pila.",
+	_what.text = {"auto": Idioma.t("Automático: ahora en %s; baja solo si el teléfono se calienta.") % Idioma.t(Calidad.LEVELS[level]["nombre"]), "minimo": "Mínimo: menos detalle y sin sombras. Para teléfonos sencillos o para cuidar la pila.",
 		"medio": "Medio: con sombras, imagen un poco menos nítida.", "maximo": "Máximo: todo el detalle del puesto.", "ultra": "Ultra: más nítido y sombras más finas. Calienta y gasta más pila."}[Ajustes.calidad]
-	_phone.text = "Tu teléfono: %s\nRecomendado: %s" % [Calidad.gpu_name().get_slice("(", 0).strip_edges().left(26), Calidad.LEVELS[Calidad.recommended()]["nombre"]]
+	_phone.text = Idioma.t("Tu teléfono: %s\nRecomendado: %s") % [Calidad.gpu_name().get_slice("(", 0).strip_edges().left(26), Idioma.t(Calidad.LEVELS[Calidad.recommended()]["nombre"])]
 	_restart.text = "¿Seguro? Toca otra vez" if _sure else "Empezar de cero"
 	_restart.add_theme_stylebox_override("normal", Ui.box(Ui.ROJO if _sure else Ui.PAPEL, 6, 16, 8))
 	_panel.reset_size()

@@ -72,9 +72,9 @@ static func _judge(spec: Order.Item, t: Taco, res: Dictionary) -> void:
 			_fault(res, 0.75, "Está medio seca, ¿no?")
 	for x: String in Taco.TOPPINGS:
 		if x in t.toppings and x not in spec.toppings:
-			_fault(res, 0.6, "Te dije sin %s." % ("piña" if x == "pina" else x))
+			_fault(res, 0.6, Idioma.t("Te dije sin %s.") % Idioma.thing(x))
 		elif x in spec.toppings and x not in t.toppings:
-			_fault(res, 0.8, "Le faltó %s." % ("piña" if x == "pina" else x))
+			_fault(res, 0.8, Idioma.t("Le faltó %s.") % Idioma.thing(x))
 	if t.tortilla != spec.tortilla:
 		_fault(res, 0.85, "Era con copia, joven." if spec.tortilla == "con_copia" else "Era sencilla.")
 	if spec.meat == "campechano" and absf(t.suadero_ratio - 0.5) > 0.18:

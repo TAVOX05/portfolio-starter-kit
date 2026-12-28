@@ -14,7 +14,8 @@ signal tour                   ## quiere ver su puesto
 const EDGE := 96              ## margen a los lados: lo que se toca no va en la orilla
 const TABS := [["puesto", "Puesto"], ["equipo", "Equipo"], ["taquero", "Taquero"], ["rolas", "Rolas"], ["insumos", "Insumos"]]
 const PIECES := {"mandil": "Mandil", "camisa": "Camisa", "pantalon": "Pantalón", "cabeza": "Sombrero"}
-const DISC := {"fiesta_en_la_esquina": Color("ff5fa2"), "sabor_del_comal": Color("f0a030"), "fuego_en_el_asfalto": Color("e23b2a"), "noche_en_san_felipe": Color("5a78e0"), "el_sazon_de_la_esquina": Color("6fbf45")}
+const DISC := {"fiesta_en_la_esquina": Color("ff5fa2"), "sabor_del_comal": Color("f0a030"), "fuego_en_el_asfalto": Color("e23b2a"), "noche_en_san_felipe": Color("5a78e0"), "el_sazon_de_la_esquina": Color("6fbf45"),
+	"sabor_y_herencia": Color("b56be0"), "odore_tomodachi": Color("3fd0c9")}
 
 var career: Career
 var day := 1
@@ -82,11 +83,11 @@ func rebuild() -> void:
 
 ## Primero la compra, luego abrir el día. Con eso ya sabe todo lo que hay que saber de esta pantalla.
 func _guide() -> void:
-	var head := "Tutorial · lección %d de %d" % [Practice.LESSONS.size(), Practice.LESSONS.size()] if career.is_new() else "Tu primera compra"
+	var head := Idioma.t("Tutorial · lección %d de %d") % [Practice.LESSONS.size(), Practice.LESSONS.size()] if career.is_new() else "Tu primera compra"
 	var id := career.first_buy()
 	if id != "":
-		var paid := "Tu compadre te completa con %s para la primera. " % Ui.money(_gift) if _gift > 0 else ""
-		_teach.say(find_child("compra_" + id, true, false), head, Practice.LESSONS[-1][0], "Con lo que ganas compras lo que hace crecer el puesto. %s\nToca el precio." % paid)
+		var paid := Idioma.t("Tu compadre te completa con %s para la primera. ") % Ui.money(_gift) if _gift > 0 else ""
+		_teach.say(find_child("compra_" + id, true, false), head, Practice.LESSONS[-1][0], Idioma.t("Con lo que ganas compras lo que hace crecer el puesto. %s\nToca el precio.") % paid)
 	else:
 		_teach.say(_open_button, head, "¡Ya es tuya!", "Los refrescos ya salen en tu barra. Gana estrellas: abren el día que sigue y compras más grandes.")
 
@@ -97,8 +98,10 @@ func _show_places() -> void:
 func _top() -> Control:
 	var h := Ui.hbox(14)
 	h.add_child(Ui.button("Inicio", func() -> void: back.emit(), 26, Ui.PAPEL, Vector2(120, 60)))
+	var names := " ".join(TABS.map(func(t: Array) -> String: return Idioma.t(t[1])))
+	var px := Ui.fit(Ui.title_font, names, 30, 540.0)
 	for t: Array in TABS:
-		var b := Ui.button(t[1], _show_tab.bind(t[0]), 30, Ui.FOSFO if t[0] == tab else Color(0.30, 0.28, 0.27), Vector2(0, 60))
+		var b := Ui.button(t[1], _show_tab.bind(t[0]), px, Ui.FOSFO if t[0] == tab else Color(0.30, 0.28, 0.27), Vector2(0, 60))
 		b.name = "tab_" + String(t[0])
 		if t[0] != tab:
 			for k: String in ["font_color", "font_hover_color"]:
@@ -108,7 +111,8 @@ func _top() -> Control:
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(gap)
 	h.add_child(_purse(func(c: Control) -> void: Juice.draw_fame(c, Vector2(21, 33), 20, Career.fame_level(career.fame))))
-	var known := Ui.label(Career.fame_name(career.fame), 23, Ui.PAPEL, true)      # en dos renglones: el dinero crece
+	var rank := Idioma.t(Career.fame_name(career.fame))
+	var known := Ui.label(rank, Ui.fit_words(Ui.title_font, rank, 23, 124.0), Ui.PAPEL, true)      # en dos renglones: el dinero crece
 	known.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	known.custom_minimum_size = Vector2(126, 0)
 	known.add_theme_constant_override("line_spacing", -7)
@@ -213,8 +217,10 @@ func _show_piece(p: String) -> void:
 func _draw_piece(b: Button, p: String) -> void:
 	var tex := UpgradeIcon.garment(career.wearing(p))
 	b.draw_texture_rect(tex, Rect2(26, 2, 98, 77), false)
-	var w := Ui.title_font.get_string_size(PIECES[p], HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x
-	b.draw_string(Ui.title_font, Vector2((b.size.x - w) * 0.5, 100), PIECES[p], HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Ui.TINTA if p == piece else Ui.PAPEL)
+	var word := Idioma.t(PIECES[p])
+	var px := Ui.fit(Ui.title_font, word, 25, b.size.x - 16.0)
+	var w := Ui.title_font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	b.draw_string(Ui.title_font, Vector2((b.size.x - w) * 0.5, 100), word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Ui.TINTA if p == piece else Ui.PAPEL)
 
 func _garment(id: String) -> Control:
 	var g: Dictionary = Db.outfits[id]
@@ -258,7 +264,7 @@ func _buy_garment(id: String) -> void:
 	if career.buy_outfit(id):
 		_trying.clear()
 		dressed.emit()
-		_celebrate("¡Qué elegancia!" if int(Db.outfits[id]["estrellas"]) >= 12 else "¡Tuyo!", "%s  ·  +1 %% de propina" % Db.outfits[id]["nombre"])
+		_celebrate("¡Qué elegancia!" if int(Db.outfits[id]["estrellas"]) >= 12 else "¡Tuyo!", Idioma.t("%s  ·  +1 %% de propina") % Idioma.t(Db.outfits[id]["nombre"]))
 
 func _rank(id: String) -> float:
 	return 1e6 if career.is_maxed(id) else career.price(id)
@@ -311,15 +317,15 @@ func _card(id: String) -> Control:
 		v.move_child(v.get_child(-1), 2)
 	var gain := ""
 	if u.has("carne"):
-		gain = "Te deja %s por taco" % Ui.cost(_margin(u["carne"]))
+		gain = Idioma.t("Te deja %s por taco") % Ui.cost(_margin(u["carne"]))
 	elif id == "hielera":
-		gain = "Te deja %s cada uno" % Ui.money(Db.DRINK_PRICE - Costs.each("refresco") * _discount())
+		gain = Idioma.t("Te deja %s cada uno") % Ui.money(Db.DRINK_PRICE - Costs.each("refresco") * _discount())
 	if gain != "":
 		v.add_child(_ink(gain, 22, Color("2f7a2a"), true))
 	if mine:
 		v.add_child(_ink("Ya es tuyo", 30, Color("2f7a2a"), true))
 	elif career.is_locked(id):
-		v.add_child(_ink("Primero: %s" % Db.upgrades[u["pide"]]["nombre"], 22, Color("9c2f1c")))
+		v.add_child(_ink(Idioma.t("Primero: %s") % Idioma.t(Db.upgrades[u["pide"]]["nombre"]), 22, Color("9c2f1c")))
 	else:
 		if career.total_stars() < career.stars_needed(id):
 			v.add_child(_star_price(career.stars_needed(id)))
@@ -349,7 +355,7 @@ func _star_price(n: int) -> Control:
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.draw.connect(func() -> void: Juice.draw_star(icon, Vector2(15, 16), 13, true))
 	h.add_child(icon)
-	h.add_child(_ink("Pide %d (llevas %d)" % [n, career.total_stars()], 23, Color("9c2f1c"), true))
+	h.add_child(_ink(Idioma.t("Pide %d (llevas %d)") % [n, career.total_stars()], 23, Color("9c2f1c"), true))
 	return h
 
 func _discount() -> float:
@@ -444,26 +450,26 @@ static func _cell(g: GridContainer, text: String, right := false, color := Ui.TI
 
 ## Lo que deja cada taco, ya con tortilla, verdura y gas.
 func _tacos_table() -> Control:
-	var made := _table("Lo que te deja cada taco", "Con cebolla, cilantro, manteca y gas. La copia pone otra tortilla: %s." % Ui.cost(Costs.tortilla(false) * _discount()), 4, 556)
+	var made := _table("Lo que te deja cada taco", Idioma.t("Con cebolla, cilantro, manteca y gas. La copia pone otra tortilla: %s.") % Ui.cost(Costs.tortilla(false) * _discount()), 4, 556)
 	for h: String in ["", "Vendes", "Te cuesta", "Te deja"]:
 		_cell(made[1], h, h != "", Color(Ui.TINTA, 0.6))
 	for m: String in ["suadero", "longaniza", "campechano", "pastor", "tripa", "cabeza", "lengua"]:
 		var own := m in career.menu(maxi(2, career.day))
 		var c := Ui.TINTA if own else Color(Ui.TINTA, 0.55)
-		_cell(made[1], String(Db.meats[m]["nombre"]) + ("" if own else " (no tienes)"), false, c, own)
+		_cell(made[1], Idioma.t(Db.meats[m]["nombre"]) + ("" if own else Idioma.t(" (no tienes)")), false, c, own)
 		_cell(made[1], Ui.money(Order.price_of(m)), true, c)
 		_cell(made[1], Ui.cost(Costs.full_taco(m) * _discount()), true, c)
 		_cell(made[1], Ui.cost(_margin(m)), true, Color("2f7a2a") if own else c, own)
 	var cold := "hielera" in career.upgrades
 	var c := Ui.TINTA if cold else Color(Ui.TINTA, 0.55)
-	_cell(made[1], "Refresco" + ("" if cold else " (no tienes)"), false, c, cold)
+	_cell(made[1], Idioma.t("Refresco") + ("" if cold else Idioma.t(" (no tienes)")), false, c, cold)
 	_cell(made[1], Ui.money(Db.DRINK_PRICE), true, c)
 	_cell(made[1], Ui.money(Costs.each("refresco") * _discount()), true, c)
 	_cell(made[1], Ui.money(Db.DRINK_PRICE - Costs.each("refresco") * _discount()), true, Color("2f7a2a") if cold else c, cold)
 	return made[0]
 
 func _supplies_table() -> Control:
-	var note := "Precios de referencia en CDMX, diciembre de 2026." + (" Tu marchante te rebaja %d %%." % roundi(100.0 - 100.0 * _discount()) if _discount() < 1.0 else "")
+	var note := Idioma.t("Precios de referencia en CDMX, diciembre de 2026.") + (Idioma.t(" Tu marchante te rebaja %d %%.") % roundi(100.0 - 100.0 * _discount()) if _discount() < 1.0 else "")
 	var made := _table("A cómo compras", note, 4, 832)
 	var ids := Db.supplies.keys()
 	var half := ceili(ids.size() / 2.0)
@@ -473,7 +479,7 @@ func _supplies_table() -> Control:
 				var d: Dictionary = Db.supplies[ids[j]]
 				_cell(made[1], d["nombre"])
 				var price := float(d["precio"])
-				_cell(made[1], "%s %s" % ["$%.2f" % price if fmod(price, 1.0) > 0.0 else Ui.money(price), {"kilo": "el kilo", "pieza": "la pieza", "orden": "por orden"}[d["por"]]], true)
+				_cell(made[1], Idioma.t({"kilo": "%s el kilo", "pieza": "%s la pieza", "orden": "%s por orden"}[d["por"]]) % ("$%.2f" % price if fmod(price, 1.0) > 0.0 else Ui.money(price)), true)
 	return made[0]
 
 func _bottom() -> Control:
@@ -489,10 +495,12 @@ func _bottom() -> Control:
 		row.add_child(_day_button(d))
 	h.add_child(_days)
 	h.add_child(_about())
-	var see := Ui.button("Ver mi\npuesto", func() -> void: _at = _cards.at; tour.emit(), 28, Ui.PAPEL, Vector2(132, 104))
+	var look := Idioma.t("Ver mi\npuesto")
+	var see := Ui.button(look, func() -> void: _at = _cards.at; tour.emit(), Ui.fit_words(Ui.title_font, look, 28, 140.0, "\n"), Ui.PAPEL, Vector2(132, 104))
 	see.name = "ver_puesto"
 	h.add_child(see)
-	_open_button = Ui.button("Abrir día %d" % day, func() -> void: opened.emit(day), 46, Ui.FOSFO, Vector2(310, 104))
+	var go := Idioma.t("Abrir día %d") % day
+	_open_button = Ui.button(go, func() -> void: opened.emit(day), Ui.fit(Ui.title_font, go, 46, 278.0), Ui.FOSFO, Vector2(310, 104))
 	h.add_child(_open_button)
 	return h
 
@@ -513,13 +521,13 @@ func _about() -> Control:
 	var v := Ui.vbox(-2)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(Ui.label(level["titulo"], 38, Ui.FOSFO, true))
-	var fresh: Array = ["campechanos: suadero y longaniza revueltos"] if day == 2 else []
+	var fresh := day == 2
 	var goals: Array = level["estrellas"]
-	if not fresh.is_empty():
-		v.add_child(Ui.label("Nuevo: %s" % " y ".join(fresh), 25, Ui.VERDE))
+	if fresh:
+		v.add_child(Ui.label("Nuevo: campechanos, suadero y longaniza revueltos", 25, Ui.VERDE))
 	elif Db.rushes(level) > 1:
-		v.add_child(Ui.label("%s: la banda cae %d veces" % [Db.kind_name(level), Db.rushes(level)], 25, Ui.ROSA))
+		v.add_child(Ui.label(Idioma.t("%s: la banda cae %d veces") % [Idioma.t(Db.kind_name(level)), Db.rushes(level)], 25, Ui.ROSA))
 	elif career.best_of(day) > 0:
-		v.add_child(Ui.label("Tu récord: %s" % Ui.money(career.best_of(day)), 25, Ui.VERDE))
-	v.add_child(Ui.label("Estrellas por ganancia: %s, %s y %s" % [Ui.money(goals[0]), Ui.money(goals[1]), Ui.money(goals[2])], 25))
+		v.add_child(Ui.label(Idioma.t("Tu récord: %s") % Ui.money(career.best_of(day)), 25, Ui.VERDE))
+	v.add_child(Ui.label(Idioma.t("Estrellas por ganancia: %s, %s y %s") % [Ui.money(goals[0]), Ui.money(goals[1]), Ui.money(goals[2])], 25))
 	return v

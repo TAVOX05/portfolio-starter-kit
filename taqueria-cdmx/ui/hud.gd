@@ -129,6 +129,10 @@ func bind(p_shift: Shift, p_view: PuestoView, p_touch: TouchInput) -> void:
 		touch.hint.connect(show_hint)
 		touch.pressed.connect(_overlay.tapped)
 
+## Al cambiar de idioma en la pausa: lo demás se vuelve a escribir solo.
+func write() -> void:
+	_lesson.write()
+
 func show_hint(text: String) -> void:
 	_hint.text = text
 	_hint_left = 1.8
@@ -150,7 +154,7 @@ func _place_side() -> void:
 		x += _skip.size.x + 14.0
 	score.position = Vector2(x, size.y - score.size.y - 3.0)
 	_list.refresh(shift)
-	_list.position = Vector2(size.x - NextList.WIDTH - 22.0, 8.0)
+	_list.position = Vector2(size.x - maxf(NextList.WIDTH, _list.size.x) - 22.0, 8.0)
 	var edge := view.screen(Layout.BLOCK + Vector3(Layout.BLOCK_R, 0, 0))
 	_trash.position = Vector2(minf(edge.x + 14.0, size.x - _trash.size.x - 26.0), maxf(minf(edge.y + 20.0, size.y - SAY_TOP - _trash.size.y), _list.position.y + _list.size.y + 16.0))
 	touch.trash_rect = _trash.get_global_rect().grow(30)
@@ -249,7 +253,7 @@ func _on_customer_tapped(c: Customer) -> void:
 
 func _on_delivered(c: Customer, res: Dictionary) -> void:
 	if not c.order.pending.is_empty():
-		show_hint("Le faltan %d." % c.order.pending.size())
+		show_hint(Idioma.t("Le faltan %d.") % c.order.pending.size())
 	elif res["breaks_streak"]:
 		Sfx.play("fail", -8.0)
 
@@ -259,7 +263,7 @@ func _chest(c: Customer) -> Vector2:
 	return Vector2(view.customer_screen(c).x, size.y * 0.46)
 
 func _on_paid(c: Customer, amount: int, cost: float) -> void:
-	juice.money(_chest(c), score.cash_point(), amount, "insumos -%s" % Ui.money(cost))
+	juice.money(_chest(c), score.cash_point(), amount, Idioma.t("insumos -%s") % Ui.money(cost))
 	score.flying += amount
 	# Cada escalón del combo suena más agudo: se oye que vas subiendo.
 	Sfx.play("cash", -3.0, pow(2.0, [0, 2, 4, 7, 9][shift.combo() - 1] / 12.0))
@@ -276,11 +280,12 @@ func _on_tipped(c: Customer, amount: int, tags: Array) -> void:
 		tag = "¡de diez!" if "volada" in tags or "vip" in tags else "¡en su punto!"
 	elif "crudo" in tags or "pasado" in tags:
 		tag = "medio crudo" if "crudo" in tags else "ya pasado"
+	tag = Idioma.t(tag) if tag != "" else ""
 	if shift.combo() > 1:
 		tag = "x%d %s" % [shift.combo(), tag]
 	var at := _chest(c)
 	at += Vector2(255 if at.x < size.x * 0.55 else -255, 36)
-	juice.money(at, score.cash_point() + Vector2(0, 30), amount, ("propina " + tag).strip_edges(), Ui.ROSA if "fiesta" in tags else Ui.PAPEL)
+	juice.money(at, score.cash_point() + Vector2(0, 30), amount, (Idioma.t("propina") + " " + tag).strip_edges(), Ui.ROSA if "fiesta" in tags else Ui.PAPEL)
 	score.flying += amount
 	Sfx.play("coin", -6.0)
 
@@ -306,7 +311,7 @@ func _on_judged(meat: bool, level: int, slot: int) -> void:
 func _on_fame(delta: float, step: int) -> void:
 	score.bump_fame(delta)
 	if step > 0:
-		juice.shout("¡%s!" % Career.fame_name(shift.fame), "Sube la fama del puesto: llega más gente", Ui.ROSA, 88, 1.5)
+		juice.shout(Idioma.t("¡%s!") % Idioma.t(Career.fame_name(shift.fame)), "Sube la fama del puesto: llega más gente", Ui.ROSA, 88, 1.5)
 		Sfx.play("star", -5.0, 1.2)
 	elif step < 0:
 		show_hint("Bajó la fama del puesto. Sirve en verde para recuperarla.")
@@ -314,10 +319,10 @@ func _on_fame(delta: float, step: int) -> void:
 func _on_combo(mult: int, up: bool) -> void:
 	score.bump_combo()
 	if up:
-		juice.shout("¡Combo x%d!" % mult, "", [Ui.VERDE, Ui.VERDE, Ui.FOSFO, Ui.NARANJA, Ui.ROSA][mult - 1], 84, 0.8)
+		juice.shout(Idioma.t("¡Combo x%d!") % mult, "", [Ui.VERDE, Ui.VERDE, Ui.FOSFO, Ui.NARANJA, Ui.ROSA][mult - 1], 84, 0.8)
 		Sfx.play("combo", -4.0, pow(2.0, [0, 0, 2, 4, 7][mult - 1] / 12.0))
 	else:
-		show_hint("Se cayó el combo. ¡Levántalo!" if mult == 1 else "Combo x%d. ¡Cuidado!" % mult)
+		show_hint("Se cayó el combo. ¡Levántalo!" if mult == 1 else Idioma.t("Combo x%d. ¡Cuidado!") % mult)
 		Sfx.play("fail", -8.0)
 
 func _on_party(on: bool) -> void:
@@ -342,7 +347,7 @@ func _on_rush_over(ok: bool) -> void:
 	juice.rush = false
 	Sfx.rush(false)
 	if ok:
-		juice.shout("¡Despachaste a toda la banda!", "Bono de %s" % Ui.money(Shift.RUSH_BONUS * shift.rush_size), Ui.VERDE, 88, 1.7)
+		juice.shout("¡Despachaste a toda la banda!", Idioma.t("Bono de %s") % Ui.money(Shift.RUSH_BONUS * shift.rush_size), Ui.VERDE, 88, 1.7)
 		juice.confetti(90)
 		Sfx.play("star", -3.0, 1.1)
 		Ajustes.buzz(90)

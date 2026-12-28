@@ -16,6 +16,7 @@ func _initialize() -> void:
 	if not OS.get_cmdline_user_args().is_empty():
 		_dir = OS.get_cmdline_user_args()[0]
 	(load("res://ui/loading_screen.gd") as GDScript).set("plain", true)
+	root.get_node("Ajustes").idioma = "es"      # si no, sale la pantalla de escoger idioma
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	for id: String in Db.upgrades:

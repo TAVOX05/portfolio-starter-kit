@@ -111,7 +111,10 @@ func _process(dt: float) -> void:
 		var b: Button = _arrows[side]
 		var n := hidden(side) if _most() > 0 else 0
 		b.visible = n > 0
-		b.text = "%d más" % n
+		var more := Idioma.t("%d más") % n
+		if more != b.text:
+			b.text = more
+			b.add_theme_font_size_override("font_size", Ui.fit(Ui.title_font, more, 25, ARROW.x - 18.0))
 		b.position = Vector2(maxf(4.0, _left - OUT) if side < 0 else _scroll.size.x - _edge + OUT - ARROW.x, top + 48.0)      # a la altura del dibujo: no tapa precios
 		b.queue_redraw()
 	_over.queue_redraw()

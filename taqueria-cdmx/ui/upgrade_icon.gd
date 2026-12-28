@@ -40,7 +40,7 @@ func _disc(at: Vector2, r: float, c: Color) -> void:
 	draw_circle(at, r - 3.0, c)
 
 func _word(s: String, at: Vector2, px: int, c := INK) -> void:
-	draw_string(TitleScreen.MARKER, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
+	draw_string(Cartulina.MARKER, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
 
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * BIG)

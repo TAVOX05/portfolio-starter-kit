@@ -87,6 +87,12 @@ static func fit(f: Font, text: String, px: int, room: float, least := 14) -> int
 		px -= 2
 	return px
 
+## Igual, para lo que va en varios renglones: que quepa entera la palabra (o el renglón) más larga.
+static func fit_words(f: Font, text: String, px: int, room: float, by := " ") -> int:
+	for w in text.split(by):
+		px = fit(f, w, px, room)
+	return px
+
 ## Lo que cuesta poquito se dice en centavos: una tortilla vale 33.
 static func cost(v: float) -> String:
 	return "$%.2f" % v if v < 10.0 else money(v)

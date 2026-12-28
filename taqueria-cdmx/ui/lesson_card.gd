@@ -57,7 +57,7 @@ func _process(dt: float) -> void:
 			Sfx.play("coin", -14.0, 1.0 + 0.06 * i)
 		if done:
 			_pops[i] += dt
-		row.text = ("✓  " if done else "%d  " % (i + 1)) + String(_p.tasks[i][1])
+		row.text = ("✓  " if done else "%d  " % (i + 1)) + Idioma.t(_p.tasks[i][1])
 		var c := Ui.VERDE if done else (Ui.FOSFO if current else PENDING)
 		if done:
 			c = c.lerp(Color.WHITE, exp(-5.0 * _pops[i]))
@@ -65,11 +65,16 @@ func _process(dt: float) -> void:
 		if not done:
 			current = false
 
+## También cuando cambia el idioma.
+func write() -> void:
+	if _shown > 0:
+		_title.text = Idioma.t("Tutorial · lección %d de %d") % [_shown, Practice.LESSONS.size()]
+		_name.text = Practice.LESSONS[_shown - 1][0]
+
 func _fill() -> void:
 	_shown = _p.lesson_n()
 	_pops.clear()
-	_title.text = "Tutorial · lección %d de %d" % [_shown, Practice.LESSONS.size()]
-	_name.text = Practice.LESSONS[_shown - 1][0]
+	write()
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()

@@ -25,6 +25,8 @@ class Item:
 var id := ""
 var items: Array[Item] = []
 var extras: Array[String] = []
+var hello := ""                 ## con qué saludó, en español: es la clave para traducirlo
+var change: Array = []          ## si se arrepintió: [frase, carne]
 var dialogue := ""
 var memory_fade_sec := 0.0      ## 0 = el pedido se queda a la vista
 var pending: Array[Item] = []   ## una entrada por taco, qty = 1

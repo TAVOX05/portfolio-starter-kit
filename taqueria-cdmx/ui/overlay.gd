@@ -74,7 +74,8 @@ func _progress(r: Rect2, p: Dictionary, mine: Color) -> void:
 	back.border_color = mine
 	draw_style_box(back, r)
 	if ready:
-		_centered("¡Listo! Tócalo", r, 21, Ui.TINTA)
+		var done := Idioma.t("¡Listo! Tócalo")
+		_centered(done, r, Ui.fit(Ui.title_font, done, 21, r.size.x - 18.0), Ui.TINTA)
 		return
 	var tacos: Array = p["tacos"]
 	var extras: Array = p["extras"]

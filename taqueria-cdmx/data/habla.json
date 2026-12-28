@@ -1,0 +1,42 @@
+{
+  "en": {
+    "num": ["", "one", "two", "three", "four", "five", "six", "seven"],
+    "carne": {"suadero": "suadero", "longaniza": "longaniza", "pastor": "al pastor", "tripa_suave": "soft tripa", "tripa_bien_dorada": "crispy tripa", "campechano": "campechano", "cabeza": "cabeza", "lengua": "lengua"},
+    "taco": "{n} {carne}{mas}", "sin_pina": " without pineapple", "copia": " with double tortilla",
+    "cada_uno": {"todo": " with everything", "nada": " plain", "cebolla": " with just onion", "cilantro": " with just cilantro"},
+    "todos": {"todo": ", all with everything", "nada": ", all plain", "cebolla": ", all with just onion", "cilantro": ", all with just cilantro"},
+    "uno": {"todo": ", with everything", "nada": ", plain", "cebolla": ", with just onion", "cilantro": ", with just cilantro"},
+    "coma": ", ", "y": " and ", "punto": ".", "hueco": " ",
+    "refresco": "And one %s soda.", "limon": "And limes.", "salsa_verde": "Pass me the green salsa, please.", "salsa_roja": "Pass me the red one, the roasted one.", "salsa_arbol": "Pass me the one that really burns."
+  },
+  "nah": {
+    "num": ["", "ce", "ome", "yei", "nahui", "macuilli", "chicuace", "chicome"],
+    "carne": {"suadero": "suadero", "longaniza": "longaniza", "pastor": "pastor", "tripa_suave": "cuitlaxcolli yamanqui", "tripa_bien_dorada": "cuitlaxcolli totopochtic", "campechano": "campechano", "cabeza": "tzontecomatl", "lengua": "nenepilli"},
+    "taco": "{n} {carne}{mas}", "sin_pina": " ahmo matzatli", "copia": " ica ome tlaxcalli",
+    "cada_uno": {"todo": " ica mochi", "nada": " ahmo quilitl", "cebolla": " zan xonacatl", "cilantro": " zan cilantro"},
+    "todos": {"todo": ", mochtin ica xonacatl ihuan cilantro", "nada": ", mochtin ahmo quilitl", "cebolla": ", mochtin zan xonacatl", "cilantro": ", mochtin zan cilantro"},
+    "uno": {"todo": ", ica mochi", "nada": ", ahmo quilitl", "cebolla": ", zan xonacatl", "cilantro": ", zan cilantro"},
+    "coma": ", ", "y": " ihuan ", "punto": ".", "hueco": " ",
+    "refresco": "Ihuan ce refresco %s.", "limon": "Ihuan limon.", "salsa_verde": "Xinechmaca chilmolli xoxoctic.", "salsa_roja": "Xinechmaca chilmolli chichiltic.", "salsa_arbol": "Xinechmaca in cuauhchilli."
+  },
+  "ja": {
+    "num": ["", "1つ", "2つ", "3つ", "4つ", "5つ", "6つ", "7つ"],
+    "carne": {"suadero": "スアデロ", "longaniza": "ロンガニサ", "pastor": "パストール", "tripa_suave": "やわらかトリパ", "tripa_bien_dorada": "カリカリトリパ", "campechano": "カンペチャーノ", "cabeza": "カベサ", "lengua": "レングア"},
+    "taco": "{carne}{mas}を{n}", "sin_pina": "（パイナップル抜き）", "copia": "（皮2枚）",
+    "cada_uno": {"todo": "（全部のせ）", "nada": "（野菜なし）", "cebolla": "（玉ねぎだけ）", "cilantro": "（パクチーだけ）"},
+    "todos": {"todo": "、どれも全部のせで", "nada": "、どれも野菜なしで", "cebolla": "、どれも玉ねぎだけで", "cilantro": "、どれもパクチーだけで"},
+    "uno": {"todo": "、全部のせで", "nada": "、野菜なしで", "cebolla": "、玉ねぎだけで", "cilantro": "、パクチーだけで"},
+    "coma": "、", "y": "と、", "punto": "。", "hueco": "",
+    "refresco": "あと炭酸（%s）。", "limon": "ライムも。", "salsa_verde": "緑のサルサもお願い。", "salsa_roja": "赤い方、焼きトマトのサルサもね。", "salsa_arbol": "ちゃんと辛いサルサもちょうだい。"
+  },
+  "zh": {
+    "num": ["", "一个", "两个", "三个", "四个", "五个", "六个", "七个"],
+    "carne": {"suadero": "牛腩", "longaniza": "辣肠", "pastor": "旋烤肉", "tripa_suave": "软牛肠", "tripa_bien_dorada": "焦脆牛肠", "campechano": "双拼", "cabeza": "牛头肉", "lengua": "牛舌"},
+    "taco": "{n}{carne}{mas}", "sin_pina": "（不要菠萝）", "copia": "（双层饼）",
+    "cada_uno": {"todo": "（全加）", "nada": "（不要菜）", "cebolla": "（只要洋葱）", "cilantro": "（只要香菜）"},
+    "todos": {"todo": "，每个都全加", "nada": "，都不要菜", "cebolla": "，都只要洋葱", "cilantro": "，都只要香菜"},
+    "uno": {"todo": "，全加", "nada": "，不要菜", "cebolla": "，只要洋葱", "cilantro": "，只要香菜"},
+    "coma": "、", "y": "和", "punto": "。", "hueco": "",
+    "refresco": "再来一瓶%s汽水。", "limon": "再来点青柠。", "salsa_verde": "麻烦递一下绿辣酱。", "salsa_roja": "给我红的，烤番茄那种。", "salsa_arbol": "给我真正辣的那个。"
+  }
+}

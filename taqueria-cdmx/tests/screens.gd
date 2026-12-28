@@ -1,7 +1,7 @@
 extends SceneTree
 ## Captura las pantallas del juego con estado preparado.
 ##   godot --path . --rendering-method mobile -s tests/screens.gd -- carpeta [inicio,opciones,nivel_minimo..nivel_ultra,toma0..toma5,pausa,tutorial,tutorial2,dia,turno,cobro,combo,fiesta,evento,gas,corte,corte2,corte0,mejoras,equipo,equipo2,ropa,ropa2,banda,estreno_cartulina_1,visita,visita1,regreso,letrero]
-## Con SOLO_UI=1 no dibuja el puesto: sale en segundos y alcanza para la tienda y los menús.
+## IDIOMA=en (nah, ja, zh) las saca en ese idioma. Con SOLO_UI=1 no dibuja el puesto: sale en segundos y alcanza para la tienda y los menús.
 var main: Node
 var _flat := OS.has_environment("SOLO_UI")
 var _dir := "."
@@ -16,6 +16,9 @@ func _initialize() -> void:
 	if a.size() > 1:
 		_todo = Array(a[1].split(","))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://partida.json"))
+	var lang := OS.get_environment("IDIOMA") if OS.has_environment("IDIOMA") else "es"
+	root.get_node("Ajustes").idioma = lang
+	Idioma.use(lang)
 	(load("res://ui/loading_screen.gd") as GDScript).set("plain", true)
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
@@ -26,6 +29,11 @@ func _process(_dt: float) -> bool:
 		if not _flat and Time.get_ticks_msec() < 55000 and not main.curtain.leaving():      # sin GPU los pipelines tardan: sin esperarlos, la comida sale negra
 			main._calm = 0.0
 			main._warm = minf(main._warm, 5.0)
+		return false
+	if OS.has_environment("CRECE") and _now == "" and _settle == 0:      # cargar en chico y tomar en grande: CRECE=1600x732
+		var px := OS.get_environment("CRECE").split("x")
+		root.size = Vector2i(int(px[0]), int(px[1]))
+		_settle = 1
 		return false
 	if _now != "":
 		_settle += 1
@@ -49,9 +57,23 @@ func _clear() -> void:
 	main.estreno.visible = false
 	main._visit.visible = false
 	main.options.visible = false
+	main.languages.visible = false
 	main._close_title()
 
 func _stage(id: String) -> void:
+	if id.begins_with("idioma"):         # la primera pantalla de todas, y ya escogido otro
+		main._close_title()
+		main.hud.visible = false
+		main._open_languages()
+		main.languages._t = 3.0
+		main.languages._asked_at = 3.0
+		for w in main.languages._cards.values():
+			w.scale = Vector2.ONE
+		if id != "idioma":
+			main.languages._choose(id.trim_prefix("idioma_"))
+			main.languages._picked_at = 1.0
+			main.languages._asked_at = 1.0
+		return
 	if id.begins_with("mejoras") or id in ["equipo", "equipo2", "rolas", "insumos"]:
 		_clear()
 		main.hud.visible = false

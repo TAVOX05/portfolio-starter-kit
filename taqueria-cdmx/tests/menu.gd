@@ -195,6 +195,10 @@ func _process(dt: float) -> bool:
 				return _bad("empezar de cero no pregunta antes")
 			_step = 116
 		116:
+			if main.career.day == 1 and main.languages.visible:      # primero pregunta el idioma
+				if main.languages._t > 1.5 and main.languages._out < 0.0:
+					tap(main.languages._star.get_global_rect().get_center())
+				return false
 			if main.career.day != 1 or not main.title.visible or main.options.visible:
 				return _bad("no empieza de cero")
 			press("¡Pásele!")
@@ -255,7 +259,16 @@ func _process(dt: float) -> bool:
 			press("Rolas")
 			_step = 129
 		129:
-			if (main.shop._cards._arrows[1] as Button).visible:
+			var c: Carousel = main.shop._cards
+			if c.row.get_child_count() == 7:      # las siete canciones no caben: se avisa; con tres, ya no
+				if not (c._arrows[1] as Button).visible:
+					return _bad("no avisa que hay más canciones")
+				for i in range(6, 2, -1):
+					c.row.get_child(i).free()
+				return false
+			if c.row.get_child_count() != 3:
+				return _bad("en la tienda hay %d canciones y no siete" % c.row.get_child_count())
+			if (c._arrows[1] as Button).visible:
 				return _bad("sale la flecha cuando ya se ven todas")
 			_step = 130
 		130:                     # una canción se oye sin comprarla, pero no se queda

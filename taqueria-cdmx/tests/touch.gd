@@ -16,10 +16,16 @@ func _initialize() -> void:
 	# Mismo turno en cada corrida; TURNO=n prueba otra clientela.
 	seed(int(OS.get_environment("TURNO")) if OS.has_environment("TURNO") else 2)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://partida.json"))
+	speak("es")
 	# Sin pantalla la ventana es de 64x64: se estira para que el lienzo siga siendo 1600x720.
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
+
+## Como quien ya escogió idioma: la computadora de las pruebas puede estar en cualquiera.
+static func speak(id: String) -> void:
+	(Engine.get_main_loop() as SceneTree).root.get_node("Ajustes").idioma = id
+	Idioma.use(id)
 
 var _finger := Vector2.ZERO
 

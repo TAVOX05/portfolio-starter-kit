@@ -6,8 +6,8 @@ extends RefCounted
 ## Un paso es {text, kind, at, to}: kind = tap | chop | drag | wait; `at` y `to`
 ## son un punto del mostrador (Vector3), un Customer o "basura".
 
-const TOPPING := {"cebolla": "la cebolla", "cilantro": "el cilantro", "pina": "la piña"}
-const EXTRA := {"limon": "los limones", "salsa_verde": "la salsa verde", "salsa_roja": "la salsa roja", "salsa_arbol": "la salsa de árbol"}
+const TOPPING := {"cebolla": "Toca la cebolla: cae sola donde la pidieron.", "cilantro": "Toca el cilantro: cae solo donde lo pidieron.", "pina": "Toca la piña: cae sola donde la pidieron."}
+const EXTRA := {"limon": "Toca los limones y van al plato.", "salsa_verde": "Toca la salsa verde y va al plato.", "salsa_roja": "Toca la salsa roja y va al plato.", "salsa_arbol": "Toca la salsa de árbol y va al plato."}
 const UP := Vector3(0, 0.05, 0)
 
 ## La ayuda va prendida mientras el jugador quiera; sin ella solo sale en la práctica y
@@ -38,7 +38,7 @@ static func steps(s: Shift, limit := 3) -> Array[Dictionary]:
 	return out
 
 static func _p(text: String, kind: String, at: Variant, to: Variant = null) -> Dictionary:
-	return {"text": text, "kind": kind, "at": at, "to": to}
+	return {"text": Idioma.t(text), "kind": kind, "at": at, "to": to}
 
 static func _pile(i: int) -> Vector3:
 	return Layout.BLOCK + Layout.PILES[i]
@@ -68,8 +68,7 @@ static func _hot(s: Shift) -> Array:
 			if p.punto() == Punto.ROJO:
 				out.push_front(_p("¡Se está pasando! Toca la carne ya.", "tap", at))
 				continue
-			var what := "¡En su punto! " if p.meat != "tripa" else ("¡Ya está suave! " if p.phase() == "suave" else "¡Ya doró! ")
-			out.append(_p(what + "Toca la carne y pasa al tronco.", "tap", at))
+			out.append(_p("¡En su punto! Toca la carne y pasa al tronco." if p.meat != "tripa" else ("¡Ya está suave! Toca la carne y pasa al tronco." if p.phase() == "suave" else "¡Ya doró! Toca la carne y pasa al tronco."), "tap", at))
 	if TacoQueue.wanted_taco(s, "pastor", "dorado") != null and k.trompo.front_state() == "dorado":
 		out.append(_p("¡Dorado! Toca el trompo y cae en la tortilla.", "tap", Layout.TROMPO + Vector3(0, 0.30, 0)))
 	elif TacoQueue.wanted_taco(s, "pastor", "dorado") != null and k.trompo.front_state() == "quemada":
@@ -89,9 +88,9 @@ static func _plates(s: Shift) -> Array:
 		var m := TacoQueue.matched(c, s.kitchen.plates[pi])
 		for x: String in TOPPING:
 			if m.keys().any(func(t: Taco) -> bool: return x in m[t].toppings and x not in t.toppings):
-				out.append(_p("Toca %s: cae sola donde la pidieron." % TOPPING[x] if x != "cilantro" else "Toca el cilantro: cae solo donde lo pidieron.", "tap", Layout.BOWLS[x] + UP))
+				out.append(_p(TOPPING[x], "tap", Layout.BOWLS[x] + UP))
 		for x in TacoQueue.extras_left(s, c):
-			out.append(_p("Pidió refresco de %s. Toca la botella." % Db.DRINKS[x] if x in Db.DRINKS else "Toca %s y va al plato." % EXTRA[x], "tap", Layout.extra_at(x)))
+			out.append(_p(Idioma.t("Pidió refresco de %s. Toca la botella.") % Idioma.t(Db.DRINKS[x]) if x in Db.DRINKS else EXTRA[x], "tap", Layout.extra_at(x)))
 	return out
 
 ## Servir, picar, juntar y limpiar el tronco.
@@ -156,11 +155,11 @@ static func _start(s: Shift) -> Array:
 			continue
 		if room <= 0 and not cooking.has(m) and TacoQueue.on_block(k, m) == 0 and not (mix and m in TacoQueue.FAMILY):
 			continue
-		var text := "Toca la charola de %s, junto al cazo." % m
+		var text := Idioma.t("Toca la charola de %s, junto al cazo.") % Idioma.t(m)
 		if mix and m in TacoQueue.FAMILY:
-			text = "Campechano: suadero y longaniza por igual. Echa %s." % m
+			text = Idioma.t("Campechano: suadero y longaniza por igual. Echa %s.") % Idioma.t(m)
 		elif n > 1:
-			text = "Faltan %d de %s. Toca la charola y cae la tanda." % [n, m]
+			text = Idioma.t("Faltan %d de %s. Toca la charola y cae la tanda.") % [n, Idioma.t(m)]
 		out.append(_p(text, "tap", Layout.TRAYS[m] + UP))
 	var steam := false
 	for m: String in ["cabeza", "lengua"]:
@@ -170,9 +169,9 @@ static func _start(s: Shift) -> Array:
 		if not k.vaporera.open and not k.vaporera.can_open():
 			continue
 		if not k.vaporera.open:
-			out.append(_p("La %s está al vapor. Toca el plástico para destapar." % m, "tap", Layout.STEAMER + Vector3(0, Layout.STEAM_TOP, 0)))
+			out.append(_p("La cabeza está al vapor. Toca el plástico para destapar." if m == "cabeza" else "La lengua está al vapor. Toca el plástico para destapar.", "tap", Layout.STEAMER + Vector3(0, Layout.STEAM_TOP, 0)))
 		else:
-			out.append(_p("Toca la %s para pasarla al tronco." % m, "tap", Layout.STEAMER + Vector3(-0.10 if m == "cabeza" else 0.10, Layout.STEAM_TOP, 0.045)))
+			out.append(_p("Toca la cabeza para pasarla al tronco." if m == "cabeza" else "Toca la lengua para pasarla al tronco.", "tap", Layout.STEAMER + Vector3(-0.10 if m == "cabeza" else 0.10, Layout.STEAM_TOP, 0.045)))
 	if k.vaporera.open and not steam:
 		out.append(_p("Tapa la carne con el plástico, que se va el vapor.", "tap", Layout.LID_OPEN))
 	if k.trompo.low_flame and TacoQueue.wanted_taco(s, "pastor", "dorado") != null:
