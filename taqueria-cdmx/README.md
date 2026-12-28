@@ -64,6 +64,7 @@ godot --headless --path . -s tools/hornear.gd                # al agregar materi
 El puesto, sus texturas, los letreros y los sonidos se generan con esos scripts. Lo demás viene de aquí:
 
 - **Música:** *El sazón de la esquina*, *Noche en San Felipe*, *Fiesta en la esquina*, *Sabor del comal*, *Fuego en el asfalto*, *Sabor y herencia* y *Odore Tomodachi*, canciones del autor del juego.
+- **Voces:** el murmullo de la gente y «¡Es hora de la fiesta!», audios del autor del juego (`tools/grabados.py`).
 - **Gente:** cuerpo, piel, ropa y pelo base de MakeHuman (paquete `makehuman-data` 1.1.1 de Ubuntu). Los encabezados del paquete dicen AGPL; sus autores publicaron después esos mismos recursos como CC0.
 - **Materiales:** acero, asfalto, banqueta, pared y tela de [ambientCG](https://ambientcg.com), CC0: Metal009, Asphalt031, Concrete034, PaintedPlaster015 y Fabric066 (versión 1K-JPG).
 - **Fuentes:** Passion One, Barlow Condensed y Shrikhand con licencia OFL; Permanent Marker con licencia Apache 2.0. En japonés, M PLUS Rounded 1c, Noto Sans JP y Yusei Magic; en chino, Noto Sans SC y ZCOOL KuaiLe, todas OFL y recortadas a los caracteres que usa el juego. Los textos de las que viajan en el juego están en `assets/fonts`; Shrikhand solo se usa para pintar los letreros.

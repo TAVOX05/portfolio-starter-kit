@@ -7,6 +7,7 @@ var _clock_at := 0.0
 var _turns := 0
 var _was := 0
 var _song := ""
+var _shouted := 0.0
 
 func _process(dt: float) -> bool:
 	_t += dt
@@ -78,6 +79,9 @@ func _process(dt: float) -> bool:
 				if main.view.get_viewport().get_camera_3d() != main.view.camera or main.view._crew.visible:
 					return _bad("la cámara del inicio se quedó en el turno")
 				_had = main.career.money
+				main.hud._on_party(true)
+				if not sfx._shout.playing or sfx._music.volume_db > sfx.MUSIC_DB + 1.0:
+					return _bad("la Fiesta no empieza con el grito, o la música lo tapa")
 				tap((main.hud.get_node("Pausa") as Control).get_global_rect().get_center())
 				_step = 6
 		6:
@@ -86,6 +90,7 @@ func _process(dt: float) -> bool:
 			if not OS.low_processor_usage_mode or main.saver.awake or not RenderingServer.render_loop_enabled:
 				return _bad("en la pausa no se cuida la pila, o se congeló antes de salir el letrero")
 			_clock_at = main.shift.time
+			_shouted = sfx._after.get_total_elapsed_time()
 			_step = 7
 		7:
 			if main.shift.time != _clock_at or not sfx._music.playing:
@@ -112,6 +117,24 @@ func _process(dt: float) -> bool:
 				return _bad("no se reanuda")
 			if OS.low_processor_usage_mode or not RenderingServer.render_loop_enabled or not main.saver.awake or root.disable_3d:
 				return _bad("se quedó ahorrando pila en pleno turno")
+			if _shouted > 1.5 or sfx._after.get_total_elapsed_time() > _shouted + 1.5:
+				return _bad("el grito de la Fiesta siguió corriendo en la pausa")
+			_step = 90
+		90:                      # se acaba el grito, sube la música, y al terminar la Fiesta baja
+			if main.shift.time - _clock_at < 6.0:
+				return false
+			if absf(sfx._music.volume_db - sfx._trim() - sfx.MUSIC_DB - 8.0) > 0.5:
+				return _bad("después del grito no sube la música")
+			main.hud._on_party(false)
+			sfx.party(true)
+			sfx.stop_ambience()
+			if sfx._shout.playing or sfx._after.is_valid():
+				return _bad("el grito se sigue oyendo al salir del puesto")
+			sfx.party(false)
+			_step = 91
+		91:
+			if absf(sfx._music.volume_db - sfx._trim() - sfx.MUSIC_DB) > 0.5:
+				return _bad("la música no regresa a su volumen al acabar la Fiesta")
 			main.shift.start_event("gas")
 			_clock_at = main.shift.time
 			_step = 20

@@ -213,7 +213,7 @@ Una tortilla aguanta en el comal de 11 s el día 1 a 8.5 s del sexto en adelante
 
 ### La banda
 
-Sale «¡Ya está llegando toda la banda! ¡Apúrale para ganar más feria!», suenan la tambora, la trompeta y el trajín de trastes, y las orillas de la pantalla laten en naranja. Se llenan todos los lugares y atrás se queda gente formada, que se sienta en cuanto alguien se va. Arriba de la lista «Siguen» dice cuántos faltan y una barra se va acabando.
+Sale «¡Ya está llegando toda la banda! ¡Apúrale para ganar más feria!», suenan la tambora, la trompeta y el murmullo de la gente, y las orillas de la pantalla laten en naranja. Se llenan todos los lugares y atrás se queda gente formada, que se sienta en cuanto alguien se va. Arriba de la lista «Siguen» dice cuántos faltan y una barra se va acabando.
 
 Mientras dura:
 
@@ -608,8 +608,8 @@ architectures/armeabi-v7a=false
 architectures/arm64-v8a=true
 architectures/x86=false
 architectures/x86_64=false
-version/code=23
-version/name="0.15.2"
+version/code=24
+version/name="0.15.3"
 package/unique_name="mx.barrio.laultimaynosvamos"
 package/name="Tacos el Paisa"
 package/signed=true
@@ -856,7 +856,7 @@ func tick(dt: float, happy := false) -> void:
 
 El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando está cruda, agudo y crujiente (`sizzle_high_pitch_crisp`) mientras está en verde, y áspero desde que entra a lo rojo. Los audios actuales son sintéticos y las frases chilangas salen en texto; faltan las grabaciones.
 
-**Dinero.** Cada cobro suena más agudo según el combo, así que se oye cómo vas subiendo. En la Fiesta la música sube y se acelera 7 %. Con la banda suenan tambora y trompeta, y se oye el trajín de un puesto lleno: platos, vasos, servilletas y pasos. **No hay voces**: las hechas con código sonaban a fantasma. Si algún día las hay, que sean grabadas de gente de verdad.
+**Dinero.** Cada cobro suena más agudo según el combo, así que se oye cómo vas subiendo. La Fiesta empieza con el grito «¡Es hora de la fiesta!»; al acabar entran las trompetas y la música sube y se acelera 7 %. Con la banda suenan tambora y trompeta, y se oye el murmullo de una taquería llena, un poco abajo de la canción. El grito y el murmullo los dio el autor del juego (`tools/grabados.py` los limpia y empareja). **Nada de voces hechas con código**: sonaban a fantasma.
 
 **Música.** Siete canciones del autor del juego: *El sazón de la esquina*, *Noche en San Felipe*, *Fiesta en la esquina*, *Sabor del comal*, *Fuego en el asfalto*, *Sabor y herencia* y *Odore Tomodachi*. Las dos primeras vienen con el puesto y las otras cinco se compran. Suenan revueltas (`Sfx.shuffled`): al abrir el juego, al empezar cada día y al terminar una canción se saca otra al azar de las que ya son tuyas, y no se repite ninguna hasta que sonaron todas. Están emparejadas a −16 LUFS y suenan por debajo de la manteca, que es la que avisa cuándo sacar la carne. Se apagan en el inicio o en la pausa y el ajuste se guarda.
 
@@ -899,7 +899,7 @@ El chisporroteo son tres capas que se mezclan con la cocción real: grave cuando
 | **Música repetida.** Siempre abría la misma canción y las demás casi no salían | Baraja: suenan todas antes de repetir |
 | **Canción regalada.** En la tienda se oía completa sin comprarla, y entonces para qué comprarla | Muestra de 12 segundos y, al terminar, la invitación a comprarla |
 | **Batería.** El puesto se rearmaba 12 veces por segundo y se dibujaba completo hasta detrás de la tienda y en la pausa | Solo se rehace y se dibuja lo que cambia |
-| **Voces que espantaban.** Al juntarse la gente sonaban voces sintéticas, el aviso era un chiflido que resbalaba y la calle murmuraba | Trastes, pasos, tambora y trompeta; la calle es solo tráfico |
+| **Voces que espantaban.** Al juntarse la gente sonaban voces sintéticas, el aviso era un chiflido que resbalaba y la calle murmuraba | Murmullo de una taquería llena, tambora y trompeta; la calle es solo tráfico |
 | **Todo desde el principio.** El puesto salía completo el día 1 y crecer no se notaba | Empieza con dos charolas; cada compra aparece en el mostrador |
 | **Genérico.** El inicio era una lista de botones sobre fondo oscuro y los clientes no tenían cara | Tomas del puesto vivo con gente de verdad, rótulo pintado y cartulinas colgadas |
 

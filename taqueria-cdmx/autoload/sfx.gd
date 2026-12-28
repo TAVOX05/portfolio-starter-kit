@@ -16,6 +16,8 @@ var _song := "el_sazon_de_la_esquina"
 var _bag: Array[String] = []     ## las que faltan de sonar en esta vuelta, ya revueltas
 var _music_db := MUSIC_DB
 var _loops := {}
+var _shout := AudioStreamPlayer.new()      ## el grito dura casi cinco segundos: en `_pool` lo cortaría otro sonido. Se calla con la pausa
+var _after: Tween
 var _streams := {}
 var _pool: Array[AudioStreamPlayer] = []
 var _next := 0
@@ -51,6 +53,8 @@ func _ready() -> void:
 		p.volume_db = -80.0
 		add_child(p)
 		_loops[id] = p
+	_shout.stream = load("res://assets/audio/es_fiesta.wav")
+	add_child(_shout)
 	for _i in 10:
 		var p := AudioStreamPlayer.new()
 		p.process_mode = Node.PROCESS_MODE_ALWAYS       # los botones suenan aunque el puesto esté en pausa
@@ -129,15 +133,33 @@ func _process(dt: float) -> void:
 	var k := minf(minf((TASTE - _taste_left) / TASTE_IN, _taste_left / TASTE_OUT), 1.0)
 	_taste.volume_db = linear_to_db(maxf(k, 0.0001)) - 9.0 + (_trim() if music_on else 0.0)
 
-## La bocina a todo lo que da mientras dure la Fiesta.
+## La Fiesta: gritan «¡Es hora de la fiesta!» y, en cuanto acaban, entran las trompetas y la bocina a todo lo que da.
 func party(on: bool) -> void:
-	var tw := create_tween().set_parallel()
-	tw.tween_property(_music, "volume_db", MUSIC_DB + _trim() + (8.0 if on else 0.0), 0.4)
-	tw.tween_property(_music, "pitch_scale", 1.07 if on else 1.0, 0.4)
+	create_tween().tween_property(_music, "pitch_scale", 1.07 if on else 1.0, 0.4)
+	_hush()
+	if not on:
+		_loud(MUSIC_DB + _trim(), 0.4)
+		return
+	if Ajustes.efectos == "no":
+		_blast()
+		return
+	_shout.volume_db = -3.0 + float(Ajustes.VOLUME[Ajustes.efectos])
+	_shout.play()
+	_after = create_tween()
+	_after.tween_callback(_blast).set_delay(_shout.stream.get_length() - 0.25)
 
-## Con la banda encima la rola se acelera tantito y se oye el trajín: trastes y pasos, sin voces.
+func _blast() -> void:
+	_loud(MUSIC_DB + _trim() + 8.0, 0.4)
+	play("party", -3.0, 1.0)
+
+func _hush() -> void:
+	if _after != null:
+		_after.kill()
+	_shout.stop()
+
+## Con la banda encima la rola se acelera tantito y se oye el murmullo del puesto lleno, un poco abajo de la canción.
 func rush(on: bool) -> void:
-	_crowd = 0.75 if on else 0.0
+	_crowd = 0.32 if on else 0.0
 	create_tween().tween_property(_music, "pitch_scale", 1.05 if on else 1.0, 0.8)
 
 func next_song() -> void:
@@ -164,7 +186,7 @@ func set_music(on: bool) -> void:
 	Ajustes.put("musica", "normal" if on else "no")
 
 var _heard := "normal"
-var _crowd := 0.0                ## qué tan fuerte se oye el trajín del puesto lleno
+var _crowd := 0.0                ## qué tan fuerte se oye el murmullo de la gente
 
 func _on_settings() -> void:
 	if _heard != Ajustes.musica:
@@ -188,6 +210,7 @@ func play(id: String, db := -4.0, pitch := 0.0) -> void:
 
 func stop_ambience() -> void:
 	_crowd = 0.0
+	_hush()
 	for id: String in _loops:
 		(_loops[id] as AudioStreamPlayer).stop()
 
@@ -198,7 +221,7 @@ func _fade(id: String, linear: float) -> void:
 	var goal := linear_to_db(maxf(linear, 0.0001)) + float(Ajustes.VOLUME[Ajustes.efectos])
 	p.volume_db = lerpf(p.volume_db, goal, 0.12)
 	if linear > 0.001 and not p.playing:
-		p.play(randf() * 2.0)
+		p.play(randf() * p.stream.get_length())      # que no empiece siempre igual
 	elif linear <= 0.001 and p.playing and p.volume_db < -60.0:
 		p.stop()
 

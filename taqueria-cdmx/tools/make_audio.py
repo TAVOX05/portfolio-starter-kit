@@ -71,23 +71,7 @@ save("party", .28 * horn + 1.1 * drum, .6)
 # Plástico de la carne al vapor: truenitos secos y muy juntos, con dos jalones.
 m = int(SR * .5); t = np.arange(m) / SR; pull = np.exp(-((t - .09) / .05) ** 2) + .8 * np.exp(-((t - .27) / .08) ** 2)
 save("plastico", (crackle(m, 900, 2600, 9500, .003) + .35 * band(m, 2500, 9000)) * pull, .45)
-# Puesto lleno: trastes, vasos, charolas, bolsitas y pasos. Sin voces a propósito: las sintéticas espantan. Tampoco lleva
-# compás, para no pelearse con la canción, ni notas agudas y largas, que se confunden con las de cobrar.
-n = SR * 12; busy = np.zeros(n); r = np.random.default_rng(11)
-def put(x, i, v): busy[(i + np.arange(len(x))) % n] += x * v
-def clack(parts, noise, lo, hi, sec=.22):       # un traste: sus tonos, que se apagan luego luego, y el golpecito
-    m = int(SR * sec); t = np.arange(m) / SR; x = sum(a * np.sin(2 * np.pi * f * t + a) * np.exp(-t / d) for f, a, d in parts)
-    return (x + noise * band(m, lo, hi) * np.exp(-t / .007)) * np.minimum(t / .001, 1)
-kinds = r.permutation([0] * 14 + [1] * 14 + [2] * 11 + [3] * 5)      # revueltos: un «shh» parejo parece respiración
-for k in range(44):
-    i = int((k + r.uniform(.1, .9)) * n / 44); q = r.uniform(.85, 1.18); v = r.uniform(.35, 1); kind = kinds[k]
-    if kind == 0:                               # plato que se encima en otro: dos toques
-        for o, w in ((0, 1), (r.uniform(.05, .10), .55)): put(clack(((880 * q, 1, .030), (1730 * q, .6, .020), (2890 * q, .3, .012)), .35, 900, 4500), i + int(SR * o), .8 * v * w)
-    elif kind == 1: put(clack(((410 * q, 1, .022), (1080 * q, .4, .012)), .5, 400, 2600), i, .9 * v)      # vaso en la barra
-    elif kind == 2: put(clack(((1450 * q, .7, .035), (2380 * q, .4, .022)), .25, 1500, 5000), i, .55 * v)  # cuchara en la salsa
-    else: m = int(SR * r.uniform(.12, .2)); put(crackle(m, 420, 2000, 6000, .004) * np.sin(np.pi * np.arange(m) / m) ** 2, i, .10 * v)   # servilletas
-for k in range(30): put(clack(((92 * r.uniform(.9, 1.1), 1, .035),), .22, 150, 900, .16), int((k + r.uniform(0, 1)) * n / 30), r.uniform(.25, .5))   # pasos
-save("gente_loop", busy, .5)
+# El murmullo del puesto lleno y el grito de la Fiesta son grabados: tools/grabados.py.
 # El aviso de la banda: tamborazo y trompetas para arriba, corto y alegre.
 m = int(SR * 1.35); t = np.arange(m) / SR
 horn = sum(np.clip((t - o) / .012, 0, 1) * np.clip((o + d - t) / .05, 0, 1) * sum(np.sin(2 * np.pi * f * h * t) / h ** 1.15 for h in range(1, 9) for f in ch) for o, d, ch in ((.12, .10, (392, 523)), (.26, .10, (523, 659)), (.40, .10, (659, 784)), (.54, .50, (784, 1047))))

@@ -338,7 +338,6 @@ func _on_party(on: bool) -> void:
 	if on:
 		juice.shout("¡Fiesta!", "Más propina, se cocina volando y todo queda en su punto", Ui.ROSA, 150, 1.9)
 		juice.confetti(120)
-		Sfx.play("party", -1.0, 1.0)
 		Ajustes.buzz(120)
 
 # --- La banda --------------------------------------------------------------------
