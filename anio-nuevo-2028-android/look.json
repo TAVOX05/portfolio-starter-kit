@@ -1,0 +1,34 @@
+{
+  "level": 3,
+  "use": "personal",
+  "core": "Days left until New Year 2028 (1 January 2028, 00:00), with the hours ticking live",
+  "asked": "the look of the iPhone widget Rumbo a 2028: flat midnight blue #1C2FA0 (night #0F1B5C), white ink, a 12 ray firework in gold #FFCB47, coral #FF8A7A and sky #7FD0FF; no words on the look by the person",
+  "theme": "New Year",
+  "manner": "same style",
+  "play": false,
+  "build": "holidays",
+  "ideas": [
+    {
+      "name": "Twelve ray firework",
+      "body": "count: the days left beside one flat firework burst of 12 rays",
+      "move": "symbol",
+      "holds": "each ray is a month of 2027, lit up to the current one",
+      "own": true,
+      "ground": "#1C2FA0, #FFCB47, #FF8A7A, #7FD0FF, #FFFFFF; night #0F1B5C",
+      "rows": "name, date and days left on one line",
+      "fit": 5,
+      "calm": false
+    },
+    {
+      "name": "Year in dots",
+      "body": "count: the days left over 365 dots",
+      "move": "dots",
+      "holds": "each dot is a day of 2027",
+      "own": true,
+      "ground": "#1C2FA0, #FFCB47, #FFFFFF; night #0F1B5C",
+      "rows": "name, date and days left on one line",
+      "fit": 1,
+      "calm": false
+    }
+  ]
+}

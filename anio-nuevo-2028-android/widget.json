@@ -1,0 +1,20 @@
+{"harness": "2.0", "platform": "android", 
+  "name": "Rumbo a 2028",
+  "prompt": "Hacer un conteo regresivo para el siguiente 2028: a countdown to New Year 2028 (1 January 2028, 00:00 local time): the full days left, the hours, minutes and seconds live, and a firework whose 12 rays light up one per month. Change: the same widget, for Android.",
+  "look": {
+    "level": 3,
+    "style": "Twelve ray firework",
+    "manner": true,
+    "idea": "How many days are left until New Year 2028",
+    "hero": "The full days left, with the hours ticking under them",
+    "archetype": "number",
+    "palette": "flat midnight blue, gold, coral and sky rays, white ink, deeper blue at night",
+    "type": "default, hero bold, names semibold"
+  },
+  "hosts": [],
+  "connector": null,
+  "updates": [
+    { "kind": "clock", "origin": "asked", "words": "conteo regresivo", "every": "second" },
+    { "kind": "clock", "origin": "asked", "words": "conteo regresivo", "every": 1440 }
+  ]
+}
