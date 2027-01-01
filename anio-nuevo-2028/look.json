@@ -1,0 +1,59 @@
+{
+  "level": 3,
+  "use": "personal",
+  "core": "Days left until New Year 2028 (1 January 2028, 00:00), with hours ticking live",
+  "asked": "",
+  "theme": true,
+  "build": "holidays",
+  "things": ["fireworks burst", "midnight clock", "champagne glass", "twelve grapes", "calendar leaf", "confetti"],
+  "ideas": [
+    {
+      "name": "Twelve ray firework",
+      "body": "one flat firework burst of 12 rays, coral, gold and sky on midnight blue",
+      "holds": "each ray is a month of 2027, lit once it has passed; the days left stand beside it",
+      "detail": "no smoke, glow, skyline or sparks",
+      "own": true,
+      "ground": "#14235C, #FFC94D, #FF7A6B, #7CC7FF, #FFFFFF; dark #0C1638",
+      "type": "rounded",
+      "rows": "month name and days left, one line each",
+      "fit": 5,
+      "calm": false
+    },
+    {
+      "name": "Twelve grapes",
+      "body": "a bunch of 12 round green grapes on deep green, the midnight custom",
+      "holds": "each grape is a month, eaten ones go pale; the count of days is at the top",
+      "detail": "no shine, no plate, no leaves but one",
+      "own": true,
+      "ground": "#123F2C, #B7E36A, #F4FFE0, #5E8F4A; dark #0A281C",
+      "type": "rounded",
+      "rows": "a grape mark, then text",
+      "fit": 4,
+      "calm": false
+    },
+    {
+      "name": "Filling champagne glass",
+      "body": "a tall flute at the right edge, gold wine on deep teal",
+      "holds": "the level of the wine is the share of 2027 that has passed",
+      "detail": "no bubbles, no bottle, no shine",
+      "own": true,
+      "ground": "#0E4A52, #FFD36B, #FFFFFF, #2B6C74; dark #082E33",
+      "type": "default",
+      "rows": "plain text over thin lines",
+      "fit": 3,
+      "calm": false
+    },
+    {
+      "name": "Year in dots",
+      "body": "white card, ink count, 365 small dots in one blue",
+      "holds": "each dot is a day of the year, past ones filled, today ringed",
+      "detail": "no object, no band, no box",
+      "own": false,
+      "ground": "#FFFFFF, #14161A, #6B7280, #2459D6; dark #14161A",
+      "type": "default",
+      "rows": "plain text, gray meta at the end",
+      "fit": 4,
+      "calm": true
+    }
+  ]
+}

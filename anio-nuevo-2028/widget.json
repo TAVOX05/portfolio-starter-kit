@@ -1,0 +1,21 @@
+{"skill": "97be1c24.8b0dc591", "harness": "1.1", 
+  "name": "Rumbo a 2028",
+  "prompt": "Un widget en mi teléfono que se encargue de hacer un conteo regresivo para el siguiente 2028.",
+  "look": {
+    "level": 3,
+    "style": "Twelve ray firework",
+    "idea": "How many days are left until New Year 2028",
+    "hero": "The full days left, with the hours ticking under them",
+    "archetype": "number",
+    "palette": "flat midnight blue, gold, coral and sky rays, white ink, deeper blue in dark mode",
+    "type": "rounded, hero bold, names semibold"
+  },
+  "hosts": [],
+  "location": false,
+  "settings": [],
+  "connector": null,
+  "updates": [
+    { "kind": "clock", "origin": "asked", "words": "conteo regresivo", "every": "second" },
+    { "kind": "clock", "origin": "asked", "words": "conteo regresivo", "every": 1440 }
+  ]
+}
